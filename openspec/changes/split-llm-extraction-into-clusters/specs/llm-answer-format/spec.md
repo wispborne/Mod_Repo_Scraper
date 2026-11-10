@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One format in the answer, the saved answers and the published files
-The model's answer, the entries in `llm-extraction-cache.json`, the LLM mods in `mod-catalog-details.json` and the fields the site and `mod-catalog-extras.json` take from them SHALL use the same field names and the same nesting. A fact SHALL have one name everywhere it appears. The one exception is `forum-data-bundle.json`, which keeps the old format for old TriOS installs.
+The model's answer, the entries in `llm-extraction-cache.json`, the LLM mods in `mod-catalog-details.json` and the fields the site and `mod-catalog-extras.json` take from them SHALL use the same field names and the same nesting. Each fact SHALL use the same field name wherever it appears. The one exception is `forum-data-bundle.json`, which keeps the old format for old TriOS installs.
 
 #### Scenario: A requirement
 - **WHEN** a post says a mod requires LazyLib
@@ -16,7 +16,7 @@ Each mod SHALL have `name`, `role` (`main`, `addon`, `separate` or `variant`), `
 - `sourceCode` SHALL hold `url` and `license`.
 - `description` SHALL hold `startsWith`, `endsWith` and, when summaries are on, `summary`.
 
-An object for a cluster SHALL be `null` in the model's answer when the post says nothing for it, and left out of saved and published copies.
+When the post says nothing for a cluster, its object SHALL be `null` in the model's answer. Saved and published copies SHALL leave that object out.
 
 #### Scenario: A post that says nothing about saves
 - **WHEN** a post has no statement about saves
@@ -29,9 +29,9 @@ An object for a cluster SHALL be `null` in the model's answer when the post says
 ### Requirement: Field names follow fixed rules
 New fields SHALL follow these rules:
 - The author's words copied exactly are named `quote`.
-- A longer passage is pointed at with `startsWith` and `endsWith`.
+- A longer passage is identified by its first words in `startsWith` and its last words in `endsWith`.
 - An address is `url` inside an object named for the thing, and `<thing>Url` when it stands alone.
-- A field saying which sort of thing something is, is `type`, or `types` for a list. `kind` SHALL NOT be used.
+- The field that says which sort an item belongs to is `type`, or `types` for a list. `kind` SHALL NOT be used.
 - A yes/no field starts with `is` or `uses`.
 
 #### Scenario: The type of a download and of a conflict
@@ -54,7 +54,7 @@ New fields SHALL follow these rules:
 - **THEN** the entry is saved with `types` `["mod"]`
 
 ### Requirement: Save answers hold their words
-`saveCompat.adding` and `saveCompat.removing` SHALL each be an object with `quote` (the author's words) and `answer` (`yes`, `no` or `depends`), or absent. `saveCompat.updateNotes` SHALL be a list of notes about updating, each with `version`, `quote` and `answer`. A short answer SHALL NOT exist without its words. In the site's files and `mod-catalog-extras.json`, the one note that applies to the mod's current version SHALL be published as `saveCompat.latestUpdateNote`, an object with `quote` and `answer`. When no note applies to the current version, there SHALL be no `latestUpdateNote`, even if an older release has a note.
+`saveCompat.adding` and `saveCompat.removing` SHALL each be an object with `quote` (the author's words) and `answer` (`yes`, `no` or `depends`), or absent. `saveCompat.updateNotes` SHALL be a list of notes about updating, each with `version`, `quote` and `answer`. A short answer SHALL NOT exist without its `quote`. In the site's files and `mod-catalog-extras.json`, the one note that applies to the mod's current version SHALL be published as `saveCompat.latestUpdateNote`, an object with `quote` and `answer`. When no note applies to the current version, there SHALL be no `latestUpdateNote`, even if an older release has a note.
 
 #### Scenario: Adding and removing in one sentence
 - **WHEN** a post says "Can be added to a running game, and can be taken out again at any time"
@@ -73,7 +73,7 @@ New fields SHALL follow these rules:
 - **THEN** the saved answer holds that note in `saveCompat.updateNotes`, and the mod's site file has no `saveCompat.latestUpdateNote`
 
 ### Requirement: Short text is copied and long text is pointed at
-Where the model may either copy a passage or point at it (a changelog entry, the AI-use statement), a short passage SHALL be given as `quote` and a longer one as `startsWith` and `endsWith`. The saved and published copies SHALL hold the author's full words: a changelog as a map from version to notes, and the AI-use statement in `aiUse.quote`.
+For a changelog entry or the AI-use statement, the model SHALL copy a short passage into `quote`. It SHALL identify a longer passage by its first words in `startsWith` and its last words in `endsWith`. The saved and published copies SHALL hold the author's full words: a changelog as a map from version to notes, and the AI-use statement in `aiUse.quote`.
 
 #### Scenario: A long AI-use statement
 - **WHEN** the model answers `aiUse` with `startsWith` and `endsWith`
@@ -93,7 +93,7 @@ The list of the post's links in the prompt SHALL number its first link 1. The mo
 ### Requirement: The old bundle keeps the old format
 `forum-data-bundle.json` SHALL be written in the format it has today, by passing each LLM mod through a reverse converter from the new format to the old one. The reverse converter SHALL be given the mods after the checks between clusters have run. It SHALL set `isTool` to true when `types` holds `tool` and does not hold `mod`, and SHALL otherwise write no `isTool`. It SHALL NOT add a field the old file does not carry today.
 
-#### Scenario: The round trip
+#### Scenario: Converting an entry to the new format and back
 - **WHEN** every entry of a copy of the real saved store is converted from the old format to the new one and back
 - **THEN** each entry equals the original
 
@@ -108,9 +108,9 @@ The list of the post's links in the prompt SHALL number its first link 1. The mo
 ### Requirement: Saved answers in the old format are converted
 An entry in `llm-extraction-cache.json` saved in the old format SHALL be converted to the new format when the file is loaded, with no LLM call, and SHALL NOT be discarded. Before the file is first saved in the new format, the old file SHALL be copied once to `llm-extraction-cache.v6.json`. Every fact in an old entry SHALL be present under its new name after conversion.
 
-Each converted entry SHALL get a record for every cluster carrying the entry's old time, model and endpoint. An entry saved under forum prompt version 34 or Discord version 12 SHALL have every cluster fresh. An entry saved under 33 or 11 SHALL have every cluster fresh except `conflicts`, which SHALL be out of date. An older entry SHALL have every cluster out of date.
+Each converted entry SHALL get a record for every cluster. Each record SHALL contain the entry's old time, model and endpoint. An entry saved under forum prompt version 34 or Discord version 12 SHALL have every cluster fresh. An entry saved under 33 or 11 SHALL have every cluster fresh except `conflicts`, which SHALL be out of date. An older entry SHALL have every cluster out of date.
 
-A converted entry SHALL take the new post fingerprint with no call when the old fingerprint, worked out the old way from the post as it is now, equals the saved one.
+A converted entry SHALL use the new post fingerprint without an LLM call if the current post's fingerprint, calculated by the old method, matches the saved fingerprint.
 
 #### Scenario: An answer from version 33
 - **WHEN** a forum answer saved under prompt version 33 is loaded and its post has not changed
@@ -128,12 +128,12 @@ A converted entry SHALL take the new post fingerprint with no call when the old 
 - **WHEN** an old entry holds a mod and an add-on that link one GitHub releases page, each already given its own file
 - **THEN** after conversion each still has its own file
 
-#### Scenario: The way back
+#### Scenario: A backup before the first save
 - **WHEN** the store first saves in the new format
 - **THEN** `llm-extraction-cache.v6.json` holds the file as it was before
 
 ### Requirement: Old snapshots are read in the new format
-Saved bundle snapshots, and old bundles read from the published repository's history, SHALL stay on disk as they are. Code that compares or walks them SHALL convert their LLM mods to the new format as it reads them. A comparison across the switch SHALL report only real changes.
+Saved bundle snapshots, and old bundles read from the published repository's history, SHALL stay on disk as they are. Code that compares them or reads through them SHALL convert their LLM mods to the new format as it reads them. A comparison across the switch SHALL report only real changes.
 
 #### Scenario: The run before and the run after the switch
 - **WHEN** the last snapshot in the old format is compared with the first in the new one, and a topic's facts did not change

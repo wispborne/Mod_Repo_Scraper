@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Record fields
-Each record SHALL use the site's own field names and shapes, taken from the mod's `PublicMod` and `PublicModDetail`:
+Each record SHALL use the same field names and structure as the mod's `PublicMod` and `PublicModDetail`:
 - `displayName`, only when it differs from the name
 - `categories` (the 13 public categories) and `rawCategories`
 - `otherAuthorNames`

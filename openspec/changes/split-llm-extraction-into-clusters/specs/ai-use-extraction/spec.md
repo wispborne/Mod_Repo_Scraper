@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Each AI use is sorted into fixed fields
-The system SHALL sort the quoted statement into a list of uses. Each use SHALL have an `area`, one of `portraits`, `illustrations`, `sprites`, `icons`, `music`, `voice`, `writing`, `translation`, `code` or `other`. Each use MAY have:
+The system SHALL record the AI uses described in the quoted statement as a list. Each use SHALL have an `area`, one of `portraits`, `illustrations`, `sprites`, `icons`, `music`, `voice`, `writing`, `translation`, `code` or `other`. Each use MAY have:
 - `how`, one of `generated`, `edited` or `assisted`;
 - `extent`, one of `all`, `most` or `some`;
 - an `isOptional` flag, written only when `true`.

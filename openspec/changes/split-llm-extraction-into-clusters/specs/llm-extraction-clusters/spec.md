@@ -8,7 +8,7 @@ The system SHALL divide the facts it asks the LLM for into these clusters: `mods
 - **THEN** each field is in one cluster and no field is in two
 
 ### Requirement: Each cluster has its own version
-Each cluster SHALL have its own version number. The parts of the prompt that every call shares (the opening, the hard rules and the format of the user message) SHALL have a shared version, with a separate shared version for Discord threads. Raising one cluster's version SHALL make only that cluster out of date. Raising a shared version SHALL make every cluster out of date for the posts it covers.
+Each cluster SHALL have its own version number. The parts of the prompt that every call shares (the opening, the hard rules and the format of the user message) SHALL have a shared version. Discord threads SHALL have a separate shared version. Raising one cluster's version SHALL make only that cluster out of date. Raising a shared version SHALL make every cluster out of date for the posts it covers.
 
 #### Scenario: A conflicts rule changes
 - **WHEN** the `conflicts` cluster's version is raised and nothing else changes
@@ -30,7 +30,7 @@ A cluster's saved answer for a post SHALL be fresh only when the post's fingerpr
 - **THEN** only `description` is out of date for that post
 
 ### Requirement: One call per post holds every out-of-date cluster
-For each post that has at least one out-of-date cluster, the system SHALL make one call that asks for those clusters and no others, except as the requirements below say. A post with every cluster fresh SHALL cost no call.
+For each post with at least one out-of-date cluster, the system SHALL make one call requesting only those clusters, subject to the exceptions below. The system SHALL make no call for a post whose clusters are all fresh.
 
 #### Scenario: A new post
 - **WHEN** a post has no saved answer
@@ -76,7 +76,7 @@ After a call that asked for `mods` but not for every cluster, the system SHALL c
 ### Requirement: Each rule is written once
 The prompt for a call SHALL be put together from the cluster definitions. Its answer shape and answer schema SHALL hold only the clusters the call asks for. A call that asks for every cluster SHALL produce the full prompt. No rule's wording SHALL exist in two places in the code.
 
-A partial call SHALL send the guidance of every cluster, unless a comparison on the live-test posts shows that conflicts-only answers with the asked clusters' guidance alone are closer to the full answers, or equally close and faster. In that case it SHALL send the asked clusters' guidance only. When only the asked clusters' guidance is sent, a rule that decides which of two clusters' fields a mod goes in SHALL be in the shared part, so every call holds it.
+A partial call SHALL send guidance for every cluster by default. It SHALL instead send guidance only for the requested clusters if a comparison on the live-test posts shows that conflicts-only answers using that guidance are closer to the full answers, or equally close and faster. When only the requested clusters' guidance is sent, any rule that decides which of two clusters' fields should contain a mod SHALL be in the shared part of the prompt. Every call SHALL include that rule.
 
 #### Scenario: A partial answer shape
 - **WHEN** a call asks for `conflicts` only
@@ -91,7 +91,7 @@ A partial call SHALL send the guidance of every cluster, unless a comparison on 
 - **THEN** the answer is one object holding only the asked clusters' fields, with no `mods` list
 
 ### Requirement: Checks between clusters run when the answer is read
-A check that reads one cluster only SHALL run when the answer arrives, before it is saved. A check that compares two clusters SHALL run when the saved answer is read, and SHALL NOT change what is saved. These are: dropping a conflict whose mod is in `requirements`, and dropping a conflict that one of the mod's own changelog entries says was fixed.
+A check that uses only one cluster SHALL run when the answer arrives, before it is saved. A check that compares two clusters SHALL run when the saved answer is read. It SHALL NOT change the saved answer. The two checks that compare clusters drop conflicts whose mods are in `requirements` and conflicts that the mod's own changelog entries say were fixed.
 
 #### Scenario: A conflict that is also a requirement
 - **WHEN** a mod's saved `conflicts` names MagicLib and its saved `requirements.required` names MagicLib
