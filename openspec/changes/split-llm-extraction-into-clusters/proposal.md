@@ -10,7 +10,7 @@ The answer format has also grown one field at a time, and its names no longer ag
 - A post is read again only for the clusters that are out of date. A changed conflicts rule re-reads conflicts and nothing else.
 - Each post still gets **one call**. The call holds every cluster that is out of date for that post. A new or edited post gets all eleven, which is the same call as today.
 - A post whose saved answer has one mod can be asked about any single cluster. A post with two or more entries (a Collection, or a mod with add-ons or variants) always gets every cluster in one call, so answers never have to be matched to mods by name.
-- Each rule in the prompt is written once. The prompt for a call is put together from the clusters it holds.
+- Each rule in the prompt is written once. The answer shape and schema of a call hold only the clusters it asks for. A test decides whether a partial call sends the full instructions or only those of its clusters.
 - **BREAKING** The answer format becomes nested objects with new names. The model's answer, the saved answers and the published files all use it.
   - `isMod` becomes `isRelease`. `isTool` becomes `types`, a list holding `mod`, `tool` or both.
   - `requires` (an add-on's parent) becomes `parentMod`.
@@ -21,12 +21,13 @@ The answer format has also grown one field at a time, and its names no longer ag
   - `image` becomes `imageUrl`. `changelog.link` becomes `changelog.url`.
   - Every `kind` becomes `type` (downloads, conflicts).
   - `aiUse.uses[].optional` becomes `isOptional`. A changelog entry's `text` becomes `quote`.
-- The list of a post's links in the prompt is numbered from 0. The model names a download by `linkIndex`.
+- The model names a download by `linkNumber` (was `link`). The links are still numbered from 1.
 - Saved answers are converted to the new format once, when the file is loaded. No post is read again because of the renames.
 - Answers saved under prompt version 33 are marked out of date for conflicts only. The pending version 34 re-read then takes about an hour and a half, not twelve.
 - Checks that compare two clusters (a conflict that is also a requirement, a conflict a changelog entry says was fixed) run when the saved answer is read, not when it is saved. A conflict dropped this way comes back as soon as the other cluster changes.
 - Saved bundle snapshots stay in the old format on disk. The code that compares them reads them as the new format, so the What changed page and topic histories show no false changes at the switch.
 - **BREAKING** `mod-catalog-details.json` and `mod-catalog-extras.json` carry the new names, under the same file names. The extras file's `schemaVersion` goes to 2. The site's own files (`mods.json`, `mods/<id>.json`, `conflicts.json`) use the same names. No released TriOS reads these files yet, so no install breaks.
+- `forum-data-bundle.json` keeps the old format. It is still written on every run and read by old TriOS installs, so it is written through a reverse converter from the new format to the old one.
 - The site's yes/no field `saveCompatible` is removed. The badge and the filter read `saveCompat.adding.answer`.
 - In the site's files and the extras file, the one update note for the mod's current version is `saveCompat.latestUpdateNote`.
 
@@ -53,6 +54,7 @@ The answer format has also grown one field at a time, and its names no longer ag
 - **Viewer** (`web/`): `post_parts.js`, `diff_parts.js`, `diff_words.js`, `mod_words.js`, `views/mod.js`, `views/changes.js`, `views/post_history.js`.
 - **Tests**: the golden forum prompt, the extractor tests, the live-model tests (now run both with all clusters and with one cluster alone), the sample-data test, the extras field-name test.
 - **TriOS** (another repository): it has to read the new names in the details and extras files. This change ships with that TriOS release.
-- **Old TriOS installs**: not affected. They read the frozen `ModRepo.json` and `forum-data-bundle.json`, which this change does not touch.
+- **Old TriOS installs**: not affected. They read `ModRepo.json`, which this change does not touch, and `forum-data-bundle.json`, which keeps the old format through the reverse converter.
+- **Publisher** (`lib/bot/scraper/qb/bundle_publisher.dart`): `writeLocal` writes the old bundle through the reverse converter.
 - **Cost**: no full re-read. The first run after the switch re-reads conflicts for the posts still on version 33.
 - **Docs**: `CLAUDE.md` (the LLM sections and the field names throughout), `test/llm_live/README.md`.

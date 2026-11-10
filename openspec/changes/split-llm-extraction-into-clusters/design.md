@@ -89,11 +89,31 @@ Each cluster is defined once, in code, with:
 - the function that checks its part of an answer against the post,
 - which other clusters its cross-checks read (decision 7).
 
-A call's system prompt is the shared opening and hard rules, then the answer shape and guidance for the clusters in that call, in a fixed order. A call with all eleven produces the full prompt. No rule is written in two places.
+The answer shape and the JSON schema of a call hold only the clusters that call asks for, in a fixed order. A call with all eleven produces the full prompt. No rule is written in two places.
 
 The shared opening, the hard rules and the user message format have their own version, `sharedVersion`. Discord keeps a separate `discordSharedVersion` for its own line in the user message. Raising either makes every cluster out of date for those posts, which is today's behaviour.
 
 When a call holds `mods`, the answer is `{ "isRelease": …, "mods": [ … ] }` as today. When it does not, the answer is one object holding only the asked clusters' fields, with no `mods` list, because the post has exactly one mod.
+
+#### The instructions of a partial call: decided by a test
+
+Two ways to write a partial call's instructions are tried side by side (task 8.2):
+
+- **Full instructions.** Every call sends the guidance of all eleven clusters. Only the answer shape and the schema are cut down, and one line after the instructions names the clusters to answer. The model reads exactly the rules it reads on a full call, so no field is read without its neighbours' rules. Every call starts with the same text, so the server can reuse it whichever clusters are asked. Structured output is on in production, so the schema stops the model answering fields it was not asked for.
+- **Asked clusters only.** The call holds the shared opening and hard rules, then the guidance of the asked clusters. The prompt is shorter. When the next call asks for different clusters, the server can reuse only the shared opening.
+
+The measurements in Context show that writing the answer takes about 20 of a call's 22 seconds, and that the server already reuses about 90% of the instructions. Most of the time a partial call saves comes from its shorter answer, so the two ways may cost about the same. The test measures it.
+
+The way whose conflicts-only answers differ less from the full answers wins. If they are equally close, the faster one wins. Full instructions are the first choice, because with them the rules about two clusters (below) need no special place.
+
+#### Rules about two clusters
+
+Some rules in today's `prompt.dart` decide which of two fields a mod goes in. Today's prompt still uses the old names:
+
+- `needs` is only for mods you get somewhere else. A mod on the same thread that this one needs goes in `requires`, and this one is an add-on. In the new names, this is the line between `requirements` and `parentMod` in the `mods` cluster.
+- A mod in `needs` is not a conflict, and no mod is in `conflicts` and also in `needs` or `optionalNeeds`. In the new names, this is the line between `conflicts` and `requirements`.
+
+Each of these rules names a field from another cluster. With full instructions, every call holds them, so nothing changes. With asked-clusters-only instructions, a conflicts-only call would not include the requirements guidance. The model would see a sentence such as "Requires LazyLib" with no `requirements` field in its answer, and LazyLib could end up in `conflicts`. So with asked-clusters-only instructions, these rules go in the shared part, and every call holds them. With either way, the read-time check in decision 7 drops any conflict whose mod is in `requirements`.
 
 ### 5. What makes a cluster out of date
 
@@ -159,7 +179,7 @@ One mod, with every field:
   "parentMod": null,               // the mod on this post an add-on is for
   "types": ["mod"],                // mod | tool, at least one
   "downloads": [
-    { "linkIndex": 1, "url": null, "type": "direct" }   // direct | mirror | trios
+    { "linkNumber": 2, "url": null, "type": "direct" }   // direct | mirror | trios
   ],
   "nicknames": ["IndEvo"],
   "imageUrl": "https://i.imgur.com/7k1QAas.png",
@@ -222,7 +242,7 @@ Old names to new:
 | `isMod` | `isRelease` |
 | `isTool` (yes/no) | `types` (`["mod"]`, `["tool"]` or both) |
 | `requires` | `parentMod` |
-| `downloads[].link` (from 1) | `downloads[].linkIndex` (from 0) |
+| `downloads[].link` | `downloads[].linkNumber` (still counted from 1) |
 | `downloads[].kind`, `conflicts[].kind` | `type` |
 | `image` | `imageUrl` |
 | `extras.version`, `extras.changelog` | `release.version`, `release.changelog` |
@@ -240,17 +260,17 @@ Where the saved and published copies hold more than the model's answer:
 
 | Part | Model's answer | Saved and published |
 |---|---|---|
-| A download | `linkIndex`, or `url` for an address typed out in the post | The address, its label, the file name, the resolved address, and the resolver's other fields |
+| A download | `linkNumber`, or `url` for an address typed out in the post | The address, its label, the file name, the resolved address, and the resolver's other fields |
 | A changelog entry | `quote`, or `startsWith` and `endsWith` | A map from version to the author's full notes, as today |
 | `aiUse` | `quote`, or `startsWith` and `endsWith` | The author's full statement in `quote` |
 | A support link | `url`, `label` | Also `type` (patreon, kofi and so on) |
 | `imageUrl` | The address | The address with today's `ext:` prefix |
 
-### 9. Links are numbered from 0
+### 9. Links are still numbered from 1
 
-The `=== LINKS IN THE POST ===` list starts at `[0]`, and the model answers `linkIndex`. "Index" is read as counting from 0, and the list now does. The extractor no longer subtracts one.
+The `=== LINKS IN THE POST ===` list still starts at `[1]`. The answer field is renamed from `link` to `linkNumber`, so its name says it is a number from that list. A number outside the list is dropped, as today.
 
-A number outside the list is dropped, as today. An answer that is off by one would not be caught by that check, so the live tests check every download by its address.
+*Alternative considered:* number from 0 and call the field `linkIndex`. Rejected because it gains only a name and adds a risk. Models tend to count from 1, so an answer in a list counted from 0 is more likely to be one off. A number that is one off points at the next link, which is also in the list. The range check cannot catch it, and the mod quietly gets the wrong download.
 
 ### 10. Converting the saved answers
 
@@ -271,7 +291,7 @@ Today `LlmExtractionStore.load` skips any entry whose `schemaVersion` is not the
 
 On November 9, 2026, all 1,209 forum answers are at 33 and all 678 Discord answers are at 11. Without this, finishing the version 34 re-read costs a full pass. With it, the first run reads conflicts only.
 
-The post fingerprint is worked out differently now (no version in it, and the links are numbered from 0), so an old fingerprint cannot be compared directly. The existing `moveFingerprint` pattern handles it. The old way of building the user message and its fingerprint is kept as a small function used only for this. When a converted entry is first visited, the extractor builds the old fingerprint from the post as it is now. If it equals the saved one, the post has not changed, and the entry takes the new fingerprint with no call. If not, the post changed and is read in full, as it would have been anyway. The old function can be deleted once the log shows no entry left to move.
+The post fingerprint is worked out differently now (no prompt version and no list of asked fields in it), so an old fingerprint cannot be compared directly. The existing `moveFingerprint` pattern handles it. The old way of building the user message and its fingerprint is kept as a small function used only for this. When a converted entry is first visited, the extractor builds the old fingerprint from the post as it is now. If it equals the saved one, the post has not changed, and the entry takes the new fingerprint with no call. If not, the post changed and is read in full, as it would have been anyway. The old function can be deleted once the log shows no entry left to move.
 
 ### 11. Old snapshots and bundles are read as the new format
 
@@ -286,7 +306,13 @@ A snapshot is recognised as old by the shape of its LLM mods (an `extras` object
 
 ### 12. The published files
 
-The new format goes out under the existing names: `mod-catalog-details.json` and `mod-catalog-extras.json`. No released TriOS reads these files yet, so no install breaks. The frozen `ModRepo.json` and `forum-data-bundle.json` are not touched.
+The new format goes out under the existing names: `mod-catalog-details.json` and `mod-catalog-extras.json`. No released TriOS reads these files yet, so no install breaks. `ModRepo.json` holds no LLM fields and is not touched.
+
+- **`forum-data-bundle.json` keeps the old format.** It is still written and published until production switches to `mod-catalog.json` and `mod-catalog-details.json`. `BundlePublisher.writeLocal` writes it on every run from the same bundle as `mod-catalog-details.json`, and the cron script publishes it (`tool/update-mod-repo.sh`). Old TriOS installs read its LLM fields, such as `saveCompatibility` and `isTool`.
+
+  So before writing this one file, the publisher runs each LLM mod through a **reverse converter**. It is a plain function from a new mod map to an old one, following the table in decision 8 backwards. It is given the mods after the read-time checks of decision 7, so the file holds the same answers it does today. `isTool: true` is written when `types` holds `tool` and does not hold `mod`. TriOS reads `isTool` to avoid installing a program as a mod, and an entry that is both should still be installed. Fields the old file does not have today, such as `isRelease` and `saveCompat.latestUpdateNote`, are not added.
+
+  Two tests guard it. Every saved entry of a copy of the real store, converted old to new and back, must equal the original. The old bundle built from the same data before and after this change must be the same file.
 
 - `mod-catalog-details.json`: each `index` item's `llm.mods` and each `discordThreads[].mods` use the format of decision 8, as saved. `isRelease`, the cluster records, models, endpoints, times and download confidence for Discord are left out, as today.
 - `mod-catalog-extras.json`: `schemaVersion` 2. `isTool` becomes `types`. `needs` and `optionalNeeds` become `requirements.required` and `requirements.optional`. Each conflict's `kind` becomes `type`. The save fields become `saveCompat` (below). `aiUse.uses[].isOptional`.
@@ -306,24 +332,25 @@ The new format goes out under the existing names: `mod-catalog-details.json` and
 
 ## Risks / Trade-offs
 
-- **A field may be read differently alone than with the others.** After a full re-read some answers could shift with no rule change. → The live tests run each checked post twice: once with all clusters, once with only the cluster under test. A cluster is not allowed partial re-reads until both runs pass.
+- **A field may be read differently alone than with the others.** After a full re-read some answers could shift with no rule change. → Sending the full instructions on every call (decision 4) is meant to make this smaller. The live tests run each checked post twice: once with all clusters, once with only the cluster under test. A cluster is not allowed partial re-reads until both runs pass.
+- **Old TriOS installs read the old bundle.** A field missed by the reverse converter would vanish from `forum-data-bundle.json` without an error. → The two tests in decision 12: the round trip over the real store, and the old bundle compared before and after.
 - **A lone question invites an answer.** A call that only asks about conflicts may find one where the post says "works with X". The quote checks catch invented words, not a real quote read the wrong way. → Before partial re-reads are switched on for `conflicts`, a conflicts-only pass over the live-test posts is compared with their full answers.
 - **An easy `null` for a whole object may make the model skip it.** `aiUse` already works this way, but it is one object. → The same live tests cover it. Each post that fills an object today must still fill it.
 - **A wrong count of mods.** A Collection read as one mod puts every download on one mod. This already happens today and is no worse. → The Collection posts in the live tests stay.
-- **Counting from 0.** The model may still answer from 1. → Live tests check each download by its address.
 - **The rename touches a great many files.** A missed reader would show an empty field, not an error. → The converter and the new models are added first, with tests that pin every old field to its new place. The sample-data test and the extras field-name test catch the published side.
 - **The specs are behind the code.** Other open changes hold unarchived edits to the same spec. → This change's new specs state the format in full, and its edits to old requirements are complete copies, so the order of archiving does not matter.
 
 ## Migration Plan
 
 1. If this change will be in soon, leave the version 34 re-read until then. Run now, it reads every post in full. Run after this change, it reads conflicts only.
-2. Add the new models, the converter and its tests. Nothing reads them yet.
+2. Add the new models, the converter, the reverse converter and their tests. Nothing reads them yet.
 3. Switch the saved store to schema 7 with conversion on load and the one-time copy of the old file.
-4. Switch every reader of the saved answer to the new models, then the publishers, the site and the viewer.
+4. Switch every reader of the saved answer to the new models, then the publishers, the site and the viewer. The old bundle is written through the reverse converter from this step on.
 5. Rebuild the prompt from cluster definitions with every cluster in every call. Regenerate the golden prompt. At this point behaviour is the same as today, in the new format.
 6. Add per-cluster freshness and partial calls, behind a per-cluster switch that says whether the cluster may be read alone. All start off.
-7. Run the live tests both ways. Switch on partial reads cluster by cluster as each passes, `conflicts` first.
-8. Release with the TriOS build that reads the new names.
+7. Compare full instructions with asked-clusters-only instructions on conflicts-only calls, and keep the winner (decision 4).
+8. Run the live tests both ways. Switch on partial reads cluster by cluster as each passes, `conflicts` first.
+9. Release with the TriOS build that reads the new names.
 
 Way back: restore `llm-extraction-cache.v6.json` and the previous build. The published repository keeps the old files in its history.
 

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: One format in the answer, the saved answers and the published files
-The model's answer, the entries in `llm-extraction-cache.json`, the LLM mods in `mod-catalog-details.json` and the fields the site and `mod-catalog-extras.json` take from them SHALL use the same field names and the same nesting. A fact SHALL have one name everywhere it appears.
+The model's answer, the entries in `llm-extraction-cache.json`, the LLM mods in `mod-catalog-details.json` and the fields the site and `mod-catalog-extras.json` take from them SHALL use the same field names and the same nesting. A fact SHALL have one name everywhere it appears. The one exception is `forum-data-bundle.json`, which keeps the old format for old TriOS installs.
 
 #### Scenario: A requirement
 - **WHEN** a post says a mod requires LazyLib
@@ -79,16 +79,31 @@ Where the model may either copy a passage or point at it (a changelog entry, the
 - **WHEN** the model answers `aiUse` with `startsWith` and `endsWith`
 - **THEN** the saved `aiUse.quote` is the author's words cut from the post between them, and the saved answer has no `startsWith` or `endsWith`
 
-### Requirement: Links are numbered from zero
-The list of the post's links in the prompt SHALL number its first link 0. The model SHALL name a download by `linkIndex`. A `linkIndex` outside the list SHALL be dropped and logged.
+### Requirement: A download names its link by number
+The list of the post's links in the prompt SHALL number its first link 1. The model SHALL name a download by `linkNumber`. A `linkNumber` outside the list SHALL be dropped and logged.
 
 #### Scenario: The first link
-- **WHEN** the model answers a download with `linkIndex` 0
+- **WHEN** the model answers a download with `linkNumber` 1
 - **THEN** the saved download carries the first link's address and text
 
 #### Scenario: A number past the end
-- **WHEN** a post has three links and the model answers `linkIndex` 3
+- **WHEN** a post has three links and the model answers `linkNumber` 4
 - **THEN** that download is dropped and the drop is logged
+
+### Requirement: The old bundle keeps the old format
+`forum-data-bundle.json` SHALL be written in the format it has today, by passing each LLM mod through a reverse converter from the new format to the old one. The reverse converter SHALL be given the mods after the checks between clusters have run. It SHALL set `isTool` to true when `types` holds `tool` and does not hold `mod`, and SHALL otherwise write no `isTool`. It SHALL NOT add a field the old file does not carry today.
+
+#### Scenario: The round trip
+- **WHEN** every entry of a copy of the real saved store is converted from the old format to the new one and back
+- **THEN** each entry equals the original
+
+#### Scenario: The old bundle does not change
+- **WHEN** the old bundle is built from the same data before and after this change
+- **THEN** the two files are the same
+
+#### Scenario: A mod and a tool in one entry
+- **WHEN** an entry has `types` `["mod", "tool"]`
+- **THEN** the old bundle carries no `isTool` for it, so old TriOS still installs it as a mod
 
 ### Requirement: Saved answers in the old format are converted
 An entry in `llm-extraction-cache.json` saved in the old format SHALL be converted to the new format when the file is loaded, with no LLM call, and SHALL NOT be discarded. Before the file is first saved in the new format, the old file SHALL be copied once to `llm-extraction-cache.v6.json`. Every fact in an old entry SHALL be present under its new name after conversion.

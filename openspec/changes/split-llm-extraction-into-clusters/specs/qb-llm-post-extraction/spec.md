@@ -32,7 +32,7 @@ The system SHALL supply each topic's rule-based download candidates alongside th
 - **THEN** the topic SHALL be sent to the LLM for that cluster, and its stored output for the other clusters SHALL be kept, unless the topic has two or more entries
 
 ### Requirement: Downloads are a list, combined with the rules in one call
-The system SHALL, in the call that asks for the `mods` cluster, ask the LLM to produce the thread's downloads grouped under the mod each belongs to. It SHALL give the links found by the rule-based resolver (as their original post URLs) to the LLM inside that call, so the LLM can confirm them, add ones the rules missed (including links inside spoiler boxes or on unknown hosts), and drop any that are not the mod's download — in one pass, with no separate follow-up call. Each post link in the prompt's list SHALL carry a number, counted from 0, and the LLM SHALL name a download by that number as `linkIndex` rather than copying its URL and link text. Only a download whose URL is not in that list (such as an address written out in the post text) SHALL be given as a copied `url`. Each download the system keeps SHALL carry the raw post URL, the link's text as the post wrote it (taken from the list, or empty when the link had none), and a `type` of `direct`, `mirror`, or `trios`. The system SHALL then run each kept link through the existing download resolver, so every stored download also carries the resolved direct URL, filename, and requires-manual-step flag. The LLM SHALL NOT make up or resolve a URL. This grouped result SHALL be written into the thread's `llm` output and SHALL NOT overwrite the rule-based `assumedDownloads` list.
+The system SHALL, in the call that asks for the `mods` cluster, ask the LLM to produce the thread's downloads grouped under the mod each belongs to. It SHALL give the links found by the rule-based resolver (as their original post URLs) to the LLM inside that call, so the LLM can confirm them, add ones the rules missed (including links inside spoiler boxes or on unknown hosts), and drop any that are not the mod's download — in one pass, with no separate follow-up call. Each post link in the prompt's list SHALL carry a number, counted from 1, and the LLM SHALL name a download by that number as `linkNumber` rather than copying its URL and link text. Only a download whose URL is not in that list (such as an address written out in the post text) SHALL be given as a copied `url`. Each download the system keeps SHALL carry the raw post URL, the link's text as the post wrote it (taken from the list, or empty when the link had none), and a `type` of `direct`, `mirror`, or `trios`. The system SHALL then run each kept link through the existing download resolver, so every stored download also carries the resolved direct URL, filename, and requires-manual-step flag. The LLM SHALL NOT make up or resolve a URL. This grouped result SHALL be written into the thread's `llm` output and SHALL NOT overwrite the rule-based `assumedDownloads` list.
 
 #### Scenario: Link the rules missed
 - **WHEN** the rules find no download but the LLM finds a grounded one (e.g. inside a spoiler or on an unknown host)
@@ -55,11 +55,11 @@ The system SHALL, in the call that asks for the `mods` cluster, ask the LLM to p
 - **THEN** the thread's `assumedDownloads` entry SHALL still contain the rule-based candidates, unchanged
 
 #### Scenario: A download named by its number
-- **WHEN** the LLM names a download by the `linkIndex` of a link in the prompt's list
+- **WHEN** the LLM names a download by the `linkNumber` of a link in the prompt's list
 - **THEN** the stored download carries that link's URL and that link's text from the post
 
 #### Scenario: A number that is not in the list
-- **WHEN** the LLM names a download by a `linkIndex` the list does not have
+- **WHEN** the LLM names a download by a `linkNumber` the list does not have
 - **THEN** that download is dropped and the drop is logged with the topic id and the number
 
 #### Scenario: An address written out in the post

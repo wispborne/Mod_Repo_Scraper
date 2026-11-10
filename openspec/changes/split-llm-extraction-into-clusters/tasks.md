@@ -10,6 +10,8 @@
 - [ ] 2.4 Test the converter with one test per row of that table, plus one old entry that fills every field
 - [ ] 2.5 Test that the converter leaves a new-format mod unchanged, and tells old from new by the `extras` object
 - [ ] 2.6 Run the converter over a copy of the real `llm-extraction-cache.json` and check that no field is lost: count each fact before and after
+- [ ] 2.7 Write the reverse converter: a plain function from a new mod map to an old one, following the same table backwards. `types` gives `isTool: true` only when it does not hold `mod`
+- [ ] 2.8 Test the round trip: every entry of a copy of the real store, converted old to new and back, equals the original
 
 ## 3. The saved store
 
@@ -36,8 +38,9 @@
 - [ ] 4.9 Switch `lib/site/catalog_extras.dart` and its model; set `schemaVersion` to 2; update the test that pins the record's field names
 - [ ] 4.10 Switch `lib/viewer/` (`api`, `bundle_views`, `working_bundle`, `mod_views`, `post_views`, `search_match`), reading old bundle snapshots through the converter
 - [ ] 4.11 Switch `bin/import_bundle_history.dart` and `bin/compare_catalog.dart`
-- [ ] 4.12 Delete the old model classes and regenerate the mappers
-- [ ] 4.13 Test: compare an old-format snapshot with the same data in the new format and expect no changed topic; one topic's history across the switch shows no entry for it
+- [ ] 4.12 In `BundlePublisher.writeLocal`, write `forum-data-bundle.json` through the reverse converter, after the read-time checks. Test that the old bundle built from a copy of the real data is the same file before and after this change
+- [ ] 4.13 Delete the old model classes and regenerate the mappers. The reverse converter works on maps, so it does not need them
+- [ ] 4.14 Test: compare an old-format snapshot with the same data in the new format and expect no changed topic; one topic's history across the switch shows no entry for it
 
 ## 5. The site and the viewer
 
@@ -53,18 +56,18 @@
 
 - [ ] 6.1 Define the eleven clusters in code: id, version, answer-shape text, guidance, schema part, check function, and whether the cluster may be read alone (all off to start)
 - [ ] 6.2 Move each rule of today's prompt into its cluster's definition, changing only the field names; put the opening and the hard rules in the shared part with `sharedVersion` and `discordSharedVersion`
-- [ ] 6.3 Build the system prompt and the answer schema for any set of clusters, in a fixed order
-- [ ] 6.4 Number the links list from 0 in `buildUserPrompt`, rename the answer field to `linkIndex`, and stop subtracting one in the extractor
+- [ ] 6.3 Build the answer shape and schema for any set of clusters, in a fixed order. Build the instructions both ways: every cluster's guidance with a line naming the clusters to answer, and the asked clusters' guidance only
+- [ ] 6.4 Rename the answer field `link` to `linkNumber`. The links list stays numbered from 1
 - [ ] 6.5 Read the nested answer in `post_extractor.dart` (`_parseAnswer` and the checks), including `types` defaulting to `["mod"]`. Keep `withoutNonBreakingSpacesInside` on the whole answer, for partial answers too
 - [ ] 6.6 Regenerate `test/catalog/golden/forum_prompt.txt` and update `forum_prompt_unchanged_test.dart`
-- [ ] 6.7 Test that the prompt for all eleven clusters holds every cluster's guidance once, and that the prompt for `conflicts` alone holds no other cluster's guidance
+- [ ] 6.7 Test that the prompt for all eleven clusters holds every cluster's guidance once, that a `conflicts`-only call's answer shape and schema hold no other cluster's fields, and that the asked-clusters-only instructions still hold the rules about two clusters (design decision 4)
 - [ ] 6.8 Update `test/qb_llm_post_extractor_test.dart` and the other canned-answer tests to the new answer shape
 - [ ] 6.9 Run the live-model tests with every cluster in every call; fix any name the prompt and the reader disagree on
 
 ## 7. Reading a post for some clusters only
 
 - [ ] 7.1 In `extractForTopic` and the Discord path, work out the out-of-date clusters and choose the call by the saved number of entries (none, one, two or more), as the table in `design.md` says
-- [ ] 7.2 Send a partial call (system prompt and schema for the asked clusters), read the answer object with no `mods` list, and merge it into the saved entry
+- [ ] 7.2 Send a partial call (the instructions chosen in 8.2, and the answer shape and schema for the asked clusters), read the answer object with no `mods` list, and merge it into the saved entry
 - [ ] 7.3 After a call that asked for `mods` but not everything, compare the number of entries and make the second, full call when it changed
 - [ ] 7.4 Make "Run LLM: All" read every cluster and order posts by their oldest cluster time
 - [ ] 7.5 Make the coverage pass read one-mod posts before multi-entry posts
@@ -75,7 +78,7 @@
 ## 8. Checking it against the real model
 
 - [ ] 8.1 Make each live-model check able to run two ways: with all clusters, and with only the cluster it tests
-- [ ] 8.2 Run a `conflicts`-only pass over the live-test posts and compare it with their full answers; list every conflict that appears or disappears
+- [ ] 8.2 Run a `conflicts`-only pass over the live-test posts twice, once with full instructions and once with the asked clusters' instructions only. Compare each with the full answers, listing every conflict that appears or disappears, and time each call. Keep the way whose answers differ less; if they are equally close, keep the faster one. Delete the other way's code
 - [ ] 8.3 Switch on reading alone for `conflicts` if 8.2 shows no false conflicts; otherwise tighten the conflicts wording first
 - [ ] 8.4 Repeat for each other cluster, switching each on only when both runs pass
 - [ ] 8.5 On a copy of the data, run the first coverage pass after conversion and confirm it reads `conflicts` only for one-mod posts at version 33, and time it

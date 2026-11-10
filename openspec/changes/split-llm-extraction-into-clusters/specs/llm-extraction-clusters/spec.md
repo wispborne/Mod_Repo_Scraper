@@ -74,11 +74,17 @@ After a call that asked for `mods` but not for every cluster, the system SHALL c
 - **THEN** no second call is made, and the saved answers of the other clusters stay with that mod
 
 ### Requirement: Each rule is written once
-The prompt for a call SHALL be put together from the definitions of the clusters the call asks for: each cluster's part of the answer shape, its guidance and its part of the answer schema. A call that asks for every cluster SHALL produce the full prompt. No rule's wording SHALL exist in two places in the code.
+The prompt for a call SHALL be put together from the cluster definitions. Its answer shape and answer schema SHALL hold only the clusters the call asks for. A call that asks for every cluster SHALL produce the full prompt. No rule's wording SHALL exist in two places in the code.
 
-#### Scenario: A partial prompt
+A partial call SHALL send the guidance of every cluster, unless a comparison on the live-test posts shows that conflicts-only answers with the asked clusters' guidance alone are closer to the full answers, or equally close and faster. In that case it SHALL send the asked clusters' guidance only. When only the asked clusters' guidance is sent, a rule that decides which of two clusters' fields a mod goes in SHALL be in the shared part, so every call holds it.
+
+#### Scenario: A partial answer shape
 - **WHEN** a call asks for `conflicts` only
-- **THEN** the system prompt holds the shared opening and hard rules and the conflicts guidance, and holds no guidance for any other cluster
+- **THEN** the answer shape and the schema hold `conflicts` and no other cluster's fields
+
+#### Scenario: A rule about two clusters
+- **WHEN** only the asked clusters' guidance is sent and a call asks for `conflicts` only
+- **THEN** the call still holds the rule that a mod in `requirements` is not a conflict
 
 #### Scenario: The answer shape of a partial call
 - **WHEN** a call does not ask for `mods`
