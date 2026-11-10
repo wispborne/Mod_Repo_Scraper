@@ -1391,6 +1391,18 @@ class ScraperService implements JobRunner {
     // the bundle, and it says which posts had every mod taken down, so the
     // details file can leave them out. A topic the LLM has just found four
     // mods on is four listings in it. Saved files only; no network.
+    // First, saved answers get each mod's own file where a mod and its add-on
+    // link one GitHub releases page. The catalog reads the saved answers, so
+    // this has to be on disk before it runs.
+    final ownFiles = await llmStore?.useReleaseFiles(
+      forumCandidates: resolver.getCachedCandidates,
+      discordCandidates: resolver.getCachedDiscordCandidates,
+    );
+    if (ownFiles != null && ownFiles > 0) {
+      reporter?.log('Gave each mod its own file from a shared GitHub release '
+          'in $ownFiles saved answer(s).');
+    }
+
     reporter?.phase('Catalog');
     final collector = collectMergeDebug ? MergeDebugCollector() : null;
     final catalog = await catalogStep.run(

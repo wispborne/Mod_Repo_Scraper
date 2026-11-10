@@ -97,6 +97,50 @@ void main() {
       expect(candidates[0].archiveFilename, equals('ScyNation.zip'));
       expect(candidates[0].resolvedUrl, equals(links[0].url));
     });
+
+    // Topic 36271: one release holding the mod's zip and its add-on's.
+    test('a releases page keeps every archive of the release', () async {
+      const base = 'https://github.com/user/repo/releases/download/v1';
+      final dir = freshDir();
+      QbDownloadResolver build() => QbDownloadResolver(
+            client: MockClient((request) async {
+              if (request.url.host != 'api.github.com') {
+                return http.Response('', 404);
+              }
+              return http.Response(
+                  jsonEncode([
+                    {
+                      'assets': [
+                        {'name': 'notes.txt', 'browser_download_url': '$base/notes.txt'},
+                        {'name': 'Mod.zip', 'browser_download_url': '$base/Mod.zip'},
+                        {'name': 'ModAddon.zip', 'browser_download_url': '$base/ModAddon.zip'},
+                      ],
+                    }
+                  ]),
+                  200);
+            }),
+            dataPath: dir,
+          );
+      final links = [
+        LinkRef(
+          url: 'https://github.com/user/repo/releases/tag/v1',
+          text: 'Release',
+          isExternal: true,
+        ),
+      ];
+
+      final first = build();
+      final candidates = await first.resolveForTopic(99995, links);
+      expect(candidates.single.resolvedUrl, '$base/Mod.zip');
+      expect(candidates.single.otherFiles, ['$base/ModAddon.zip']);
+
+      // And they are still there when the saved file is read back.
+      await first.saveCache();
+      final second = build();
+      await second.loadCache();
+      expect(second.getCachedCandidates(99995)!.single.otherFiles,
+          ['$base/ModAddon.zip']);
+    });
   });
 
   group('Google Drive URL handling', () {

@@ -26,12 +26,19 @@ class DownloadCandidate {
   final bool requiresManualStep;
   final String linkText;
 
+  /// The other mod archives of the same GitHub release, as download addresses,
+  /// when the link was a releases page holding more than one. [resolvedUrl] is
+  /// the release's first archive. A thread with a mod and its add-on often
+  /// links one such page for both, and each needs its own file.
+  final List<String> otherFiles;
+
   DownloadCandidate({
     required this.sourceUrl,
     required this.resolvedUrl,
     this.archiveFilename,
     this.confidence = DownloadConfidence.medium,
     this.requiresManualStep = false,
+    this.otherFiles = const [],
     String linkText = '',
   }) : linkText = withoutNonBreakingSpaces(linkText);
 
@@ -42,6 +49,7 @@ class DownloadCandidate {
         'confidence': confidence.name,
         'requiresManualStep': requiresManualStep,
         if (linkText.isNotEmpty) 'linkText': linkText,
+        if (otherFiles.isNotEmpty) 'otherFiles': otherFiles,
       };
 
   factory DownloadCandidate.fromJson(Map<String, dynamic> json) => DownloadCandidate(
@@ -51,6 +59,9 @@ class DownloadCandidate {
         confidence: DownloadConfidence.values.firstWhere((e) => e.name == json['confidence']),
         requiresManualStep: json['requiresManualStep'] as bool? ?? false,
         linkText: json['linkText'] as String? ?? '',
+        otherFiles: (json['otherFiles'] as List<dynamic>? ?? const [])
+            .cast<String>()
+            .toList(),
       );
 }
 
@@ -277,6 +288,7 @@ class QbDownloadResolver {
               archiveFilename: candidate.archiveFilename,
               confidence: candidate.confidence,
               requiresManualStep: candidate.requiresManualStep,
+              otherFiles: candidate.otherFiles,
               linkText: link.text,
             );
           }
@@ -588,17 +600,22 @@ class QbDownloadResolver {
         final releases = jsonDecode(response.body) as List<dynamic>;
         for (final release in releases) {
           final assets = release['assets'] as List<dynamic>? ?? [];
+          final archives = <(String name, String url)>[];
           for (final asset in assets) {
             final name = asset['name'] as String? ?? '';
             final downloadUrl = asset['browser_download_url'] as String? ?? '';
             if (ArchiveHelpers.hasSupportedArchiveExtension(name) && !_isSourceArchive(name)) {
-              return DownloadCandidate(
-                sourceUrl: sourceUrl,
-                resolvedUrl: downloadUrl,
-                archiveFilename: name,
-                confidence: DownloadConfidence.high,
-              );
+              archives.add((name, downloadUrl));
             }
+          }
+          if (archives.isNotEmpty) {
+            return DownloadCandidate(
+              sourceUrl: sourceUrl,
+              resolvedUrl: archives.first.$2,
+              archiveFilename: archives.first.$1,
+              confidence: DownloadConfidence.high,
+              otherFiles: [for (final a in archives.skip(1)) a.$2],
+            );
           }
           // Only check the latest release
           break;

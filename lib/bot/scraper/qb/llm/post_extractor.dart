@@ -18,6 +18,7 @@ import 'anchor_key.dart';
 import 'changelog_slice.dart';
 import '../../../../site/gallery_filter.dart';
 import 'extraction_store.dart';
+import 'guessed_release_file.dart';
 import 'llm_client.dart';
 import 'picture_caption_store.dart';
 import 'picture_captioner.dart';
@@ -2076,13 +2077,25 @@ class PostExtractor {
     };
 
     final result = <LlmMod>[];
+    // Every archive of each release that holds more than one, keyed by the
+    // link as the model gave it, which is how a download records it.
+    final releaseFiles = <String, List<String>>{};
     for (final mod in mods) {
       final downloads = <LlmDownload>[];
       final seen = <String>{};
       for (final raw in mod.downloads) {
         final key = _matchKey(raw.url);
         if (!seen.add(key)) continue; // drop a repeat of the same link
-        downloads.add(await _resolveDownload(raw, ruleByKey[key]));
+        final candidate = ruleByKey[key] ??
+            await _resolver.resolveSingleLink(
+                LinkRef(url: raw.url, text: raw.label, isExternal: true));
+        if (candidate != null && candidate.otherFiles.isNotEmpty) {
+          releaseFiles[raw.url.trim()] = [
+            candidate.resolvedUrl,
+            ...candidate.otherFiles,
+          ];
+        }
+        downloads.add(_resolveDownload(raw, candidate));
       }
       result.add(LlmMod(
         name: mod.name,
@@ -2098,20 +2111,14 @@ class PostExtractor {
         descriptionAnchors: mod.descriptionAnchors,
       ));
     }
-    return result;
+    return withoutFilesGuessedForAnotherMod(result,
+        releaseFiles: releaseFiles);
   }
 
-  /// Resolves one download. Prefers the matching rule candidate (already
-  /// resolved); otherwise resolves the link through the resolver; failing that,
-  /// keeps the raw link as a low-confidence manual step.
-  Future<LlmDownload> _resolveDownload(
-    _RawDownload raw,
-    DownloadCandidate? ruleMatch,
-  ) async {
-    final candidate = ruleMatch ??
-        await _resolver.resolveSingleLink(
-            LinkRef(url: raw.url, text: raw.label, isExternal: true));
-
+  /// One download as it is stored, from the resolver's [candidate] for its
+  /// link: the matching rule candidate, else the link resolved on its own.
+  /// With no candidate the raw link is kept as a low-confidence manual step.
+  LlmDownload _resolveDownload(_RawDownload raw, DownloadCandidate? candidate) {
     if (candidate == null) {
       // Unknown host or nothing to resolve — keep the raw link, flagged manual.
       return LlmDownload(

@@ -6,8 +6,10 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:synchronized/synchronized.dart';
 
+import '../download_resolver.dart';
 import '../models/post_extraction.dart';
 import '../plain_spaces.dart';
+import 'guessed_release_file.dart';
 import 'llm_client.dart';
 
 /// One finished per-thread LLM result: the list of mods found on the thread,
@@ -78,9 +80,12 @@ class LlmStoreEntry {
         // Absent in entries saved before this field: default to true so they
         // are never mistaken for non-mod threads.
         isMod: json['isMod'] as bool? ?? true,
-        mods: (json['mods'] as List<dynamic>? ?? [])
-            .map((e) => LlmModMapper.fromMap(e as Map<String, dynamic>))
-            .toList(),
+        // Answers saved before this rule still give an add-on the main mod's
+        // file where both link one GitHub releases page.
+        mods: withoutFilesGuessedForAnotherMod(
+            (json['mods'] as List<dynamic>? ?? [])
+                .map((e) => LlmModMapper.fromMap(e as Map<String, dynamic>))
+                .toList()),
         stats: json['stats'] is Map<String, dynamic>
             ? LlmCallStats.fromJson(json['stats'] as Map<String, dynamic>)
             : null,
@@ -250,6 +255,55 @@ class LlmExtractionStore {
           answeredAt: e.answeredAt,
         ));
     return true;
+  }
+
+  /// Gives each mod its own file where a mod and its add-on link one GitHub
+  /// releases page ([withoutFilesGuessedForAnotherMod]), for answers saved
+  /// before the release's archives were recorded. [forumCandidates] and
+  /// [discordCandidates] are the download resolver's saved results for a
+  /// post. Returns how many answers changed; they are saved before it returns.
+  /// No post is read again.
+  Future<int> useReleaseFiles({
+    required List<DownloadCandidate>? Function(int topicId) forumCandidates,
+    required List<DownloadCandidate>? Function(String threadId)
+        discordCandidates,
+  }) async {
+    LlmStoreEntry? fixed(LlmStoreEntry e, List<DownloadCandidate>? candidates) {
+      final files = releaseFilesOf(candidates ?? const []);
+      if (files.isEmpty) return null;
+      final mods = withoutFilesGuessedForAnotherMod(e.mods, releaseFiles: files);
+      if (identical(mods, e.mods)) return null;
+      return LlmStoreEntry(
+        fingerprint: e.fingerprint,
+        schemaVersion: e.schemaVersion,
+        promptVersion: e.promptVersion,
+        mods: mods,
+        isMod: e.isMod,
+        stats: e.stats,
+        model: e.model,
+        endpoint: e.endpoint,
+        answeredAt: e.answeredAt,
+      );
+    }
+
+    var changed = 0;
+    for (final id in _entries.keys.toList()) {
+      final entry = fixed(_entries[id]!, forumCandidates(id));
+      if (entry == null) continue;
+      _entries[id] = entry;
+      changed++;
+    }
+    for (final id in _discordEntries.keys.toList()) {
+      final entry = fixed(_discordEntries[id]!, discordCandidates(id));
+      if (entry == null) continue;
+      _discordEntries[id] = entry;
+      changed++;
+    }
+    if (changed > 0) {
+      _dirtySinceFlush += changed;
+      await flush();
+    }
+    return changed;
   }
 
   /// Stores a finished result and saves to disk when due.
