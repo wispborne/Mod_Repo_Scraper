@@ -32,6 +32,7 @@ Several open changes (`changelog-anchors`, `scrape-author-opening-posts`, `unify
 - Sending a smaller user message for small clusters (for example leaving the picture list out of a conflicts call). It would save little, since the post is the small part of the prompt.
 - Changing `mod-catalog.json`. It holds none of these fields.
 - Rewriting saved snapshot files.
+- Changing how `&nbsp;` is handled. The post text sent to the model keeps it as it is, and the November 9, 2026 fix that treats it as a space everywhere after the prompt (`plain_spaces.dart`) is kept exactly as it is, for full and partial answers alike.
 
 ## Decisions
 
@@ -339,4 +340,3 @@ The first draft raised five questions. They were settled on November 9, 2026.
 ## Open Questions
 
 - Of the 90 add-ons that name a parent, 32 name one that is not spelled the same as any entry on their post. This was found while checking question 4 and has not been looked into. It may be spelling ("Nexerelin" against "Nexerelin 0.11"), or a mod from elsewhere that belongs in `requirements`. It does not block this change, but `parentMod` should be checked against the post's own entries when the nested answer is read.
-- **`&nbsp;` in the prompt.** The post text sent to the model keeps `&nbsp;` as literal text on 558 saved posts. It was left that way on November 9, 2026 only because changing the prompt would have re-read every post, and everything after the prompt now treats it as a space. This change already carries each saved answer over to a new fingerprint with no call (decision 10), so the user message can change for free at the switch. Should `&nbsp;` be sent as a plain space from then on? It would change what the model sees on those 558 posts the next time each is read, and nothing else.
