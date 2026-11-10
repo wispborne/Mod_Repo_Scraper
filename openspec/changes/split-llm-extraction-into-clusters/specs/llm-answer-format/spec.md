@@ -109,6 +109,10 @@ A converted entry SHALL take the new post fingerprint with no call when the old 
 - **WHEN** a converted entry's old fingerprint does not match the post as it is now
 - **THEN** the post is read in full
 
+#### Scenario: A mod and its add-on that share a releases page
+- **WHEN** an old entry holds a mod and an add-on that link one GitHub releases page, each already given its own file
+- **THEN** after conversion each still has its own file
+
 #### Scenario: The way back
 - **WHEN** the store first saves in the new format
 - **THEN** `llm-extraction-cache.v6.json` holds the file as it was before

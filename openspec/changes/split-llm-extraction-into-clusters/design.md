@@ -145,6 +145,8 @@ The last two move to a single function that runs whenever a saved answer is read
 
 *Alternative considered:* keep running them at save time against the saved answer. Rejected because a dropped conflict would be lost until conflicts were next re-read.
 
+One existing rule compares mods, not clusters, and stays as it is: `withoutFilesGuessedForAnotherMod` (added November 9, 2026). When a mod and its add-on or variant link the same GitHub releases page, it gives each its own file. It changes the saved downloads, when an answer arrives, when the store is loaded and in `useReleaseFiles` before the catalog is built. It only acts on a post with two or more entries, and those are always read in full, so it never meets a partial answer. It only touches `downloads`, which are in the `mods` cluster.
+
 ### 8. The answer format
 
 One mod, with every field:
@@ -256,6 +258,7 @@ Today `LlmExtractionStore.load` skips any entry whose `schemaVersion` is not the
 - An entry at `schemaVersion` 6 is converted to 7 in memory as it is loaded, and saved in the new format on the next save.
 - Before the first save in the new format, the old file is copied to `llm-extraction-cache.v6.json` once. It is the way back.
 - The converter maps each field by the table in decision 8. It is a plain function from an old mod map to a new mod map, with no model call.
+- The store already does two things to each entry as it loads: it turns `&nbsp;` into a plain space (`withoutNonBreakingSpacesInside`), and it applies `withoutFilesGuessedForAnotherMod`. The converter runs between them: clean the spaces, convert, then apply the release-file rule on the new model.
 - Each converted entry gets a record for every cluster, with the entry's old `answeredAt`, `model` and `endpoint`.
 - Cluster versions all start at 1. The record's version is set from the old prompt version:
 
@@ -297,7 +300,8 @@ The new format goes out under the existing names: `mod-catalog-details.json` and
 - `llm_max_topics` still counts calls. Nearly every post is still one call.
 - The coverage pass reads one-mod posts first and multi-entry posts after. Calls that ask for the same clusters then run back to back, and the server keeps reusing the instructions.
 - The end-of-run report says, for each cluster, how many posts were read for it, beside today's totals.
-- The viewer's source post page shows each cluster's version and time behind the info button beside "LLM results", and marks a cluster that is out of date.
+- The viewer's source post page shows each cluster's version and time behind the info button beside "LLM results", and marks a cluster that is out of date. Any mark is drawn with `icon()` from `web/icons.js`, and new wording follows the viewer's rules ("Unable to", not "Could not").
+- Anything the new code counts as a run error is logged with `RunReporter.error`. The run page's error list reads the log's error level, so an error logged any other way is counted and cannot be found.
 
 ## Risks / Trade-offs
 
@@ -335,3 +339,4 @@ The first draft raised five questions. They were settled on November 9, 2026.
 ## Open Questions
 
 - Of the 90 add-ons that name a parent, 32 name one that is not spelled the same as any entry on their post. This was found while checking question 4 and has not been looked into. It may be spelling ("Nexerelin" against "Nexerelin 0.11"), or a mod from elsewhere that belongs in `requirements`. It does not block this change, but `parentMod` should be checked against the post's own entries when the nested answer is read.
+- **`&nbsp;` in the prompt.** The post text sent to the model keeps `&nbsp;` as literal text on 558 saved posts. It was left that way on November 9, 2026 only because changing the prompt would have re-read every post, and everything after the prompt now treats it as a space. This change already carries each saved answer over to a new fingerprint with no call (decision 10), so the user message can change for free at the switch. Should `&nbsp;` be sent as a plain space from then on? It would change what the model sees on those 558 posts the next time each is read, and nothing else.

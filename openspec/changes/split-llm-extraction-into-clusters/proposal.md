@@ -1,6 +1,6 @@
 ## Why
 
-Changing one rule in the LLM prompt makes every source post be read again. The saved answers cover 1,878 posts, and one full read takes about 12 hours when calls run one at a time. The last five prompt version raises (30 to 34) were all for conflicts, a field that only 5.8% of mods fill. Each raise also re-read every mod's name and version. A name that changes between reads can cost a mod its permanent id (topic 12535).
+Changing one rule in the LLM prompt makes every source post be read again. The saved answers cover about 1,900 posts, and one full read takes about 12 hours when calls run one at a time. The last five prompt version raises (30 to 34) were all for conflicts, a field that only 5.8% of mods fill. Each raise also re-read every mod's name and version. A name that changes between reads can cost a mod its permanent id (topic 12535).
 
 The answer format has also grown one field at a time, and its names no longer agree with each other. `requires` and `needs` mean nearly the same thing. `link` is a number in one place and an address in another. `optional` is a list in one place and a yes/no in another. A TriOS release that breaks the format is planned anyway, so this is the time to fix the names.
 

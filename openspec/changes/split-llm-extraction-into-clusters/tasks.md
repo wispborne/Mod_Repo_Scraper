@@ -14,14 +14,14 @@
 ## 3. The saved store
 
 - [ ] 3.1 Add the new entry shape to `extraction_store.dart`: `postFingerprint`, `sharedVersion`, `isRelease`, `clusters` (version, time, model, endpoint per cluster), `mods`, `stats`; set `schemaVersion` to 7
-- [ ] 3.2 Convert schema 6 entries on load instead of skipping them, seeding cluster versions from the old prompt version (34/12 all fresh; 33/11 all fresh except `conflicts`; older all out of date)
+- [ ] 3.2 Convert schema 6 entries on load instead of skipping them, seeding cluster versions from the old prompt version (34/12 all fresh; 33/11 all fresh except `conflicts`; older all out of date). Order on load: clean `&nbsp;` as today, convert, then `withoutFilesGuessedForAnotherMod`
 - [ ] 3.3 Copy the old file to `llm-extraction-cache.v6.json` once, before the first save in the new format
 - [ ] 3.4 Replace `isFresh` / `isFreshKey` with a per-cluster check that returns the set of out-of-date clusters for a post
 - [ ] 3.5 Replace `put` with a save that merges a partial answer into the saved entry and updates only the asked clusters' records
 - [ ] 3.6 Keep the old way of building the user message and its fingerprint as one small function, and use it with `moveFingerprint` to give a converted entry its new fingerprint with no call
 - [ ] 3.7 Log how many converted entries still wait for their new fingerprint, so the old function can be deleted later
 - [ ] 3.8 Test: conversion on load, the backup copy, a version 33 entry with only `conflicts` out of date, a fingerprint moved with no call, a changed post read in full
-- [ ] 3.9 Update `useReleaseFiles`, `dropTopics` and `dropDiscordThreads` for the new entry shape
+- [ ] 3.9 Update `useReleaseFiles`, `dropTopics` and `dropDiscordThreads` for the new entry shape. `useReleaseFiles` rewrites saved downloads and must leave every cluster record as it was
 
 ## 4. Readers of the saved answer
 
@@ -45,8 +45,9 @@
 - [ ] 5.2 Update `site/sample-data/` and `test/site/search_fixture.json`, and the tests that read them
 - [ ] 5.3 Check `mods.json` is still under 2 MB on real data and that the size test passes
 - [ ] 5.4 Update `web/`: `post_parts.js`, `diff_parts.js`, `diff_words.js` (plain names for the new field names), `mod_words.js`, `views/mod.js`, `views/changes.js`, `views/post_history.js`
-- [ ] 5.5 Show each cluster's version and time behind the info button beside "LLM results" on the source post page, and mark a cluster that is out of date
+- [ ] 5.5 Show each cluster's version and time behind the info button beside "LLM results" on the source post page, and mark a cluster that is out of date, using `icon()` from `web/icons.js`
 - [ ] 5.6 Open both sites against the copied data and check a one-mod page, a Collection page, a mod with conflicts and a mod with an AI-use statement
+- [ ] 5.7 List every new or changed piece of wording in the viewer and on the site for the user to review ("Unable to", not "Could not")
 
 ## 6. The prompt, from cluster definitions
 
@@ -54,7 +55,7 @@
 - [ ] 6.2 Move each rule of today's prompt into its cluster's definition, changing only the field names; put the opening and the hard rules in the shared part with `sharedVersion` and `discordSharedVersion`
 - [ ] 6.3 Build the system prompt and the answer schema for any set of clusters, in a fixed order
 - [ ] 6.4 Number the links list from 0 in `buildUserPrompt`, rename the answer field to `linkIndex`, and stop subtracting one in the extractor
-- [ ] 6.5 Read the nested answer in `post_extractor.dart` (`_parseAnswer` and the checks), including `types` defaulting to `["mod"]`
+- [ ] 6.5 Read the nested answer in `post_extractor.dart` (`_parseAnswer` and the checks), including `types` defaulting to `["mod"]`. Keep `withoutNonBreakingSpacesInside` on the whole answer, for partial answers too
 - [ ] 6.6 Regenerate `test/catalog/golden/forum_prompt.txt` and update `forum_prompt_unchanged_test.dart`
 - [ ] 6.7 Test that the prompt for all eleven clusters holds every cluster's guidance once, and that the prompt for `conflicts` alone holds no other cluster's guidance
 - [ ] 6.8 Update `test/qb_llm_post_extractor_test.dart` and the other canned-answer tests to the new answer shape
@@ -67,7 +68,7 @@
 - [ ] 7.3 After a call that asked for `mods` but not everything, compare the number of entries and make the second, full call when it changed
 - [ ] 7.4 Make "Run LLM: All" read every cluster and order posts by their oldest cluster time
 - [ ] 7.5 Make the coverage pass read one-mod posts before multi-entry posts
-- [ ] 7.6 Add the per-cluster counts to the end-of-run report
+- [ ] 7.6 Add the per-cluster counts to the end-of-run report. Log anything counted as a run error with `RunReporter.error`, so the run page's error list finds it
 - [ ] 7.7 Tests with a fake client: a new post asks for all clusters; one stale cluster on a one-mod post asks for it alone; a multi-entry post is read in full; a post with no mods makes no call for `conflicts`; a changed count makes a second call; a changed name alone does not; a cluster not allowed alone causes a full read
 - [ ] 7.8 Test that `llm_max_topics` counts each call once
 
