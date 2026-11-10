@@ -1,0 +1,132 @@
+## ADDED Requirements
+
+### Requirement: One format in the answer, the saved answers and the published files
+The model's answer, the entries in `llm-extraction-cache.json`, the LLM mods in `mod-catalog-details.json` and the fields the site and `mod-catalog-extras.json` take from them SHALL use the same field names and the same nesting. A fact SHALL have one name everywhere it appears.
+
+#### Scenario: A requirement
+- **WHEN** a post says a mod requires LazyLib
+- **THEN** the model's answer, the saved answer and the published files all carry it under `requirements.required`
+
+### Requirement: The fields of a mod
+Each mod SHALL have `name`, `role` (`main`, `addon`, `separate` or `variant`), `parentMod`, `types`, `downloads`, `nicknames`, `imageUrl`, `release`, `saveCompat`, `requirements`, `conflicts`, `aiUse`, `sourceCode`, `supportLinks` and `description`. The top level of an answer SHALL have `isRelease` and `mods`.
+
+- `release` SHALL hold `version` and `changelog`. `changelog` SHALL hold `url` and `entries`.
+- `saveCompat` SHALL hold `adding`, `removing` and `updateNotes`.
+- `requirements` SHALL hold `required` and `optional`.
+- `sourceCode` SHALL hold `url` and `license`.
+- `description` SHALL hold `startsWith`, `endsWith` and, when summaries are on, `summary`.
+
+An object for a cluster SHALL be `null` in the model's answer when the post says nothing for it, and left out of saved and published copies.
+
+#### Scenario: A post that says nothing about saves
+- **WHEN** a post has no statement about saves
+- **THEN** the model answers `"saveCompat": null`, and the saved mod has no `saveCompat`
+
+#### Scenario: An add-on
+- **WHEN** a post offers a mod and an add-on that needs it
+- **THEN** the add-on has `role` `addon` and `parentMod` set to the mod's name, and the mod has no `parentMod`
+
+### Requirement: Field names follow fixed rules
+New fields SHALL follow these rules:
+- The author's words copied exactly are named `quote`.
+- A longer passage is pointed at with `startsWith` and `endsWith`.
+- An address is `url` inside an object named for the thing, and `<thing>Url` when it stands alone.
+- A field saying which sort of thing something is, is `type`, or `types` for a list. `kind` SHALL NOT be used.
+- A yes/no field starts with `is` or `uses`.
+
+#### Scenario: The type of a download and of a conflict
+- **WHEN** a download is a mirror and a conflict is technical
+- **THEN** the download has `type` `mirror` and the conflict has `type` `technical`
+
+#### Scenario: An optional AI part
+- **WHEN** a post says its AI portraits can be left out
+- **THEN** that use has `isOptional` true
+
+### Requirement: A mod's types are a list
+`types` SHALL be a list holding `mod`, `tool` or both, and SHALL hold at least one. A program run beside the game SHALL have `tool`. Anything loaded into the game SHALL have `mod`. A reader SHALL treat a missing `types` as `["mod"]`.
+
+#### Scenario: A mod manager
+- **WHEN** a post offers a mod manager
+- **THEN** its entry has `types` `["tool"]`
+
+#### Scenario: An empty list
+- **WHEN** the model answers `types` as an empty list
+- **THEN** the entry is saved with `types` `["mod"]`
+
+### Requirement: Save answers hold their words
+`saveCompat.adding` and `saveCompat.removing` SHALL each be an object with `quote` (the author's words) and `answer` (`yes`, `no` or `depends`), or absent. `saveCompat.updateNotes` SHALL be a list of notes about updating, each with `version`, `quote` and `answer`. A short answer SHALL NOT exist without its words. In the site's files and `mod-catalog-extras.json`, the one note that applies to the mod's current version SHALL be published as `saveCompat.latestUpdateNote`, an object with `quote` and `answer`. When no note applies to the current version, there SHALL be no `latestUpdateNote`, even if an older release has a note.
+
+#### Scenario: Adding and removing in one sentence
+- **WHEN** a post says "Can be added to a running game, and can be taken out again at any time"
+- **THEN** `adding.quote` is "Can be added to a running game" and `removing.quote` is "can be taken out again at any time", each with `answer` `yes`
+
+#### Scenario: Words that are not in the post
+- **WHEN** the model's `adding.quote` cannot be found in the post
+- **THEN** the mod has no `saveCompat.adding` at all
+
+#### Scenario: Two update notes and one current version
+- **WHEN** a post has a note for 4.1.b and a note for 4.1.a, and the mod is on 4.1.b
+- **THEN** the saved answer holds both in `saveCompat.updateNotes`, and the mod's site file holds the 4.1.b note as `saveCompat.latestUpdateNote`
+
+#### Scenario: Only an older release has a note
+- **WHEN** a post's only update note is for 4.1.a, and the mod is on 4.1.b
+- **THEN** the saved answer holds that note in `saveCompat.updateNotes`, and the mod's site file has no `saveCompat.latestUpdateNote`
+
+### Requirement: Short text is copied and long text is pointed at
+Where the model may either copy a passage or point at it (a changelog entry, the AI-use statement), a short passage SHALL be given as `quote` and a longer one as `startsWith` and `endsWith`. The saved and published copies SHALL hold the author's full words: a changelog as a map from version to notes, and the AI-use statement in `aiUse.quote`.
+
+#### Scenario: A long AI-use statement
+- **WHEN** the model answers `aiUse` with `startsWith` and `endsWith`
+- **THEN** the saved `aiUse.quote` is the author's words cut from the post between them, and the saved answer has no `startsWith` or `endsWith`
+
+### Requirement: Links are numbered from zero
+The list of the post's links in the prompt SHALL number its first link 0. The model SHALL name a download by `linkIndex`. A `linkIndex` outside the list SHALL be dropped and logged.
+
+#### Scenario: The first link
+- **WHEN** the model answers a download with `linkIndex` 0
+- **THEN** the saved download carries the first link's address and text
+
+#### Scenario: A number past the end
+- **WHEN** a post has three links and the model answers `linkIndex` 3
+- **THEN** that download is dropped and the drop is logged
+
+### Requirement: Saved answers in the old format are converted
+An entry in `llm-extraction-cache.json` saved in the old format SHALL be converted to the new format when the file is loaded, with no LLM call, and SHALL NOT be discarded. Before the file is first saved in the new format, the old file SHALL be copied once to `llm-extraction-cache.v6.json`. Every fact in an old entry SHALL be present under its new name after conversion.
+
+Each converted entry SHALL get a record for every cluster carrying the entry's old time, model and endpoint. An entry saved under forum prompt version 34 or Discord version 12 SHALL have every cluster fresh. An entry saved under 33 or 11 SHALL have every cluster fresh except `conflicts`, which SHALL be out of date. An older entry SHALL have every cluster out of date.
+
+A converted entry SHALL take the new post fingerprint with no call when the old fingerprint, worked out the old way from the post as it is now, equals the saved one.
+
+#### Scenario: An answer from version 33
+- **WHEN** a forum answer saved under prompt version 33 is loaded and its post has not changed
+- **THEN** the next run asks about `conflicts` only for that post (or everything, if it has two or more entries)
+
+#### Scenario: Nothing is lost
+- **WHEN** an old entry with a version, a changelog, save notes, requirements, conflicts and an AI-use statement is converted
+- **THEN** each of those is in the new entry under its new name, with the same values
+
+#### Scenario: The post changed while the format changed
+- **WHEN** a converted entry's old fingerprint does not match the post as it is now
+- **THEN** the post is read in full
+
+#### Scenario: The way back
+- **WHEN** the store first saves in the new format
+- **THEN** `llm-extraction-cache.v6.json` holds the file as it was before
+
+### Requirement: Old snapshots are read in the new format
+Saved bundle snapshots, and old bundles read from the published repository's history, SHALL stay on disk as they are. Code that compares or walks them SHALL convert their LLM mods to the new format as it reads them. A comparison across the switch SHALL report only real changes.
+
+#### Scenario: The run before and the run after the switch
+- **WHEN** the last snapshot in the old format is compared with the first in the new one, and a topic's facts did not change
+- **THEN** that topic is not reported as changed
+
+#### Scenario: Release history
+- **WHEN** the release backfill walks an old snapshot
+- **THEN** it reads each mod's version from the converted `release.version`
+
+### Requirement: The bookkeeping is never published
+The per-cluster records (version, time, model, endpoint), the post fingerprint, the shared version, the call statistics and `isRelease` SHALL NOT appear in any published file.
+
+#### Scenario: The details file
+- **WHEN** `mod-catalog-details.json` is built
+- **THEN** no LLM mod in it carries a cluster record, a model name, an endpoint or a time
