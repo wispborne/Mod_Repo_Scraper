@@ -58,57 +58,57 @@ extension SaveAnswerMapperExtension on SaveAnswer {
   }
 }
 
-class ConflictKindMapper extends EnumMapper<ConflictKind> {
-  ConflictKindMapper._();
+class ConflictTypeMapper extends EnumMapper<ConflictType> {
+  ConflictTypeMapper._();
 
-  static ConflictKindMapper? _instance;
-  static ConflictKindMapper ensureInitialized() {
+  static ConflictTypeMapper? _instance;
+  static ConflictTypeMapper ensureInitialized() {
     if (_instance == null) {
-      MapperContainer.globals.use(_instance = ConflictKindMapper._());
+      MapperContainer.globals.use(_instance = ConflictTypeMapper._());
     }
     return _instance!;
   }
 
-  static ConflictKind fromValue(dynamic value) {
+  static ConflictType fromValue(dynamic value) {
     ensureInitialized();
     return MapperContainer.globals.fromValue(value);
   }
 
   @override
-  ConflictKind decode(dynamic value) {
+  ConflictType decode(dynamic value) {
     switch (value) {
       case r'technical':
-        return ConflictKind.technical;
+        return ConflictType.technical;
       case r'gameplay':
-        return ConflictKind.gameplay;
+        return ConflictType.gameplay;
       case r'withNotes':
-        return ConflictKind.withNotes;
+        return ConflictType.withNotes;
       case r'other':
-        return ConflictKind.other;
+        return ConflictType.other;
       default:
         throw MapperException.unknownEnumValue(value);
     }
   }
 
   @override
-  dynamic encode(ConflictKind self) {
+  dynamic encode(ConflictType self) {
     switch (self) {
-      case ConflictKind.technical:
+      case ConflictType.technical:
         return r'technical';
-      case ConflictKind.gameplay:
+      case ConflictType.gameplay:
         return r'gameplay';
-      case ConflictKind.withNotes:
+      case ConflictType.withNotes:
         return r'withNotes';
-      case ConflictKind.other:
+      case ConflictType.other:
         return r'other';
     }
   }
 }
 
-extension ConflictKindMapperExtension on ConflictKind {
+extension ConflictTypeMapperExtension on ConflictType {
   String toValue() {
-    ConflictKindMapper.ensureInitialized();
-    return MapperContainer.globals.toValue<ConflictKind>(this) as String;
+    ConflictTypeMapper.ensureInitialized();
+    return MapperContainer.globals.toValue<ConflictType>(this) as String;
   }
 }
 
@@ -290,6 +290,138 @@ extension AiUseExtentMapperExtension on AiUseExtent {
   }
 }
 
+class LlmSaveAnswerMapper extends ClassMapperBase<LlmSaveAnswer> {
+  LlmSaveAnswerMapper._();
+
+  static LlmSaveAnswerMapper? _instance;
+  static LlmSaveAnswerMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = LlmSaveAnswerMapper._());
+      SaveAnswerMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'LlmSaveAnswer';
+
+  static String _$quote(LlmSaveAnswer v) => v.quote;
+  static const Field<LlmSaveAnswer, String> _f$quote = Field('quote', _$quote);
+  static SaveAnswer? _$answer(LlmSaveAnswer v) => v.answer;
+  static const Field<LlmSaveAnswer, SaveAnswer> _f$answer = Field(
+    'answer',
+    _$answer,
+    opt: true,
+  );
+
+  @override
+  final MappableFields<LlmSaveAnswer> fields = const {
+    #quote: _f$quote,
+    #answer: _f$answer,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static LlmSaveAnswer _instantiate(DecodingData data) {
+    return LlmSaveAnswer(
+      quote: data.dec(_f$quote),
+      answer: data.dec(_f$answer),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static LlmSaveAnswer fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<LlmSaveAnswer>(map);
+  }
+
+  static LlmSaveAnswer fromJson(String json) {
+    return ensureInitialized().decodeJson<LlmSaveAnswer>(json);
+  }
+}
+
+mixin LlmSaveAnswerMappable {
+  String toJson() {
+    return LlmSaveAnswerMapper.ensureInitialized().encodeJson<LlmSaveAnswer>(
+      this as LlmSaveAnswer,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return LlmSaveAnswerMapper.ensureInitialized().encodeMap<LlmSaveAnswer>(
+      this as LlmSaveAnswer,
+    );
+  }
+
+  LlmSaveAnswerCopyWith<LlmSaveAnswer, LlmSaveAnswer, LlmSaveAnswer>
+  get copyWith => _LlmSaveAnswerCopyWithImpl<LlmSaveAnswer, LlmSaveAnswer>(
+    this as LlmSaveAnswer,
+    $identity,
+    $identity,
+  );
+  @override
+  String toString() {
+    return LlmSaveAnswerMapper.ensureInitialized().stringifyValue(
+      this as LlmSaveAnswer,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return LlmSaveAnswerMapper.ensureInitialized().equalsValue(
+      this as LlmSaveAnswer,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return LlmSaveAnswerMapper.ensureInitialized().hashValue(
+      this as LlmSaveAnswer,
+    );
+  }
+}
+
+extension LlmSaveAnswerValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, LlmSaveAnswer, $Out> {
+  LlmSaveAnswerCopyWith<$R, LlmSaveAnswer, $Out> get $asLlmSaveAnswer =>
+      $base.as((v, t, t2) => _LlmSaveAnswerCopyWithImpl<$R, $Out>(v, t, t2));
+}
+
+abstract class LlmSaveAnswerCopyWith<$R, $In extends LlmSaveAnswer, $Out>
+    implements ClassCopyWith<$R, $In, $Out> {
+  $R call({String? quote, SaveAnswer? answer});
+  LlmSaveAnswerCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
+}
+
+class _LlmSaveAnswerCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, LlmSaveAnswer, $Out>
+    implements LlmSaveAnswerCopyWith<$R, LlmSaveAnswer, $Out> {
+  _LlmSaveAnswerCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<LlmSaveAnswer> $mapper =
+      LlmSaveAnswerMapper.ensureInitialized();
+  @override
+  $R call({String? quote, Object? answer = $none}) => $apply(
+    FieldCopyWithData({
+      if (quote != null) #quote: quote,
+      if (answer != $none) #answer: answer,
+    }),
+  );
+  @override
+  LlmSaveAnswer $make(CopyWithData data) => LlmSaveAnswer(
+    quote: data.get(#quote, or: $value.quote),
+    answer: data.get(#answer, or: $value.answer),
+  );
+
+  @override
+  LlmSaveAnswerCopyWith<$R2, LlmSaveAnswer, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _LlmSaveAnswerCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
 class LlmUpdateNoteMapper extends ClassMapperBase<LlmUpdateNote> {
   LlmUpdateNoteMapper._();
 
@@ -433,6 +565,188 @@ class _LlmUpdateNoteCopyWithImpl<$R, $Out>
   ) => _LlmUpdateNoteCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
+class LlmSaveCompatMapper extends ClassMapperBase<LlmSaveCompat> {
+  LlmSaveCompatMapper._();
+
+  static LlmSaveCompatMapper? _instance;
+  static LlmSaveCompatMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = LlmSaveCompatMapper._());
+      LlmSaveAnswerMapper.ensureInitialized();
+      LlmUpdateNoteMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'LlmSaveCompat';
+
+  static LlmSaveAnswer? _$adding(LlmSaveCompat v) => v.adding;
+  static const Field<LlmSaveCompat, LlmSaveAnswer> _f$adding = Field(
+    'adding',
+    _$adding,
+    opt: true,
+  );
+  static LlmSaveAnswer? _$removing(LlmSaveCompat v) => v.removing;
+  static const Field<LlmSaveCompat, LlmSaveAnswer> _f$removing = Field(
+    'removing',
+    _$removing,
+    opt: true,
+  );
+  static List<LlmUpdateNote>? _$updateNotes(LlmSaveCompat v) => v.updateNotes;
+  static const Field<LlmSaveCompat, List<LlmUpdateNote>> _f$updateNotes = Field(
+    'updateNotes',
+    _$updateNotes,
+    opt: true,
+  );
+
+  @override
+  final MappableFields<LlmSaveCompat> fields = const {
+    #adding: _f$adding,
+    #removing: _f$removing,
+    #updateNotes: _f$updateNotes,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static LlmSaveCompat _instantiate(DecodingData data) {
+    return LlmSaveCompat(
+      adding: data.dec(_f$adding),
+      removing: data.dec(_f$removing),
+      updateNotes: data.dec(_f$updateNotes),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static LlmSaveCompat fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<LlmSaveCompat>(map);
+  }
+
+  static LlmSaveCompat fromJson(String json) {
+    return ensureInitialized().decodeJson<LlmSaveCompat>(json);
+  }
+}
+
+mixin LlmSaveCompatMappable {
+  String toJson() {
+    return LlmSaveCompatMapper.ensureInitialized().encodeJson<LlmSaveCompat>(
+      this as LlmSaveCompat,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return LlmSaveCompatMapper.ensureInitialized().encodeMap<LlmSaveCompat>(
+      this as LlmSaveCompat,
+    );
+  }
+
+  LlmSaveCompatCopyWith<LlmSaveCompat, LlmSaveCompat, LlmSaveCompat>
+  get copyWith => _LlmSaveCompatCopyWithImpl<LlmSaveCompat, LlmSaveCompat>(
+    this as LlmSaveCompat,
+    $identity,
+    $identity,
+  );
+  @override
+  String toString() {
+    return LlmSaveCompatMapper.ensureInitialized().stringifyValue(
+      this as LlmSaveCompat,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return LlmSaveCompatMapper.ensureInitialized().equalsValue(
+      this as LlmSaveCompat,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return LlmSaveCompatMapper.ensureInitialized().hashValue(
+      this as LlmSaveCompat,
+    );
+  }
+}
+
+extension LlmSaveCompatValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, LlmSaveCompat, $Out> {
+  LlmSaveCompatCopyWith<$R, LlmSaveCompat, $Out> get $asLlmSaveCompat =>
+      $base.as((v, t, t2) => _LlmSaveCompatCopyWithImpl<$R, $Out>(v, t, t2));
+}
+
+abstract class LlmSaveCompatCopyWith<$R, $In extends LlmSaveCompat, $Out>
+    implements ClassCopyWith<$R, $In, $Out> {
+  LlmSaveAnswerCopyWith<$R, LlmSaveAnswer, LlmSaveAnswer>? get adding;
+  LlmSaveAnswerCopyWith<$R, LlmSaveAnswer, LlmSaveAnswer>? get removing;
+  ListCopyWith<
+    $R,
+    LlmUpdateNote,
+    LlmUpdateNoteCopyWith<$R, LlmUpdateNote, LlmUpdateNote>
+  >?
+  get updateNotes;
+  $R call({
+    LlmSaveAnswer? adding,
+    LlmSaveAnswer? removing,
+    List<LlmUpdateNote>? updateNotes,
+  });
+  LlmSaveCompatCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
+}
+
+class _LlmSaveCompatCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, LlmSaveCompat, $Out>
+    implements LlmSaveCompatCopyWith<$R, LlmSaveCompat, $Out> {
+  _LlmSaveCompatCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<LlmSaveCompat> $mapper =
+      LlmSaveCompatMapper.ensureInitialized();
+  @override
+  LlmSaveAnswerCopyWith<$R, LlmSaveAnswer, LlmSaveAnswer>? get adding =>
+      $value.adding?.copyWith.$chain((v) => call(adding: v));
+  @override
+  LlmSaveAnswerCopyWith<$R, LlmSaveAnswer, LlmSaveAnswer>? get removing =>
+      $value.removing?.copyWith.$chain((v) => call(removing: v));
+  @override
+  ListCopyWith<
+    $R,
+    LlmUpdateNote,
+    LlmUpdateNoteCopyWith<$R, LlmUpdateNote, LlmUpdateNote>
+  >?
+  get updateNotes => $value.updateNotes != null
+      ? ListCopyWith(
+          $value.updateNotes!,
+          (v, t) => v.copyWith.$chain(t),
+          (v) => call(updateNotes: v),
+        )
+      : null;
+  @override
+  $R call({
+    Object? adding = $none,
+    Object? removing = $none,
+    Object? updateNotes = $none,
+  }) => $apply(
+    FieldCopyWithData({
+      if (adding != $none) #adding: adding,
+      if (removing != $none) #removing: removing,
+      if (updateNotes != $none) #updateNotes: updateNotes,
+    }),
+  );
+  @override
+  LlmSaveCompat $make(CopyWithData data) => LlmSaveCompat(
+    adding: data.get(#adding, or: $value.adding),
+    removing: data.get(#removing, or: $value.removing),
+    updateNotes: data.get(#updateNotes, or: $value.updateNotes),
+  );
+
+  @override
+  LlmSaveCompatCopyWith<$R2, LlmSaveCompat, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _LlmSaveCompatCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
 class LlmConflictMapper extends ClassMapperBase<LlmConflict> {
   LlmConflictMapper._();
 
@@ -440,7 +754,7 @@ class LlmConflictMapper extends ClassMapperBase<LlmConflict> {
   static LlmConflictMapper ensureInitialized() {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = LlmConflictMapper._());
-      ConflictKindMapper.ensureInitialized();
+      ConflictTypeMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -452,10 +766,10 @@ class LlmConflictMapper extends ClassMapperBase<LlmConflict> {
   static const Field<LlmConflict, String> _f$name = Field('name', _$name);
   static String _$quote(LlmConflict v) => v.quote;
   static const Field<LlmConflict, String> _f$quote = Field('quote', _$quote);
-  static ConflictKind? _$kind(LlmConflict v) => v.kind;
-  static const Field<LlmConflict, ConflictKind> _f$kind = Field(
-    'kind',
-    _$kind,
+  static ConflictType? _$type(LlmConflict v) => v.type;
+  static const Field<LlmConflict, ConflictType> _f$type = Field(
+    'type',
+    _$type,
     opt: true,
   );
 
@@ -463,7 +777,7 @@ class LlmConflictMapper extends ClassMapperBase<LlmConflict> {
   final MappableFields<LlmConflict> fields = const {
     #name: _f$name,
     #quote: _f$quote,
-    #kind: _f$kind,
+    #type: _f$type,
   };
   @override
   final bool ignoreNull = true;
@@ -472,7 +786,7 @@ class LlmConflictMapper extends ClassMapperBase<LlmConflict> {
     return LlmConflict(
       name: data.dec(_f$name),
       quote: data.dec(_f$quote),
-      kind: data.dec(_f$kind),
+      type: data.dec(_f$type),
     );
   }
 
@@ -536,7 +850,7 @@ extension LlmConflictValueCopy<$R, $Out>
 
 abstract class LlmConflictCopyWith<$R, $In extends LlmConflict, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
-  $R call({String? name, String? quote, ConflictKind? kind});
+  $R call({String? name, String? quote, ConflictType? type});
   LlmConflictCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -549,18 +863,18 @@ class _LlmConflictCopyWithImpl<$R, $Out>
   late final ClassMapperBase<LlmConflict> $mapper =
       LlmConflictMapper.ensureInitialized();
   @override
-  $R call({String? name, String? quote, Object? kind = $none}) => $apply(
+  $R call({String? name, String? quote, Object? type = $none}) => $apply(
     FieldCopyWithData({
       if (name != null) #name: name,
       if (quote != null) #quote: quote,
-      if (kind != $none) #kind: kind,
+      if (type != $none) #type: type,
     }),
   );
   @override
   LlmConflict $make(CopyWithData data) => LlmConflict(
     name: data.get(#name, or: $value.name),
     quote: data.get(#quote, or: $value.quote),
-    kind: data.get(#kind, or: $value.kind),
+    type: data.get(#type, or: $value.type),
   );
 
   @override
@@ -600,10 +914,10 @@ class LlmAiUseEntryMapper extends ClassMapperBase<LlmAiUseEntry> {
     _$extent,
     opt: true,
   );
-  static bool? _$optional(LlmAiUseEntry v) => v.optional;
-  static const Field<LlmAiUseEntry, bool> _f$optional = Field(
-    'optional',
-    _$optional,
+  static bool? _$isOptional(LlmAiUseEntry v) => v.isOptional;
+  static const Field<LlmAiUseEntry, bool> _f$isOptional = Field(
+    'isOptional',
+    _$isOptional,
     opt: true,
   );
 
@@ -612,7 +926,7 @@ class LlmAiUseEntryMapper extends ClassMapperBase<LlmAiUseEntry> {
     #area: _f$area,
     #how: _f$how,
     #extent: _f$extent,
-    #optional: _f$optional,
+    #isOptional: _f$isOptional,
   };
   @override
   final bool ignoreNull = true;
@@ -622,7 +936,7 @@ class LlmAiUseEntryMapper extends ClassMapperBase<LlmAiUseEntry> {
       area: data.dec(_f$area),
       how: data.dec(_f$how),
       extent: data.dec(_f$extent),
-      optional: data.dec(_f$optional),
+      isOptional: data.dec(_f$isOptional),
     );
   }
 
@@ -692,7 +1006,7 @@ abstract class LlmAiUseEntryCopyWith<$R, $In extends LlmAiUseEntry, $Out>
     AiUseArea? area,
     AiUseHow? how,
     AiUseExtent? extent,
-    bool? optional,
+    bool? isOptional,
   });
   LlmAiUseEntryCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -710,13 +1024,13 @@ class _LlmAiUseEntryCopyWithImpl<$R, $Out>
     AiUseArea? area,
     Object? how = $none,
     Object? extent = $none,
-    Object? optional = $none,
+    Object? isOptional = $none,
   }) => $apply(
     FieldCopyWithData({
       if (area != null) #area: area,
       if (how != $none) #how: how,
       if (extent != $none) #extent: extent,
-      if (optional != $none) #optional: optional,
+      if (isOptional != $none) #isOptional: isOptional,
     }),
   );
   @override
@@ -724,7 +1038,7 @@ class _LlmAiUseEntryCopyWithImpl<$R, $Out>
     area: data.get(#area, or: $value.area),
     how: data.get(#how, or: $value.how),
     extent: data.get(#extent, or: $value.extent),
-    optional: data.get(#optional, or: $value.optional),
+    isOptional: data.get(#isOptional, or: $value.isOptional),
   );
 
   @override
@@ -937,10 +1251,10 @@ class LlmChangelogMapper extends ClassMapperBase<LlmChangelog> {
   @override
   final String id = 'LlmChangelog';
 
-  static String? _$link(LlmChangelog v) => v.link;
-  static const Field<LlmChangelog, String> _f$link = Field(
-    'link',
-    _$link,
+  static String? _$url(LlmChangelog v) => v.url;
+  static const Field<LlmChangelog, String> _f$url = Field(
+    'url',
+    _$url,
     opt: true,
   );
   static Map<String, String>? _$entries(LlmChangelog v) => v.entries;
@@ -952,14 +1266,14 @@ class LlmChangelogMapper extends ClassMapperBase<LlmChangelog> {
 
   @override
   final MappableFields<LlmChangelog> fields = const {
-    #link: _f$link,
+    #url: _f$url,
     #entries: _f$entries,
   };
   @override
   final bool ignoreNull = true;
 
   static LlmChangelog _instantiate(DecodingData data) {
-    return LlmChangelog(link: data.dec(_f$link), entries: data.dec(_f$entries));
+    return LlmChangelog(url: data.dec(_f$url), entries: data.dec(_f$entries));
   }
 
   @override
@@ -1026,7 +1340,7 @@ abstract class LlmChangelogCopyWith<$R, $In extends LlmChangelog, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
   MapCopyWith<$R, String, String, ObjectCopyWith<$R, String, String>>?
   get entries;
-  $R call({String? link, Map<String, String>? entries});
+  $R call({String? url, Map<String, String>? entries});
   LlmChangelogCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -1048,15 +1362,15 @@ class _LlmChangelogCopyWithImpl<$R, $Out>
         )
       : null;
   @override
-  $R call({Object? link = $none, Object? entries = $none}) => $apply(
+  $R call({Object? url = $none, Object? entries = $none}) => $apply(
     FieldCopyWithData({
-      if (link != $none) #link: link,
+      if (url != $none) #url: url,
       if (entries != $none) #entries: entries,
     }),
   );
   @override
   LlmChangelog $make(CopyWithData data) => LlmChangelog(
-    link: data.get(#link, or: $value.link),
+    url: data.get(#url, or: $value.url),
     entries: data.get(#entries, or: $value.entries),
   );
 
@@ -1064,6 +1378,144 @@ class _LlmChangelogCopyWithImpl<$R, $Out>
   LlmChangelogCopyWith<$R2, LlmChangelog, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
   ) => _LlmChangelogCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class LlmReleaseMapper extends ClassMapperBase<LlmRelease> {
+  LlmReleaseMapper._();
+
+  static LlmReleaseMapper? _instance;
+  static LlmReleaseMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = LlmReleaseMapper._());
+      LlmChangelogMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'LlmRelease';
+
+  static String? _$version(LlmRelease v) => v.version;
+  static const Field<LlmRelease, String> _f$version = Field(
+    'version',
+    _$version,
+    opt: true,
+  );
+  static LlmChangelog? _$changelog(LlmRelease v) => v.changelog;
+  static const Field<LlmRelease, LlmChangelog> _f$changelog = Field(
+    'changelog',
+    _$changelog,
+    opt: true,
+  );
+
+  @override
+  final MappableFields<LlmRelease> fields = const {
+    #version: _f$version,
+    #changelog: _f$changelog,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static LlmRelease _instantiate(DecodingData data) {
+    return LlmRelease(
+      version: data.dec(_f$version),
+      changelog: data.dec(_f$changelog),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static LlmRelease fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<LlmRelease>(map);
+  }
+
+  static LlmRelease fromJson(String json) {
+    return ensureInitialized().decodeJson<LlmRelease>(json);
+  }
+}
+
+mixin LlmReleaseMappable {
+  String toJson() {
+    return LlmReleaseMapper.ensureInitialized().encodeJson<LlmRelease>(
+      this as LlmRelease,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return LlmReleaseMapper.ensureInitialized().encodeMap<LlmRelease>(
+      this as LlmRelease,
+    );
+  }
+
+  LlmReleaseCopyWith<LlmRelease, LlmRelease, LlmRelease> get copyWith =>
+      _LlmReleaseCopyWithImpl<LlmRelease, LlmRelease>(
+        this as LlmRelease,
+        $identity,
+        $identity,
+      );
+  @override
+  String toString() {
+    return LlmReleaseMapper.ensureInitialized().stringifyValue(
+      this as LlmRelease,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return LlmReleaseMapper.ensureInitialized().equalsValue(
+      this as LlmRelease,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return LlmReleaseMapper.ensureInitialized().hashValue(this as LlmRelease);
+  }
+}
+
+extension LlmReleaseValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, LlmRelease, $Out> {
+  LlmReleaseCopyWith<$R, LlmRelease, $Out> get $asLlmRelease =>
+      $base.as((v, t, t2) => _LlmReleaseCopyWithImpl<$R, $Out>(v, t, t2));
+}
+
+abstract class LlmReleaseCopyWith<$R, $In extends LlmRelease, $Out>
+    implements ClassCopyWith<$R, $In, $Out> {
+  LlmChangelogCopyWith<$R, LlmChangelog, LlmChangelog>? get changelog;
+  $R call({String? version, LlmChangelog? changelog});
+  LlmReleaseCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
+}
+
+class _LlmReleaseCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, LlmRelease, $Out>
+    implements LlmReleaseCopyWith<$R, LlmRelease, $Out> {
+  _LlmReleaseCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<LlmRelease> $mapper =
+      LlmReleaseMapper.ensureInitialized();
+  @override
+  LlmChangelogCopyWith<$R, LlmChangelog, LlmChangelog>? get changelog =>
+      $value.changelog?.copyWith.$chain((v) => call(changelog: v));
+  @override
+  $R call({Object? version = $none, Object? changelog = $none}) => $apply(
+    FieldCopyWithData({
+      if (version != $none) #version: version,
+      if (changelog != $none) #changelog: changelog,
+    }),
+  );
+  @override
+  LlmRelease $make(CopyWithData data) => LlmRelease(
+    version: data.get(#version, or: $value.version),
+    changelog: data.get(#changelog, or: $value.changelog),
+  );
+
+  @override
+  LlmReleaseCopyWith<$R2, LlmRelease, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _LlmReleaseCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
 class LlmSupportLinkMapper extends ClassMapperBase<LlmSupportLink> {
@@ -1340,550 +1792,449 @@ class _LlmModSummaryCopyWithImpl<$R, $Out>
   ) => _LlmModSummaryCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
-class LlmExtrasMapper extends ClassMapperBase<LlmExtras> {
-  LlmExtrasMapper._();
+class LlmRequirementsMapper extends ClassMapperBase<LlmRequirements> {
+  LlmRequirementsMapper._();
 
-  static LlmExtrasMapper? _instance;
-  static LlmExtrasMapper ensureInitialized() {
+  static LlmRequirementsMapper? _instance;
+  static LlmRequirementsMapper ensureInitialized() {
     if (_instance == null) {
-      MapperContainer.globals.use(_instance = LlmExtrasMapper._());
-      LlmChangelogMapper.ensureInitialized();
-      LlmSupportLinkMapper.ensureInitialized();
-      LlmUpdateNoteMapper.ensureInitialized();
-      SaveAnswerMapper.ensureInitialized();
-      LlmModSummaryMapper.ensureInitialized();
-      LlmConflictMapper.ensureInitialized();
-      LlmAiUseMapper.ensureInitialized();
+      MapperContainer.globals.use(_instance = LlmRequirementsMapper._());
     }
     return _instance!;
   }
 
   @override
-  final String id = 'LlmExtras';
+  final String id = 'LlmRequirements';
 
-  static String? _$version(LlmExtras v) => v.version;
-  static const Field<LlmExtras, String> _f$version = Field(
-    'version',
-    _$version,
+  static List<String>? _$required(LlmRequirements v) => v.required;
+  static const Field<LlmRequirements, List<String>> _f$required = Field(
+    'required',
+    _$required,
     opt: true,
   );
-  static LlmChangelog? _$changelog(LlmExtras v) => v.changelog;
-  static const Field<LlmExtras, LlmChangelog> _f$changelog = Field(
-    'changelog',
-    _$changelog,
-    opt: true,
-  );
-  static List<LlmSupportLink>? _$supportLinks(LlmExtras v) => v.supportLinks;
-  static const Field<LlmExtras, List<LlmSupportLink>> _f$supportLinks = Field(
-    'supportLinks',
-    _$supportLinks,
-    opt: true,
-  );
-  static String? _$license(LlmExtras v) => v.license;
-  static const Field<LlmExtras, String> _f$license = Field(
-    'license',
-    _$license,
-    opt: true,
-  );
-  static String? _$sourceCode(LlmExtras v) => v.sourceCode;
-  static const Field<LlmExtras, String> _f$sourceCode = Field(
-    'sourceCode',
-    _$sourceCode,
-    opt: true,
-  );
-  static String? _$saveCompatibility(LlmExtras v) => v.saveCompatibility;
-  static const Field<LlmExtras, String> _f$saveCompatibility = Field(
-    'saveCompatibility',
-    _$saveCompatibility,
-    opt: true,
-  );
-  static List<LlmUpdateNote>? _$updateNotes(LlmExtras v) => v.updateNotes;
-  static const Field<LlmExtras, List<LlmUpdateNote>> _f$updateNotes = Field(
-    'updateNotes',
-    _$updateNotes,
-    opt: true,
-  );
-  static String? _$removalCompatibility(LlmExtras v) => v.removalCompatibility;
-  static const Field<LlmExtras, String> _f$removalCompatibility = Field(
-    'removalCompatibility',
-    _$removalCompatibility,
-    opt: true,
-  );
-  static SaveAnswer? _$canAdd(LlmExtras v) => v.canAdd;
-  static const Field<LlmExtras, SaveAnswer> _f$canAdd = Field(
-    'canAdd',
-    _$canAdd,
-    opt: true,
-  );
-  static SaveAnswer? _$canRemove(LlmExtras v) => v.canRemove;
-  static const Field<LlmExtras, SaveAnswer> _f$canRemove = Field(
-    'canRemove',
-    _$canRemove,
-    opt: true,
-  );
-  static LlmModSummary? _$summary(LlmExtras v) => v.summary;
-  static const Field<LlmExtras, LlmModSummary> _f$summary = Field(
-    'summary',
-    _$summary,
-    opt: true,
-  );
-  static List<String>? _$needs(LlmExtras v) => v.needs;
-  static const Field<LlmExtras, List<String>> _f$needs = Field(
-    'needs',
-    _$needs,
-    opt: true,
-  );
-  static List<String>? _$optionalNeeds(LlmExtras v) => v.optionalNeeds;
-  static const Field<LlmExtras, List<String>> _f$optionalNeeds = Field(
-    'optionalNeeds',
-    _$optionalNeeds,
-    opt: true,
-  );
-  static List<LlmConflict>? _$conflicts(LlmExtras v) => v.conflicts;
-  static const Field<LlmExtras, List<LlmConflict>> _f$conflicts = Field(
-    'conflicts',
-    _$conflicts,
-    opt: true,
-  );
-  static LlmAiUse? _$aiUse(LlmExtras v) => v.aiUse;
-  static const Field<LlmExtras, LlmAiUse> _f$aiUse = Field(
-    'aiUse',
-    _$aiUse,
+  static List<String>? _$optional(LlmRequirements v) => v.optional;
+  static const Field<LlmRequirements, List<String>> _f$optional = Field(
+    'optional',
+    _$optional,
     opt: true,
   );
 
   @override
-  final MappableFields<LlmExtras> fields = const {
-    #version: _f$version,
-    #changelog: _f$changelog,
-    #supportLinks: _f$supportLinks,
-    #license: _f$license,
-    #sourceCode: _f$sourceCode,
-    #saveCompatibility: _f$saveCompatibility,
-    #updateNotes: _f$updateNotes,
-    #removalCompatibility: _f$removalCompatibility,
-    #canAdd: _f$canAdd,
-    #canRemove: _f$canRemove,
-    #summary: _f$summary,
-    #needs: _f$needs,
-    #optionalNeeds: _f$optionalNeeds,
-    #conflicts: _f$conflicts,
-    #aiUse: _f$aiUse,
+  final MappableFields<LlmRequirements> fields = const {
+    #required: _f$required,
+    #optional: _f$optional,
   };
   @override
   final bool ignoreNull = true;
 
-  static LlmExtras _instantiate(DecodingData data) {
-    return LlmExtras(
-      version: data.dec(_f$version),
-      changelog: data.dec(_f$changelog),
-      supportLinks: data.dec(_f$supportLinks),
-      license: data.dec(_f$license),
-      sourceCode: data.dec(_f$sourceCode),
-      saveCompatibility: data.dec(_f$saveCompatibility),
-      updateNotes: data.dec(_f$updateNotes),
-      removalCompatibility: data.dec(_f$removalCompatibility),
-      canAdd: data.dec(_f$canAdd),
-      canRemove: data.dec(_f$canRemove),
-      summary: data.dec(_f$summary),
-      needs: data.dec(_f$needs),
-      optionalNeeds: data.dec(_f$optionalNeeds),
-      conflicts: data.dec(_f$conflicts),
-      aiUse: data.dec(_f$aiUse),
+  static LlmRequirements _instantiate(DecodingData data) {
+    return LlmRequirements(
+      required: data.dec(_f$required),
+      optional: data.dec(_f$optional),
     );
   }
 
   @override
   final Function instantiate = _instantiate;
 
-  static LlmExtras fromMap(Map<String, dynamic> map) {
-    return ensureInitialized().decodeMap<LlmExtras>(map);
+  static LlmRequirements fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<LlmRequirements>(map);
   }
 
-  static LlmExtras fromJson(String json) {
-    return ensureInitialized().decodeJson<LlmExtras>(json);
+  static LlmRequirements fromJson(String json) {
+    return ensureInitialized().decodeJson<LlmRequirements>(json);
   }
 }
 
-mixin LlmExtrasMappable {
+mixin LlmRequirementsMappable {
   String toJson() {
-    return LlmExtrasMapper.ensureInitialized().encodeJson<LlmExtras>(
-      this as LlmExtras,
-    );
+    return LlmRequirementsMapper.ensureInitialized()
+        .encodeJson<LlmRequirements>(this as LlmRequirements);
   }
 
   Map<String, dynamic> toMap() {
-    return LlmExtrasMapper.ensureInitialized().encodeMap<LlmExtras>(
-      this as LlmExtras,
+    return LlmRequirementsMapper.ensureInitialized().encodeMap<LlmRequirements>(
+      this as LlmRequirements,
     );
   }
 
-  LlmExtrasCopyWith<LlmExtras, LlmExtras, LlmExtras> get copyWith =>
-      _LlmExtrasCopyWithImpl<LlmExtras, LlmExtras>(
-        this as LlmExtras,
+  LlmRequirementsCopyWith<LlmRequirements, LlmRequirements, LlmRequirements>
+  get copyWith =>
+      _LlmRequirementsCopyWithImpl<LlmRequirements, LlmRequirements>(
+        this as LlmRequirements,
         $identity,
         $identity,
       );
   @override
   String toString() {
-    return LlmExtrasMapper.ensureInitialized().stringifyValue(
-      this as LlmExtras,
+    return LlmRequirementsMapper.ensureInitialized().stringifyValue(
+      this as LlmRequirements,
     );
   }
 
   @override
   bool operator ==(Object other) {
-    return LlmExtrasMapper.ensureInitialized().equalsValue(
-      this as LlmExtras,
+    return LlmRequirementsMapper.ensureInitialized().equalsValue(
+      this as LlmRequirements,
       other,
     );
   }
 
   @override
   int get hashCode {
-    return LlmExtrasMapper.ensureInitialized().hashValue(this as LlmExtras);
+    return LlmRequirementsMapper.ensureInitialized().hashValue(
+      this as LlmRequirements,
+    );
   }
 }
 
-extension LlmExtrasValueCopy<$R, $Out> on ObjectCopyWith<$R, LlmExtras, $Out> {
-  LlmExtrasCopyWith<$R, LlmExtras, $Out> get $asLlmExtras =>
-      $base.as((v, t, t2) => _LlmExtrasCopyWithImpl<$R, $Out>(v, t, t2));
+extension LlmRequirementsValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, LlmRequirements, $Out> {
+  LlmRequirementsCopyWith<$R, LlmRequirements, $Out> get $asLlmRequirements =>
+      $base.as((v, t, t2) => _LlmRequirementsCopyWithImpl<$R, $Out>(v, t, t2));
 }
 
-abstract class LlmExtrasCopyWith<$R, $In extends LlmExtras, $Out>
+abstract class LlmRequirementsCopyWith<$R, $In extends LlmRequirements, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
-  LlmChangelogCopyWith<$R, LlmChangelog, LlmChangelog>? get changelog;
-  ListCopyWith<
-    $R,
-    LlmSupportLink,
-    LlmSupportLinkCopyWith<$R, LlmSupportLink, LlmSupportLink>
-  >?
-  get supportLinks;
-  ListCopyWith<
-    $R,
-    LlmUpdateNote,
-    LlmUpdateNoteCopyWith<$R, LlmUpdateNote, LlmUpdateNote>
-  >?
-  get updateNotes;
-  LlmModSummaryCopyWith<$R, LlmModSummary, LlmModSummary>? get summary;
-  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get needs;
-  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>?
-  get optionalNeeds;
-  ListCopyWith<
-    $R,
-    LlmConflict,
-    LlmConflictCopyWith<$R, LlmConflict, LlmConflict>
-  >?
-  get conflicts;
-  LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse;
-  $R call({
-    String? version,
-    LlmChangelog? changelog,
-    List<LlmSupportLink>? supportLinks,
-    String? license,
-    String? sourceCode,
-    String? saveCompatibility,
-    List<LlmUpdateNote>? updateNotes,
-    String? removalCompatibility,
-    SaveAnswer? canAdd,
-    SaveAnswer? canRemove,
-    LlmModSummary? summary,
-    List<String>? needs,
-    List<String>? optionalNeeds,
-    List<LlmConflict>? conflicts,
-    LlmAiUse? aiUse,
-  });
-  LlmExtrasCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get required;
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get optional;
+  $R call({List<String>? required, List<String>? optional});
+  LlmRequirementsCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  );
 }
 
-class _LlmExtrasCopyWithImpl<$R, $Out>
-    extends ClassCopyWithBase<$R, LlmExtras, $Out>
-    implements LlmExtrasCopyWith<$R, LlmExtras, $Out> {
-  _LlmExtrasCopyWithImpl(super.value, super.then, super.then2);
+class _LlmRequirementsCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, LlmRequirements, $Out>
+    implements LlmRequirementsCopyWith<$R, LlmRequirements, $Out> {
+  _LlmRequirementsCopyWithImpl(super.value, super.then, super.then2);
 
   @override
-  late final ClassMapperBase<LlmExtras> $mapper =
-      LlmExtrasMapper.ensureInitialized();
+  late final ClassMapperBase<LlmRequirements> $mapper =
+      LlmRequirementsMapper.ensureInitialized();
   @override
-  LlmChangelogCopyWith<$R, LlmChangelog, LlmChangelog>? get changelog =>
-      $value.changelog?.copyWith.$chain((v) => call(changelog: v));
-  @override
-  ListCopyWith<
-    $R,
-    LlmSupportLink,
-    LlmSupportLinkCopyWith<$R, LlmSupportLink, LlmSupportLink>
-  >?
-  get supportLinks => $value.supportLinks != null
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get required =>
+      $value.required != null
       ? ListCopyWith(
-          $value.supportLinks!,
-          (v, t) => v.copyWith.$chain(t),
-          (v) => call(supportLinks: v),
-        )
-      : null;
-  @override
-  ListCopyWith<
-    $R,
-    LlmUpdateNote,
-    LlmUpdateNoteCopyWith<$R, LlmUpdateNote, LlmUpdateNote>
-  >?
-  get updateNotes => $value.updateNotes != null
-      ? ListCopyWith(
-          $value.updateNotes!,
-          (v, t) => v.copyWith.$chain(t),
-          (v) => call(updateNotes: v),
-        )
-      : null;
-  @override
-  LlmModSummaryCopyWith<$R, LlmModSummary, LlmModSummary>? get summary =>
-      $value.summary?.copyWith.$chain((v) => call(summary: v));
-  @override
-  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get needs =>
-      $value.needs != null
-      ? ListCopyWith(
-          $value.needs!,
+          $value.required!,
           (v, t) => ObjectCopyWith(v, $identity, t),
-          (v) => call(needs: v),
+          (v) => call(required: v),
         )
       : null;
   @override
-  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>?
-  get optionalNeeds => $value.optionalNeeds != null
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get optional =>
+      $value.optional != null
       ? ListCopyWith(
-          $value.optionalNeeds!,
+          $value.optional!,
           (v, t) => ObjectCopyWith(v, $identity, t),
-          (v) => call(optionalNeeds: v),
+          (v) => call(optional: v),
         )
       : null;
   @override
-  ListCopyWith<
-    $R,
-    LlmConflict,
-    LlmConflictCopyWith<$R, LlmConflict, LlmConflict>
-  >?
-  get conflicts => $value.conflicts != null
-      ? ListCopyWith(
-          $value.conflicts!,
-          (v, t) => v.copyWith.$chain(t),
-          (v) => call(conflicts: v),
-        )
-      : null;
-  @override
-  LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse =>
-      $value.aiUse?.copyWith.$chain((v) => call(aiUse: v));
-  @override
-  $R call({
-    Object? version = $none,
-    Object? changelog = $none,
-    Object? supportLinks = $none,
-    Object? license = $none,
-    Object? sourceCode = $none,
-    Object? saveCompatibility = $none,
-    Object? updateNotes = $none,
-    Object? removalCompatibility = $none,
-    Object? canAdd = $none,
-    Object? canRemove = $none,
-    Object? summary = $none,
-    Object? needs = $none,
-    Object? optionalNeeds = $none,
-    Object? conflicts = $none,
-    Object? aiUse = $none,
-  }) => $apply(
+  $R call({Object? required = $none, Object? optional = $none}) => $apply(
     FieldCopyWithData({
-      if (version != $none) #version: version,
-      if (changelog != $none) #changelog: changelog,
-      if (supportLinks != $none) #supportLinks: supportLinks,
-      if (license != $none) #license: license,
-      if (sourceCode != $none) #sourceCode: sourceCode,
-      if (saveCompatibility != $none) #saveCompatibility: saveCompatibility,
-      if (updateNotes != $none) #updateNotes: updateNotes,
-      if (removalCompatibility != $none)
-        #removalCompatibility: removalCompatibility,
-      if (canAdd != $none) #canAdd: canAdd,
-      if (canRemove != $none) #canRemove: canRemove,
-      if (summary != $none) #summary: summary,
-      if (needs != $none) #needs: needs,
-      if (optionalNeeds != $none) #optionalNeeds: optionalNeeds,
-      if (conflicts != $none) #conflicts: conflicts,
-      if (aiUse != $none) #aiUse: aiUse,
+      if (required != $none) #required: required,
+      if (optional != $none) #optional: optional,
     }),
   );
   @override
-  LlmExtras $make(CopyWithData data) => LlmExtras(
-    version: data.get(#version, or: $value.version),
-    changelog: data.get(#changelog, or: $value.changelog),
-    supportLinks: data.get(#supportLinks, or: $value.supportLinks),
-    license: data.get(#license, or: $value.license),
-    sourceCode: data.get(#sourceCode, or: $value.sourceCode),
-    saveCompatibility: data.get(
-      #saveCompatibility,
-      or: $value.saveCompatibility,
-    ),
-    updateNotes: data.get(#updateNotes, or: $value.updateNotes),
-    removalCompatibility: data.get(
-      #removalCompatibility,
-      or: $value.removalCompatibility,
-    ),
-    canAdd: data.get(#canAdd, or: $value.canAdd),
-    canRemove: data.get(#canRemove, or: $value.canRemove),
-    summary: data.get(#summary, or: $value.summary),
-    needs: data.get(#needs, or: $value.needs),
-    optionalNeeds: data.get(#optionalNeeds, or: $value.optionalNeeds),
-    conflicts: data.get(#conflicts, or: $value.conflicts),
-    aiUse: data.get(#aiUse, or: $value.aiUse),
+  LlmRequirements $make(CopyWithData data) => LlmRequirements(
+    required: data.get(#required, or: $value.required),
+    optional: data.get(#optional, or: $value.optional),
   );
 
   @override
-  LlmExtrasCopyWith<$R2, LlmExtras, $Out2> $chain<$R2, $Out2>(
+  LlmRequirementsCopyWith<$R2, LlmRequirements, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
-  ) => _LlmExtrasCopyWithImpl<$R2, $Out2>($value, $cast, t);
+  ) => _LlmRequirementsCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
-class LlmDescriptionAnchorsMapper
-    extends ClassMapperBase<LlmDescriptionAnchors> {
-  LlmDescriptionAnchorsMapper._();
+class LlmSourceCodeMapper extends ClassMapperBase<LlmSourceCode> {
+  LlmSourceCodeMapper._();
 
-  static LlmDescriptionAnchorsMapper? _instance;
-  static LlmDescriptionAnchorsMapper ensureInitialized() {
+  static LlmSourceCodeMapper? _instance;
+  static LlmSourceCodeMapper ensureInitialized() {
     if (_instance == null) {
-      MapperContainer.globals.use(_instance = LlmDescriptionAnchorsMapper._());
+      MapperContainer.globals.use(_instance = LlmSourceCodeMapper._());
     }
     return _instance!;
   }
 
   @override
-  final String id = 'LlmDescriptionAnchors';
+  final String id = 'LlmSourceCode';
 
-  static String _$startsWith(LlmDescriptionAnchors v) => v.startsWith;
-  static const Field<LlmDescriptionAnchors, String> _f$startsWith = Field(
-    'startsWith',
-    _$startsWith,
+  static String? _$url(LlmSourceCode v) => v.url;
+  static const Field<LlmSourceCode, String> _f$url = Field(
+    'url',
+    _$url,
     opt: true,
-    def: '',
   );
-  static String _$endsWith(LlmDescriptionAnchors v) => v.endsWith;
-  static const Field<LlmDescriptionAnchors, String> _f$endsWith = Field(
-    'endsWith',
-    _$endsWith,
+  static String? _$license(LlmSourceCode v) => v.license;
+  static const Field<LlmSourceCode, String> _f$license = Field(
+    'license',
+    _$license,
     opt: true,
-    def: '',
   );
 
   @override
-  final MappableFields<LlmDescriptionAnchors> fields = const {
-    #startsWith: _f$startsWith,
-    #endsWith: _f$endsWith,
+  final MappableFields<LlmSourceCode> fields = const {
+    #url: _f$url,
+    #license: _f$license,
   };
   @override
   final bool ignoreNull = true;
 
-  static LlmDescriptionAnchors _instantiate(DecodingData data) {
-    return LlmDescriptionAnchors(
+  static LlmSourceCode _instantiate(DecodingData data) {
+    return LlmSourceCode(url: data.dec(_f$url), license: data.dec(_f$license));
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static LlmSourceCode fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<LlmSourceCode>(map);
+  }
+
+  static LlmSourceCode fromJson(String json) {
+    return ensureInitialized().decodeJson<LlmSourceCode>(json);
+  }
+}
+
+mixin LlmSourceCodeMappable {
+  String toJson() {
+    return LlmSourceCodeMapper.ensureInitialized().encodeJson<LlmSourceCode>(
+      this as LlmSourceCode,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return LlmSourceCodeMapper.ensureInitialized().encodeMap<LlmSourceCode>(
+      this as LlmSourceCode,
+    );
+  }
+
+  LlmSourceCodeCopyWith<LlmSourceCode, LlmSourceCode, LlmSourceCode>
+  get copyWith => _LlmSourceCodeCopyWithImpl<LlmSourceCode, LlmSourceCode>(
+    this as LlmSourceCode,
+    $identity,
+    $identity,
+  );
+  @override
+  String toString() {
+    return LlmSourceCodeMapper.ensureInitialized().stringifyValue(
+      this as LlmSourceCode,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return LlmSourceCodeMapper.ensureInitialized().equalsValue(
+      this as LlmSourceCode,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return LlmSourceCodeMapper.ensureInitialized().hashValue(
+      this as LlmSourceCode,
+    );
+  }
+}
+
+extension LlmSourceCodeValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, LlmSourceCode, $Out> {
+  LlmSourceCodeCopyWith<$R, LlmSourceCode, $Out> get $asLlmSourceCode =>
+      $base.as((v, t, t2) => _LlmSourceCodeCopyWithImpl<$R, $Out>(v, t, t2));
+}
+
+abstract class LlmSourceCodeCopyWith<$R, $In extends LlmSourceCode, $Out>
+    implements ClassCopyWith<$R, $In, $Out> {
+  $R call({String? url, String? license});
+  LlmSourceCodeCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
+}
+
+class _LlmSourceCodeCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, LlmSourceCode, $Out>
+    implements LlmSourceCodeCopyWith<$R, LlmSourceCode, $Out> {
+  _LlmSourceCodeCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<LlmSourceCode> $mapper =
+      LlmSourceCodeMapper.ensureInitialized();
+  @override
+  $R call({Object? url = $none, Object? license = $none}) => $apply(
+    FieldCopyWithData({
+      if (url != $none) #url: url,
+      if (license != $none) #license: license,
+    }),
+  );
+  @override
+  LlmSourceCode $make(CopyWithData data) => LlmSourceCode(
+    url: data.get(#url, or: $value.url),
+    license: data.get(#license, or: $value.license),
+  );
+
+  @override
+  LlmSourceCodeCopyWith<$R2, LlmSourceCode, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _LlmSourceCodeCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class LlmDescriptionMapper extends ClassMapperBase<LlmDescription> {
+  LlmDescriptionMapper._();
+
+  static LlmDescriptionMapper? _instance;
+  static LlmDescriptionMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = LlmDescriptionMapper._());
+      LlmModSummaryMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'LlmDescription';
+
+  static String? _$startsWith(LlmDescription v) => v.startsWith;
+  static const Field<LlmDescription, String> _f$startsWith = Field(
+    'startsWith',
+    _$startsWith,
+    opt: true,
+  );
+  static String? _$endsWith(LlmDescription v) => v.endsWith;
+  static const Field<LlmDescription, String> _f$endsWith = Field(
+    'endsWith',
+    _$endsWith,
+    opt: true,
+  );
+  static LlmModSummary? _$summary(LlmDescription v) => v.summary;
+  static const Field<LlmDescription, LlmModSummary> _f$summary = Field(
+    'summary',
+    _$summary,
+    opt: true,
+  );
+
+  @override
+  final MappableFields<LlmDescription> fields = const {
+    #startsWith: _f$startsWith,
+    #endsWith: _f$endsWith,
+    #summary: _f$summary,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static LlmDescription _instantiate(DecodingData data) {
+    return LlmDescription(
       startsWith: data.dec(_f$startsWith),
       endsWith: data.dec(_f$endsWith),
+      summary: data.dec(_f$summary),
     );
   }
 
   @override
   final Function instantiate = _instantiate;
 
-  static LlmDescriptionAnchors fromMap(Map<String, dynamic> map) {
-    return ensureInitialized().decodeMap<LlmDescriptionAnchors>(map);
+  static LlmDescription fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<LlmDescription>(map);
   }
 
-  static LlmDescriptionAnchors fromJson(String json) {
-    return ensureInitialized().decodeJson<LlmDescriptionAnchors>(json);
+  static LlmDescription fromJson(String json) {
+    return ensureInitialized().decodeJson<LlmDescription>(json);
   }
 }
 
-mixin LlmDescriptionAnchorsMappable {
+mixin LlmDescriptionMappable {
   String toJson() {
-    return LlmDescriptionAnchorsMapper.ensureInitialized()
-        .encodeJson<LlmDescriptionAnchors>(this as LlmDescriptionAnchors);
+    return LlmDescriptionMapper.ensureInitialized().encodeJson<LlmDescription>(
+      this as LlmDescription,
+    );
   }
 
   Map<String, dynamic> toMap() {
-    return LlmDescriptionAnchorsMapper.ensureInitialized()
-        .encodeMap<LlmDescriptionAnchors>(this as LlmDescriptionAnchors);
+    return LlmDescriptionMapper.ensureInitialized().encodeMap<LlmDescription>(
+      this as LlmDescription,
+    );
   }
 
-  LlmDescriptionAnchorsCopyWith<
-    LlmDescriptionAnchors,
-    LlmDescriptionAnchors,
-    LlmDescriptionAnchors
-  >
-  get copyWith =>
-      _LlmDescriptionAnchorsCopyWithImpl<
-        LlmDescriptionAnchors,
-        LlmDescriptionAnchors
-      >(this as LlmDescriptionAnchors, $identity, $identity);
+  LlmDescriptionCopyWith<LlmDescription, LlmDescription, LlmDescription>
+  get copyWith => _LlmDescriptionCopyWithImpl<LlmDescription, LlmDescription>(
+    this as LlmDescription,
+    $identity,
+    $identity,
+  );
   @override
   String toString() {
-    return LlmDescriptionAnchorsMapper.ensureInitialized().stringifyValue(
-      this as LlmDescriptionAnchors,
+    return LlmDescriptionMapper.ensureInitialized().stringifyValue(
+      this as LlmDescription,
     );
   }
 
   @override
   bool operator ==(Object other) {
-    return LlmDescriptionAnchorsMapper.ensureInitialized().equalsValue(
-      this as LlmDescriptionAnchors,
+    return LlmDescriptionMapper.ensureInitialized().equalsValue(
+      this as LlmDescription,
       other,
     );
   }
 
   @override
   int get hashCode {
-    return LlmDescriptionAnchorsMapper.ensureInitialized().hashValue(
-      this as LlmDescriptionAnchors,
+    return LlmDescriptionMapper.ensureInitialized().hashValue(
+      this as LlmDescription,
     );
   }
 }
 
-extension LlmDescriptionAnchorsValueCopy<$R, $Out>
-    on ObjectCopyWith<$R, LlmDescriptionAnchors, $Out> {
-  LlmDescriptionAnchorsCopyWith<$R, LlmDescriptionAnchors, $Out>
-  get $asLlmDescriptionAnchors => $base.as(
-    (v, t, t2) => _LlmDescriptionAnchorsCopyWithImpl<$R, $Out>(v, t, t2),
-  );
+extension LlmDescriptionValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, LlmDescription, $Out> {
+  LlmDescriptionCopyWith<$R, LlmDescription, $Out> get $asLlmDescription =>
+      $base.as((v, t, t2) => _LlmDescriptionCopyWithImpl<$R, $Out>(v, t, t2));
 }
 
-abstract class LlmDescriptionAnchorsCopyWith<
-  $R,
-  $In extends LlmDescriptionAnchors,
-  $Out
->
+abstract class LlmDescriptionCopyWith<$R, $In extends LlmDescription, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
-  $R call({String? startsWith, String? endsWith});
-  LlmDescriptionAnchorsCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+  LlmModSummaryCopyWith<$R, LlmModSummary, LlmModSummary>? get summary;
+  $R call({String? startsWith, String? endsWith, LlmModSummary? summary});
+  LlmDescriptionCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
   );
 }
 
-class _LlmDescriptionAnchorsCopyWithImpl<$R, $Out>
-    extends ClassCopyWithBase<$R, LlmDescriptionAnchors, $Out>
-    implements LlmDescriptionAnchorsCopyWith<$R, LlmDescriptionAnchors, $Out> {
-  _LlmDescriptionAnchorsCopyWithImpl(super.value, super.then, super.then2);
+class _LlmDescriptionCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, LlmDescription, $Out>
+    implements LlmDescriptionCopyWith<$R, LlmDescription, $Out> {
+  _LlmDescriptionCopyWithImpl(super.value, super.then, super.then2);
 
   @override
-  late final ClassMapperBase<LlmDescriptionAnchors> $mapper =
-      LlmDescriptionAnchorsMapper.ensureInitialized();
+  late final ClassMapperBase<LlmDescription> $mapper =
+      LlmDescriptionMapper.ensureInitialized();
   @override
-  $R call({String? startsWith, String? endsWith}) => $apply(
+  LlmModSummaryCopyWith<$R, LlmModSummary, LlmModSummary>? get summary =>
+      $value.summary?.copyWith.$chain((v) => call(summary: v));
+  @override
+  $R call({
+    Object? startsWith = $none,
+    Object? endsWith = $none,
+    Object? summary = $none,
+  }) => $apply(
     FieldCopyWithData({
-      if (startsWith != null) #startsWith: startsWith,
-      if (endsWith != null) #endsWith: endsWith,
+      if (startsWith != $none) #startsWith: startsWith,
+      if (endsWith != $none) #endsWith: endsWith,
+      if (summary != $none) #summary: summary,
     }),
   );
   @override
-  LlmDescriptionAnchors $make(CopyWithData data) => LlmDescriptionAnchors(
+  LlmDescription $make(CopyWithData data) => LlmDescription(
     startsWith: data.get(#startsWith, or: $value.startsWith),
     endsWith: data.get(#endsWith, or: $value.endsWith),
+    summary: data.get(#summary, or: $value.summary),
   );
 
   @override
-  LlmDescriptionAnchorsCopyWith<$R2, LlmDescriptionAnchors, $Out2>
-  $chain<$R2, $Out2>(Then<$Out2, $R2> t) =>
-      _LlmDescriptionAnchorsCopyWithImpl<$R2, $Out2>($value, $cast, t);
+  LlmDescriptionCopyWith<$R2, LlmDescription, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _LlmDescriptionCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
 class LlmDownloadMapper extends ClassMapperBase<LlmDownload> {
@@ -1914,12 +2265,12 @@ class LlmDownloadMapper extends ClassMapperBase<LlmDownload> {
     opt: true,
     def: '',
   );
-  static String _$kind(LlmDownload v) => v.kind;
-  static const Field<LlmDownload, String> _f$kind = Field(
-    'kind',
-    _$kind,
+  static String _$type(LlmDownload v) => v.type;
+  static const Field<LlmDownload, String> _f$type = Field(
+    'type',
+    _$type,
     opt: true,
-    def: LlmDownloadKind.direct,
+    def: LlmDownloadType.direct,
   );
   static String? _$resolvedDirectUrl(LlmDownload v) => v.resolvedDirectUrl;
   static const Field<LlmDownload, String> _f$resolvedDirectUrl = Field(
@@ -1959,7 +2310,7 @@ class LlmDownloadMapper extends ClassMapperBase<LlmDownload> {
   final MappableFields<LlmDownload> fields = const {
     #url: _f$url,
     #label: _f$label,
-    #kind: _f$kind,
+    #type: _f$type,
     #resolvedDirectUrl: _f$resolvedDirectUrl,
     #sourceHost: _f$sourceHost,
     #fileName: _f$fileName,
@@ -1973,7 +2324,7 @@ class LlmDownloadMapper extends ClassMapperBase<LlmDownload> {
     return LlmDownload(
       url: data.dec(_f$url),
       label: data.dec(_f$label),
-      kind: data.dec(_f$kind),
+      type: data.dec(_f$type),
       resolvedDirectUrl: data.dec(_f$resolvedDirectUrl),
       sourceHost: data.dec(_f$sourceHost),
       fileName: data.dec(_f$fileName),
@@ -2045,7 +2396,7 @@ abstract class LlmDownloadCopyWith<$R, $In extends LlmDownload, $Out>
   $R call({
     String? url,
     String? label,
-    String? kind,
+    String? type,
     String? resolvedDirectUrl,
     String? sourceHost,
     String? fileName,
@@ -2067,7 +2418,7 @@ class _LlmDownloadCopyWithImpl<$R, $Out>
   $R call({
     String? url,
     String? label,
-    String? kind,
+    String? type,
     Object? resolvedDirectUrl = $none,
     String? sourceHost,
     Object? fileName = $none,
@@ -2077,7 +2428,7 @@ class _LlmDownloadCopyWithImpl<$R, $Out>
     FieldCopyWithData({
       if (url != null) #url: url,
       if (label != null) #label: label,
-      if (kind != null) #kind: kind,
+      if (type != null) #type: type,
       if (resolvedDirectUrl != $none) #resolvedDirectUrl: resolvedDirectUrl,
       if (sourceHost != null) #sourceHost: sourceHost,
       if (fileName != $none) #fileName: fileName,
@@ -2089,7 +2440,7 @@ class _LlmDownloadCopyWithImpl<$R, $Out>
   LlmDownload $make(CopyWithData data) => LlmDownload(
     url: data.get(#url, or: $value.url),
     label: data.get(#label, or: $value.label),
-    kind: data.get(#kind, or: $value.kind),
+    type: data.get(#type, or: $value.type),
     resolvedDirectUrl: data.get(
       #resolvedDirectUrl,
       or: $value.resolvedDirectUrl,
@@ -2117,8 +2468,14 @@ class LlmModMapper extends ClassMapperBase<LlmMod> {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = LlmModMapper._());
       LlmDownloadMapper.ensureInitialized();
-      LlmExtrasMapper.ensureInitialized();
-      LlmDescriptionAnchorsMapper.ensureInitialized();
+      LlmReleaseMapper.ensureInitialized();
+      LlmSaveCompatMapper.ensureInitialized();
+      LlmRequirementsMapper.ensureInitialized();
+      LlmConflictMapper.ensureInitialized();
+      LlmAiUseMapper.ensureInitialized();
+      LlmSourceCodeMapper.ensureInitialized();
+      LlmSupportLinkMapper.ensureInitialized();
+      LlmDescriptionMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -2140,22 +2497,16 @@ class LlmModMapper extends ClassMapperBase<LlmMod> {
     opt: true,
     def: LlmModRole.main,
   );
-  static bool? _$isTool(LlmMod v) => v.isTool;
-  static const Field<LlmMod, bool> _f$isTool = Field(
-    'isTool',
-    _$isTool,
+  static String? _$parentMod(LlmMod v) => v.parentMod;
+  static const Field<LlmMod, String> _f$parentMod = Field(
+    'parentMod',
+    _$parentMod,
     opt: true,
   );
-  static List<String>? _$nicknames(LlmMod v) => v.nicknames;
-  static const Field<LlmMod, List<String>> _f$nicknames = Field(
-    'nicknames',
-    _$nicknames,
-    opt: true,
-  );
-  static String? _$requires(LlmMod v) => v.requires;
-  static const Field<LlmMod, String> _f$requires = Field(
-    'requires',
-    _$requires,
+  static List<String>? _$types(LlmMod v) => v.types;
+  static const Field<LlmMod, List<String>> _f$types = Field(
+    'types',
+    _$types,
     opt: true,
   );
   static List<LlmDownload> _$downloads(LlmMod v) => v.downloads;
@@ -2165,34 +2516,84 @@ class LlmModMapper extends ClassMapperBase<LlmMod> {
     opt: true,
     def: const [],
   );
-  static String? _$image(LlmMod v) => v.image;
-  static const Field<LlmMod, String> _f$image = Field(
-    'image',
-    _$image,
+  static List<String>? _$nicknames(LlmMod v) => v.nicknames;
+  static const Field<LlmMod, List<String>> _f$nicknames = Field(
+    'nicknames',
+    _$nicknames,
     opt: true,
   );
-  static LlmExtras? _$extras(LlmMod v) => v.extras;
-  static const Field<LlmMod, LlmExtras> _f$extras = Field(
-    'extras',
-    _$extras,
+  static String? _$imageUrl(LlmMod v) => v.imageUrl;
+  static const Field<LlmMod, String> _f$imageUrl = Field(
+    'imageUrl',
+    _$imageUrl,
     opt: true,
   );
-  static LlmDescriptionAnchors? _$descriptionAnchors(LlmMod v) =>
-      v.descriptionAnchors;
-  static const Field<LlmMod, LlmDescriptionAnchors> _f$descriptionAnchors =
-      Field('descriptionAnchors', _$descriptionAnchors, opt: true);
+  static LlmRelease? _$release(LlmMod v) => v.release;
+  static const Field<LlmMod, LlmRelease> _f$release = Field(
+    'release',
+    _$release,
+    opt: true,
+  );
+  static LlmSaveCompat? _$saveCompat(LlmMod v) => v.saveCompat;
+  static const Field<LlmMod, LlmSaveCompat> _f$saveCompat = Field(
+    'saveCompat',
+    _$saveCompat,
+    opt: true,
+  );
+  static LlmRequirements? _$requirements(LlmMod v) => v.requirements;
+  static const Field<LlmMod, LlmRequirements> _f$requirements = Field(
+    'requirements',
+    _$requirements,
+    opt: true,
+  );
+  static List<LlmConflict>? _$conflicts(LlmMod v) => v.conflicts;
+  static const Field<LlmMod, List<LlmConflict>> _f$conflicts = Field(
+    'conflicts',
+    _$conflicts,
+    opt: true,
+  );
+  static LlmAiUse? _$aiUse(LlmMod v) => v.aiUse;
+  static const Field<LlmMod, LlmAiUse> _f$aiUse = Field(
+    'aiUse',
+    _$aiUse,
+    opt: true,
+  );
+  static LlmSourceCode? _$sourceCode(LlmMod v) => v.sourceCode;
+  static const Field<LlmMod, LlmSourceCode> _f$sourceCode = Field(
+    'sourceCode',
+    _$sourceCode,
+    opt: true,
+  );
+  static List<LlmSupportLink>? _$supportLinks(LlmMod v) => v.supportLinks;
+  static const Field<LlmMod, List<LlmSupportLink>> _f$supportLinks = Field(
+    'supportLinks',
+    _$supportLinks,
+    opt: true,
+  );
+  static LlmDescription? _$description(LlmMod v) => v.description;
+  static const Field<LlmMod, LlmDescription> _f$description = Field(
+    'description',
+    _$description,
+    opt: true,
+  );
 
   @override
   final MappableFields<LlmMod> fields = const {
     #name: _f$name,
     #role: _f$role,
-    #isTool: _f$isTool,
-    #nicknames: _f$nicknames,
-    #requires: _f$requires,
+    #parentMod: _f$parentMod,
+    #types: _f$types,
     #downloads: _f$downloads,
-    #image: _f$image,
-    #extras: _f$extras,
-    #descriptionAnchors: _f$descriptionAnchors,
+    #nicknames: _f$nicknames,
+    #imageUrl: _f$imageUrl,
+    #release: _f$release,
+    #saveCompat: _f$saveCompat,
+    #requirements: _f$requirements,
+    #conflicts: _f$conflicts,
+    #aiUse: _f$aiUse,
+    #sourceCode: _f$sourceCode,
+    #supportLinks: _f$supportLinks,
+    #description: _f$description,
   };
   @override
   final bool ignoreNull = true;
@@ -2201,13 +2602,19 @@ class LlmModMapper extends ClassMapperBase<LlmMod> {
     return LlmMod(
       name: data.dec(_f$name),
       role: data.dec(_f$role),
-      isTool: data.dec(_f$isTool),
-      nicknames: data.dec(_f$nicknames),
-      requires: data.dec(_f$requires),
+      parentMod: data.dec(_f$parentMod),
+      types: data.dec(_f$types),
       downloads: data.dec(_f$downloads),
-      image: data.dec(_f$image),
-      extras: data.dec(_f$extras),
-      descriptionAnchors: data.dec(_f$descriptionAnchors),
+      nicknames: data.dec(_f$nicknames),
+      imageUrl: data.dec(_f$imageUrl),
+      release: data.dec(_f$release),
+      saveCompat: data.dec(_f$saveCompat),
+      requirements: data.dec(_f$requirements),
+      conflicts: data.dec(_f$conflicts),
+      aiUse: data.dec(_f$aiUse),
+      sourceCode: data.dec(_f$sourceCode),
+      supportLinks: data.dec(_f$supportLinks),
+      description: data.dec(_f$description),
     );
   }
 
@@ -2257,30 +2664,49 @@ extension LlmModValueCopy<$R, $Out> on ObjectCopyWith<$R, LlmMod, $Out> {
 
 abstract class LlmModCopyWith<$R, $In extends LlmMod, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
-  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get nicknames;
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get types;
   ListCopyWith<
     $R,
     LlmDownload,
     LlmDownloadCopyWith<$R, LlmDownload, LlmDownload>
   >
   get downloads;
-  LlmExtrasCopyWith<$R, LlmExtras, LlmExtras>? get extras;
-  LlmDescriptionAnchorsCopyWith<
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get nicknames;
+  LlmReleaseCopyWith<$R, LlmRelease, LlmRelease>? get release;
+  LlmSaveCompatCopyWith<$R, LlmSaveCompat, LlmSaveCompat>? get saveCompat;
+  LlmRequirementsCopyWith<$R, LlmRequirements, LlmRequirements>?
+  get requirements;
+  ListCopyWith<
     $R,
-    LlmDescriptionAnchors,
-    LlmDescriptionAnchors
+    LlmConflict,
+    LlmConflictCopyWith<$R, LlmConflict, LlmConflict>
   >?
-  get descriptionAnchors;
+  get conflicts;
+  LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse;
+  LlmSourceCodeCopyWith<$R, LlmSourceCode, LlmSourceCode>? get sourceCode;
+  ListCopyWith<
+    $R,
+    LlmSupportLink,
+    LlmSupportLinkCopyWith<$R, LlmSupportLink, LlmSupportLink>
+  >?
+  get supportLinks;
+  LlmDescriptionCopyWith<$R, LlmDescription, LlmDescription>? get description;
   $R call({
     String? name,
     String? role,
-    bool? isTool,
-    List<String>? nicknames,
-    String? requires,
+    String? parentMod,
+    List<String>? types,
     List<LlmDownload>? downloads,
-    String? image,
-    LlmExtras? extras,
-    LlmDescriptionAnchors? descriptionAnchors,
+    List<String>? nicknames,
+    String? imageUrl,
+    LlmRelease? release,
+    LlmSaveCompat? saveCompat,
+    LlmRequirements? requirements,
+    List<LlmConflict>? conflicts,
+    LlmAiUse? aiUse,
+    LlmSourceCode? sourceCode,
+    List<LlmSupportLink>? supportLinks,
+    LlmDescription? description,
   });
   LlmModCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -2292,12 +2718,12 @@ class _LlmModCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, LlmMod, $Out>
   @override
   late final ClassMapperBase<LlmMod> $mapper = LlmModMapper.ensureInitialized();
   @override
-  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get nicknames =>
-      $value.nicknames != null
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get types =>
+      $value.types != null
       ? ListCopyWith(
-          $value.nicknames!,
+          $value.types!,
           (v, t) => ObjectCopyWith(v, $identity, t),
-          (v) => call(nicknames: v),
+          (v) => call(types: v),
         )
       : null;
   @override
@@ -2312,55 +2738,112 @@ class _LlmModCopyWithImpl<$R, $Out> extends ClassCopyWithBase<$R, LlmMod, $Out>
     (v) => call(downloads: v),
   );
   @override
-  LlmExtrasCopyWith<$R, LlmExtras, LlmExtras>? get extras =>
-      $value.extras?.copyWith.$chain((v) => call(extras: v));
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get nicknames =>
+      $value.nicknames != null
+      ? ListCopyWith(
+          $value.nicknames!,
+          (v, t) => ObjectCopyWith(v, $identity, t),
+          (v) => call(nicknames: v),
+        )
+      : null;
   @override
-  LlmDescriptionAnchorsCopyWith<
+  LlmReleaseCopyWith<$R, LlmRelease, LlmRelease>? get release =>
+      $value.release?.copyWith.$chain((v) => call(release: v));
+  @override
+  LlmSaveCompatCopyWith<$R, LlmSaveCompat, LlmSaveCompat>? get saveCompat =>
+      $value.saveCompat?.copyWith.$chain((v) => call(saveCompat: v));
+  @override
+  LlmRequirementsCopyWith<$R, LlmRequirements, LlmRequirements>?
+  get requirements =>
+      $value.requirements?.copyWith.$chain((v) => call(requirements: v));
+  @override
+  ListCopyWith<
     $R,
-    LlmDescriptionAnchors,
-    LlmDescriptionAnchors
+    LlmConflict,
+    LlmConflictCopyWith<$R, LlmConflict, LlmConflict>
   >?
-  get descriptionAnchors => $value.descriptionAnchors?.copyWith.$chain(
-    (v) => call(descriptionAnchors: v),
-  );
+  get conflicts => $value.conflicts != null
+      ? ListCopyWith(
+          $value.conflicts!,
+          (v, t) => v.copyWith.$chain(t),
+          (v) => call(conflicts: v),
+        )
+      : null;
+  @override
+  LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse =>
+      $value.aiUse?.copyWith.$chain((v) => call(aiUse: v));
+  @override
+  LlmSourceCodeCopyWith<$R, LlmSourceCode, LlmSourceCode>? get sourceCode =>
+      $value.sourceCode?.copyWith.$chain((v) => call(sourceCode: v));
+  @override
+  ListCopyWith<
+    $R,
+    LlmSupportLink,
+    LlmSupportLinkCopyWith<$R, LlmSupportLink, LlmSupportLink>
+  >?
+  get supportLinks => $value.supportLinks != null
+      ? ListCopyWith(
+          $value.supportLinks!,
+          (v, t) => v.copyWith.$chain(t),
+          (v) => call(supportLinks: v),
+        )
+      : null;
+  @override
+  LlmDescriptionCopyWith<$R, LlmDescription, LlmDescription>? get description =>
+      $value.description?.copyWith.$chain((v) => call(description: v));
   @override
   $R call({
     String? name,
     String? role,
-    Object? isTool = $none,
-    Object? nicknames = $none,
-    Object? requires = $none,
+    Object? parentMod = $none,
+    Object? types = $none,
     List<LlmDownload>? downloads,
-    Object? image = $none,
-    Object? extras = $none,
-    Object? descriptionAnchors = $none,
+    Object? nicknames = $none,
+    Object? imageUrl = $none,
+    Object? release = $none,
+    Object? saveCompat = $none,
+    Object? requirements = $none,
+    Object? conflicts = $none,
+    Object? aiUse = $none,
+    Object? sourceCode = $none,
+    Object? supportLinks = $none,
+    Object? description = $none,
   }) => $apply(
     FieldCopyWithData({
       if (name != null) #name: name,
       if (role != null) #role: role,
-      if (isTool != $none) #isTool: isTool,
-      if (nicknames != $none) #nicknames: nicknames,
-      if (requires != $none) #requires: requires,
+      if (parentMod != $none) #parentMod: parentMod,
+      if (types != $none) #types: types,
       if (downloads != null) #downloads: downloads,
-      if (image != $none) #image: image,
-      if (extras != $none) #extras: extras,
-      if (descriptionAnchors != $none) #descriptionAnchors: descriptionAnchors,
+      if (nicknames != $none) #nicknames: nicknames,
+      if (imageUrl != $none) #imageUrl: imageUrl,
+      if (release != $none) #release: release,
+      if (saveCompat != $none) #saveCompat: saveCompat,
+      if (requirements != $none) #requirements: requirements,
+      if (conflicts != $none) #conflicts: conflicts,
+      if (aiUse != $none) #aiUse: aiUse,
+      if (sourceCode != $none) #sourceCode: sourceCode,
+      if (supportLinks != $none) #supportLinks: supportLinks,
+      if (description != $none) #description: description,
     }),
   );
   @override
   LlmMod $make(CopyWithData data) => LlmMod(
     name: data.get(#name, or: $value.name),
     role: data.get(#role, or: $value.role),
-    isTool: data.get(#isTool, or: $value.isTool),
-    nicknames: data.get(#nicknames, or: $value.nicknames),
-    requires: data.get(#requires, or: $value.requires),
+    parentMod: data.get(#parentMod, or: $value.parentMod),
+    types: data.get(#types, or: $value.types),
     downloads: data.get(#downloads, or: $value.downloads),
-    image: data.get(#image, or: $value.image),
-    extras: data.get(#extras, or: $value.extras),
-    descriptionAnchors: data.get(
-      #descriptionAnchors,
-      or: $value.descriptionAnchors,
-    ),
+    nicknames: data.get(#nicknames, or: $value.nicknames),
+    imageUrl: data.get(#imageUrl, or: $value.imageUrl),
+    release: data.get(#release, or: $value.release),
+    saveCompat: data.get(#saveCompat, or: $value.saveCompat),
+    requirements: data.get(#requirements, or: $value.requirements),
+    conflicts: data.get(#conflicts, or: $value.conflicts),
+    aiUse: data.get(#aiUse, or: $value.aiUse),
+    sourceCode: data.get(#sourceCode, or: $value.sourceCode),
+    supportLinks: data.get(#supportLinks, or: $value.supportLinks),
+    description: data.get(#description, or: $value.description),
   );
 
   @override

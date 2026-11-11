@@ -84,7 +84,7 @@ void main() {
       ),
     ]);
 
-    final actual = '${client.prompts.single}\n--- fingerprint ---\n${store.get(35651)!.fingerprint}\n';
+    final actual = '${client.prompts.single}\n--- fingerprint ---\n${store.get(35651)!.postFingerprint}\n';
     final file = File(_golden);
     if (Platform.environment['UPDATE_GOLDEN'] == '1') {
       file.parent.createSync(recursive: true);

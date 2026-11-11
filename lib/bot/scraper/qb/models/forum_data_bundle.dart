@@ -1,12 +1,26 @@
+import 'dart:convert';
+
 import 'package:dart_mappable/dart_mappable.dart';
 
 import 'assumed_download.dart';
 import 'bundle_meta.dart';
+import 'llm_format.dart';
 import 'mod_detail.dart';
 import 'mod_summary.dart';
 import 'post_extraction.dart';
 
 part 'forum_data_bundle.mapper.dart';
+
+/// Reads a bundle in either LLM answer format: one without
+/// `meta.llmFormat` has its LLM mods converted to the new format first
+/// ([bundleToNewFormat]). Old snapshots and old published bundles are read
+/// this way.
+ForumDataBundle bundleFromMap(Map<String, dynamic> map) =>
+    ForumDataBundleMapper.fromMap(bundleToNewFormat(map));
+
+/// [bundleFromMap] for a JSON string.
+ForumDataBundle bundleFromJson(String json) =>
+    bundleFromMap(jsonDecode(json) as Map<String, dynamic>);
 
 @MappableClass(ignoreNull: true)
 class ForumDataBundle with ForumDataBundleMappable {

@@ -44,7 +44,8 @@ test('a fact\'s source names the post and the LLM answer, the rules, or several 
 });
 
 test('field names read as words, known ones as the site says them', () => {
-  assert.equal(words.fieldName('needs'), 'Requires');
+  assert.equal(words.fieldName('requirements.required'), 'Requires');
+  assert.equal(words.fieldName('saveCompat.adding'), 'Adding to a save');
   assert.equal(words.fieldName('modVersion'), 'Mod version');
   assert.equal(words.fieldName('someNewField'), 'Some new field');
 });

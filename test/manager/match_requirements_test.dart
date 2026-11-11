@@ -106,7 +106,8 @@ void main() {
   List<dynamic> needsOf(String name) {
     final mods = jsonDecode(File(p.join(dir.path, 'outputs', 'site', 'mods.json'))
         .readAsStringSync())['mods'] as List;
-    return (mods.firstWhere((m) => m['name'] == name) as Map)['needs'] as List;
+    final requirements = (mods.firstWhere((m) => m['name'] == name) as Map)['requirements'] as Map?;
+    return (requirements?['required'] as List?) ?? const [];
   }
 
   test('matches requirement names without reading any post again', () async {

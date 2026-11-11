@@ -42,32 +42,12 @@ class PublicModDetail with PublicModDetailMappable {
   /// it. Plain words, no formatting.
   final String? aiDescription;
 
-  /// The author's own words on whether the mod can be added to a game already
-  /// in progress. Null when the post does not say.
-  final String? saveCompatibilityText;
-
-  /// The author's own words on whether a game using an older version of the
-  /// mod survives updating to this one. Kept apart from
-  /// [saveCompatibilityText] because a mod can be safe to add and still break
-  /// saves on update. Only a note written for the version the mod is on now,
-  /// or one tied to no release; a note about an older release is left off.
-  /// Null when the post says nothing that fits.
-  final String? updateCompatibilityText;
-
-  /// The author's own words on whether the mod can be taken out of a game in
-  /// progress. Null when the post does not say.
-  final String? removalCompatibilityText;
-
-  /// Yes, no or depends on adding the mod to a game in progress, read off
-  /// [saveCompatibilityText]. Null when there are no words, or when the words
-  /// give no plain answer.
-  final SaveAnswer? canAdd;
-
-  /// Yes, no or depends on updating, read off [updateCompatibilityText].
-  final SaveAnswer? canUpdate;
-
-  /// Yes, no or depends on removing, read off [removalCompatibilityText].
-  final SaveAnswer? canRemove;
+  /// What the author says about saves, each answer with the author's own
+  /// words: adding the mod to a game in progress, removing it, and the update
+  /// note for the version the mod is on now. A mod can be safe to add and
+  /// still break saves on update, so the three are kept apart. Null when the
+  /// post says nothing about saves.
+  final PublicSaveCompat? saveCompat;
 
   /// What the author says about using AI tools to make the mod, with their
   /// own words and the tools they name. Null when the author says nothing,
@@ -139,11 +119,11 @@ class PublicModDetail with PublicModDetailMappable {
   /// only one mod on it.
   final List<PublicAddon> addons;
 
-  /// Other mods the post calls optional or recommends with this one.
-  /// Each links to its own page if available. Excludes [PublicMod.needs].
-  /// Not included in `mods.json`, which only lists what a mod cannot run
-  /// without. The field is left out when empty.
-  final List<PublicNeededMod>? optionalNeeds;
+  /// The other mods this one needs: `required`, the same list as the listing's,
+  /// and `optional`, mods the post calls optional or recommends with this one.
+  /// Each links to its own page if available. A mod is never in both. Left out
+  /// when the post names none.
+  final PublicRequirements? requirements;
 
   /// Conflicts with a quote from the author for each. Most posts name none.
   /// Left out when empty. Not in `mods.json`.
@@ -162,12 +142,7 @@ class PublicModDetail with PublicModDetailMappable {
     this.descriptionIsGenerated = false,
     this.descriptionIsForumPost = false,
     this.aiDescription,
-    this.saveCompatibilityText,
-    this.updateCompatibilityText,
-    this.removalCompatibilityText,
-    this.canAdd,
-    this.canUpdate,
-    this.canRemove,
+    this.saveCompat,
     this.aiUse,
     this.rawCategories = const [],
     this.gallery = const [],
@@ -184,7 +159,7 @@ class PublicModDetail with PublicModDetailMappable {
     this.threadLastPostOn,
     this.sameNameMods = const [],
     this.addons = const [],
-    this.optionalNeeds,
+    this.requirements,
     this.conflicts,
     this.partOfThreadTitle,
   });
@@ -195,7 +170,7 @@ class PublicModDetail with PublicModDetailMappable {
 /// [name] is its name on the site. [id] links to its page if we found a match.
 /// [quote] is a quote from the author about the problem. Some conflicts crash
 /// the game on startup. Others only happen in very large battles.
-/// [kind] says whether the two are incompatible or work together with notes.
+/// [type] says whether the two are incompatible or work together with notes.
 /// It is left out when unknown.
 /// [fromOtherMod] is true when the entry comes from the other mod's post.
 /// In that case, [quote] is the other author's words.
@@ -205,14 +180,14 @@ class PublicConflict with PublicConflictMappable {
   final String name;
   final String? id;
   final String quote;
-  final ConflictKind? kind;
+  final ConflictType? type;
   final bool? fromOtherMod;
 
   PublicConflict({
     required this.name,
     this.id,
     required this.quote,
-    this.kind,
+    this.type,
     this.fromOtherMod,
   });
 }
@@ -273,7 +248,7 @@ class PublicDownload with PublicDownloadMappable {
   final String? fileName;
 
   /// `direct`, `mirror` or `trios`.
-  final String kind;
+  final String type;
 
   /// The link's text, copied from the post. Empty when the post had none.
   final String label;
@@ -289,7 +264,7 @@ class PublicDownload with PublicDownloadMappable {
     required this.url,
     this.directUrl,
     this.fileName,
-    this.kind = 'direct',
+    this.type = 'direct',
     this.label = '',
     this.host,
     this.needsAnotherStep = false,
@@ -362,15 +337,16 @@ class PublicAddon with PublicAddonMappable {
   /// `addon`, which is what every entry meant before this field existed.
   final String role;
 
-  /// The name of the mod this one needs. Null when the post does not say.
-  final String? requires;
+  /// The name of the mod on the same thread this one needs. Null when the
+  /// post does not say.
+  final String? parentMod;
 
   final List<PublicDownload> downloads;
 
   PublicAddon({
     required this.name,
     this.role = PublicAddonRole.addon,
-    this.requires,
+    this.parentMod,
     this.downloads = const [],
   });
 }

@@ -4,8 +4,8 @@
 
 ## 2. New models and the converter
 
-- [ ] 2.1 Add the nested mod model in `lib/bot/scraper/qb/models/post_extraction.dart` (`release`, `saveCompat`, `requirements`, `sourceCode`, `description`, `types`, `parentMod`, `imageUrl`, `type` on downloads and conflicts, `isOptional`), keeping the old classes for now
-- [ ] 2.2 Regenerate the mapper files with `dart run build_runner build --delete-conflicting-outputs`
+- [x] 2.1 Add the nested mod model in `lib/bot/scraper/qb/models/post_extraction.dart` (`release`, `saveCompat`, `requirements`, `sourceCode`, `description`, `types`, `parentMod`, `imageUrl`, `type` on downloads and conflicts, `isOptional`), keeping the old classes for now
+- [x] 2.2 Regenerate the mapper files with `dart run build_runner build --delete-conflicting-outputs`
 - [x] 2.3 Write the converter: a plain function from an old mod map to a new mod map, following the old-to-new table in `design.md`. An empty `aiUse` stays an empty `aiUse`
 - [x] 2.4 Test the converter with one test per row of that table, plus one old entry that fills every field
 - [x] 2.5 Test that the converter leaves a new-format mod unchanged
@@ -15,41 +15,41 @@
 
 ## 3. The saved store
 
-- [ ] 3.1 Add the new entry format to `extraction_store.dart`: `postFingerprint`, `sharedVersion`, `isRelease`, `clusters` (version, time, model, endpoint per cluster), `mods`, `stats`; set `schemaVersion` to 7
-- [ ] 3.2 Convert schema 6 entries on load instead of skipping them. Give every cluster a record at version 0 with the entry's old time, model and endpoint, so every cluster is out of date. On load, clean `&nbsp;` as today, convert, then apply `withoutFilesGuessedForAnotherMod`
-- [ ] 3.3 Copy the old file to `llm-extraction-cache.v6.json` once, before the first save in the new format
-- [ ] 3.4 Replace `isFresh` / `isFreshKey` with a per-cluster check that returns the set of out-of-date clusters for a post. On a post with no mods, every cluster but `mods` does not apply and is never out of date
+- [x] 3.1 Add the new entry format to `extraction_store.dart`: `postFingerprint`, `sharedVersion`, `isRelease`, `clusters` (version, time, model, endpoint per cluster), `mods`, `stats`; set `schemaVersion` to 7
+- [x] 3.2 Convert schema 6 entries on load instead of skipping them. Give every cluster a record at version 0 with the entry's old time, model and endpoint, so every cluster is out of date. On load, clean `&nbsp;` as today, convert, then apply `withoutFilesGuessedForAnotherMod`
+- [x] 3.3 Copy the old file to `llm-extraction-cache.v6.json` once, before the first save in the new format
+- [x] 3.4 Replace `isFresh` / `isFreshKey` with a per-cluster check that returns the set of out-of-date clusters for a post. On a post with no mods, every cluster but `mods` does not apply and is never out of date
 - [ ] 3.5 Replace `put` with a save that merges a partial answer into the saved entry. Update only the records for the requested clusters
-- [ ] 3.6 Delete `moveFingerprint` and the older-fingerprint code in `_extract`. A converted entry's old fingerprint never matches, so the post is read in full
-- [ ] 3.7 Test: conversion on load, the backup copy, a converted entry with every cluster out of date, readers seeing the converted answer before it is read again
-- [ ] 3.8 Update `useReleaseFiles`, `dropTopics` and `dropDiscordThreads` for the new entry format. `useReleaseFiles` rewrites saved downloads and must leave every cluster record as it was
+- [x] 3.6 Delete `moveFingerprint` and the older-fingerprint code in `_extract`. A converted entry's old fingerprint never matches, so the post is read in full
+- [x] 3.7 Test: conversion on load, the backup copy, a converted entry with every cluster out of date, readers seeing the converted answer before it is read again
+- [x] 3.8 Update `useReleaseFiles`, `dropTopics` and `dropDiscordThreads` for the new entry format. `useReleaseFiles` rewrites saved downloads and must leave every cluster record as it was
 
 ## 4. Readers of the saved answer
 
-- [ ] 4.1 Add a function that checks between clusters when a saved answer is read. It removes a conflict that is a requirement or that a changelog entry says was fixed, and a nickname, requirement or conflict that is the mod's own name. Make every reader use this function to get mods
-- [ ] 4.2 Take those checks out of `_groundConflicts`, `_groundNeeds` and `_groundNicknames` in `post_extractor.dart`. Keep the checks that use only their own cluster
-- [ ] 4.3 Test that a dropped conflict comes back when the requirement goes away, with no call. Test that a renamed mod's lists are checked against the new name
-- [ ] 4.4 Switch `lib/catalog/` (`catalog_inputs`, `fact_choice`, `source_post_listings`, `download_key`, `id_linking`) to the new model
-- [ ] 4.5 Switch `post_guide_check.dart` and `guessed_release_file.dart`
-- [ ] 4.6 Switch `lib/site/release_detector.dart` and `bin/backfill_releases.dart`, reading old snapshots through the converter
-- [ ] 4.7 Switch `lib/site/public_data_builder.dart`, `requirement_names.dart`, `mod_page_html.dart` and the public models (`PublicMod`, `PublicModDetail`, `PublicNeededMod`, `PublicBestDownload`, `ModRelease`, the conflict model) to the new names, and regenerate the mappers. `bestDownload.kind` and each download's `kind` become `type`. Each release's `updateCompatibilityText` and `canUpdate` become `updateNote`
-- [ ] 4.8 Remove `saveCompatible` from the public models. Publish the current version's update note as `saveCompat.latestUpdateNote`. Keep `readSaveCompatibility` only to fill in `adding.answer` when the model gave words and no answer. Leave `types` out of `mods.json` when it is `["mod"]`
-- [ ] 4.9 Switch `lib/site/catalog_extras.dart` and its model; set `schemaVersion` to 2; keep `via`, `oneOf` and `summary`; update the test that pins the record's field names
-- [ ] 4.10 Switch `lib/viewer/` (`api`, `bundle_views`, `working_bundle`, `mod_views`, `post_views`, `search_match`), reading old bundle snapshots through the converter
-- [ ] 4.11 Switch `bin/import_bundle_history.dart` and `bin/compare_catalog.dart`
-- [ ] 4.12 Write `meta.llmFormat: 2` on every new bundle (`forum_data_bundle.dart`, `bundle_meta.dart`). Treat a bundle or snapshot without it as the old format
-- [ ] 4.13 In `BundlePublisher.writeLocal`, write `forum-data-bundle.json` through the reverse converter, after the read-time checks, without `meta.llmFormat`. Write `mod-catalog-details.json` after the read-time checks too. Test that the old bundle built from a copy of the real data is the same file before and after this change
-- [ ] 4.14 Delete the old model classes and regenerate the mappers. The reverse converter works on maps, so it does not need them
-- [ ] 4.15 Compare an old-format snapshot with the same data in the new format and test that no topic is marked as changed. Test that one topic's history has no entry caused by the format switch
+- [x] 4.1 Add a function that checks between clusters when a saved answer is read. It removes a conflict that is a requirement or that a changelog entry says was fixed, and a nickname, requirement or conflict that is the mod's own name. Make every reader use this function to get mods
+- [x] 4.2 Take those checks out of `_groundConflicts`, `_groundNeeds` and `_groundNicknames` in `post_extractor.dart`. Keep the checks that use only their own cluster
+- [x] 4.3 Test that a dropped conflict comes back when the requirement goes away, with no call. Test that a renamed mod's lists are checked against the new name
+- [x] 4.4 Switch `lib/catalog/` (`catalog_inputs`, `fact_choice`, `source_post_listings`, `download_key`, `id_linking`) to the new model
+- [x] 4.5 Switch `post_guide_check.dart` and `guessed_release_file.dart`
+- [x] 4.6 Switch `lib/site/release_detector.dart` and `bin/backfill_releases.dart`, reading old snapshots through the converter
+- [x] 4.7 Switch `lib/site/public_data_builder.dart`, `requirement_names.dart`, `mod_page_html.dart` and the public models (`PublicMod`, `PublicModDetail`, `PublicNeededMod`, `PublicBestDownload`, `ModRelease`, the conflict model) to the new names, and regenerate the mappers. `bestDownload.kind` and each download's `kind` become `type`. Each release's `updateCompatibilityText` and `canUpdate` become `updateNote`
+- [x] 4.8 Remove `saveCompatible` from the public models. Publish the current version's update note as `saveCompat.latestUpdateNote`. Keep `readSaveCompatibility` only to fill in `adding.answer` when the model gave words and no answer. Leave `types` out of `mods.json` when it is `["mod"]`
+- [x] 4.9 Switch `lib/site/catalog_extras.dart` and its model; set `schemaVersion` to 2; keep `via`, `oneOf` and `summary`; update the test that pins the record's field names
+- [x] 4.10 Switch `lib/viewer/` (`api`, `bundle_views`, `working_bundle`, `mod_views`, `post_views`, `search_match`), reading old bundle snapshots through the converter
+- [x] 4.11 Switch `bin/import_bundle_history.dart` and `bin/compare_catalog.dart`
+- [x] 4.12 Write `meta.llmFormat: 2` on every new bundle (`forum_data_bundle.dart`, `bundle_meta.dart`). Treat a bundle or snapshot without it as the old format
+- [x] 4.13 In `BundlePublisher.writeLocal`, write `forum-data-bundle.json` through the reverse converter, after the read-time checks, without `meta.llmFormat`. Write `mod-catalog-details.json` after the read-time checks too. Test that the old bundle built from a copy of the real data is the same file before and after this change
+- [x] 4.14 Delete the old model classes and regenerate the mappers. The reverse converter works on maps, so it does not need them
+- [x] 4.15 Compare an old-format snapshot with the same data in the new format and test that no topic is marked as changed. Test that one topic's history has no entry caused by the format switch
 
 ## 5. The site and the viewer
 
-- [ ] 5.1 Update `site/` to the new names: `filter_set.js`, `search.js`, `ai_filter.js`, `lib.js`, `views/browse.js`, `views/mod.js`, `views/home.js`, `views/favorites.js`, `views/reports.js`; leave the address keys (`needs=`) as they are. Show the Tool badge and file under Utilities whenever `types` holds `tool`
-- [ ] 5.2 Update `site/sample-data/` and `test/site/search_fixture.json`, and the tests that read them
-- [ ] 5.3 Check `mods.json` is still under 2 MB on real data and that the size test passes
-- [ ] 5.4 Update `web/`: `post_parts.js`, `diff_parts.js`, `diff_words.js` (plain labels for the new fields), `mod_words.js`, `views/mod.js`, `views/changes.js`, `views/post_history.js`
-- [ ] 5.5 Show each cluster's version and time behind the info button beside "LLM results" on the source post page. Mark out-of-date clusters, and clusters that do not apply, with `icon()` from `web/icons.js`
-- [ ] 5.6 Open both sites against the copied data and check a one-mod page, a Collection page, a mod with conflicts and a mod with an AI-use statement
+- [x] 5.1 Update `site/` to the new names: `filter_set.js`, `search.js`, `ai_filter.js`, `lib.js`, `views/browse.js`, `views/mod.js`, `views/home.js`, `views/favorites.js`, `views/reports.js`; leave the address keys (`needs=`) as they are. Show the Tool badge and file under Utilities whenever `types` holds `tool`
+- [x] 5.2 Update `site/sample-data/` and `test/site/search_fixture.json`, and the tests that read them
+- [x] 5.3 Check `mods.json` is still under 2 MB on real data and that the size test passes
+- [x] 5.4 Update `web/`: `post_parts.js`, `diff_parts.js`, `diff_words.js` (plain labels for the new fields), `mod_words.js`, `views/mod.js`, `views/changes.js`, `views/post_history.js`
+- [x] 5.5 Show each cluster's version and time behind the info button beside "LLM results" on the source post page. Mark out-of-date clusters, and clusters that do not apply, with `icon()` from `web/icons.js`
+- [x] 5.6 Open both sites against the copied data and check a one-mod page, a Collection page, a mod with conflicts and a mod with an AI-use statement
 - [ ] 5.7 List all new or changed text in the viewer and on the site for the user to review. Use "Unable to" instead of "Could not"
 
 ## 6. The prompt, from cluster definitions

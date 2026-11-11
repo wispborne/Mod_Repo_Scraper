@@ -7,6 +7,8 @@ import 'package:shelf_router/shelf_router.dart';
 
 import '../bot/scraper/author_aliases.dart';
 import '../bot/scraper/mod_repo_utils.dart';
+import '../bot/scraper/qb/llm/clusters.dart';
+import '../bot/scraper/qb/llm/extraction_store.dart';
 import '../bot/scraper/qb/llm/picture_caption_store.dart';
 import '../bot/scraper/qb/llm/post_guide_check.dart';
 import '../bot/scraper/qb/models/forum_date.dart';
@@ -14,6 +16,7 @@ import '../bot/scraper/qb/models/mod_detail.dart';
 import '../bot/scraper/qb/models/post_extraction.dart';
 import '../catalog/discord_posts.dart';
 import '../catalog/mod_catalog.dart';
+import '../catalog/source_post.dart';
 import '../catalog/takedowns.dart';
 import '../site/requirement_names.dart';
 import 'attention.dart';
@@ -466,14 +469,7 @@ class ViewerApi {
       },
       // Use the bundle's LLM shape, with viewer-only classification and model
       // metadata from the cache. These extra fields are not published.
-      'llm': llm == null
-          ? null
-          : {
-              ...llm.toThreadData().toMap(),
-              'isMod': llm.isMod,
-              if (llm.model != null) 'model': llm.model,
-              if (llm.endpoint != null) 'endpoint': llm.endpoint,
-            },
+      'llm': llm == null ? null : llmAnswerView(llm, SourceKind.forum),
     });
   }
 
@@ -1008,14 +1004,7 @@ class ViewerApi {
         for (final c in data.discordAssumedDownloads?[threadId] ?? const [])
           c.toJson(),
       ],
-      if (llm != null)
-        'llm': {
-          'isMod': llm.isMod,
-          'promptVersion': llm.promptVersion,
-          'model': llm.model,
-          'endpoint': llm.endpoint,
-          'mods': [for (final m in llm.mods) m.toMap()],
-        },
+      if (llm != null) 'llm': llmAnswerView(llm, SourceKind.discord),
     });
   }
 
@@ -1360,4 +1349,40 @@ extension _FirstOrNull<E> on Iterable<E> {
     final it = iterator;
     return it.moveNext() ? it.current : null;
   }
+}
+
+/// One post's saved LLM answer as the viewer shows it: the checked mods, the
+/// model's call on whether the post is a release, the model and endpoint of
+/// the latest call, and one row per cluster with the version it was read
+/// with, the current version, when it was read, and whether it is out of date
+/// or does not apply. Never published.
+Map<String, dynamic> llmAnswerView(LlmStoreEntry entry, SourceKind kind) {
+  final latest = entry.latestRecord;
+  final sharedVersion = LlmSharedVersion.forKind(kind);
+  final noMods = entry.savedMods.isEmpty;
+  return {
+    ...entry.toThreadData().toMap(),
+    'isRelease': entry.isRelease,
+    if (latest?.model != null) 'model': latest!.model,
+    if (latest?.endpoint != null) 'endpoint': latest!.endpoint,
+    'sharedVersion': entry.sharedVersion,
+    'currentSharedVersion': sharedVersion,
+    'clusters': [
+      for (final cluster in LlmCluster.values)
+        {
+          'id': cluster.id,
+          'currentVersion': cluster.version,
+          if (entry.clusters[cluster] case final record?) ...{
+            'version': record.version,
+            if (record.answeredAt != null)
+              'answeredAt': record.answeredAt!.toIso8601String(),
+            if (record.model != null) 'model': record.model,
+          },
+          'applies': !noMods || cluster == LlmCluster.mods,
+          'isOutOfDate': (!noMods || cluster == LlmCluster.mods) &&
+              (entry.sharedVersion != sharedVersion ||
+                  entry.clusters[cluster]?.version != cluster.version),
+        },
+    ],
+  };
 }

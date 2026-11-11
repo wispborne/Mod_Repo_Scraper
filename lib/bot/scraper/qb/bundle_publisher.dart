@@ -11,6 +11,7 @@ import 'llm/extraction_store.dart';
 import 'models/assumed_download.dart';
 import 'models/bundle_meta.dart';
 import 'models/forum_data_bundle.dart';
+import 'models/llm_format.dart';
 import 'models/mod_detail.dart';
 import 'models/post_extraction.dart';
 import 'models/scrape_job.dart';
@@ -85,7 +86,7 @@ class BundlePublisher {
         final data = entry.value.toThreadData();
         // The mod/not-mod call comes off the cache entry — it drives the
         // keep/drop filter but is not published on the thread's `llm` field.
-        llmIsModByTopic[entry.key] = entry.value.isMod;
+        llmIsModByTopic[entry.key] = entry.value.isRelease;
         if (!data.isEmpty) llmByTopic[entry.key] = data;
       }
     }
@@ -208,6 +209,7 @@ class BundlePublisher {
       modsScraped: scrapeResult?.modsScraped,
       imagesDownloaded: scrapeResult?.imagesDownloaded,
       errors: scrapeResult?.errors,
+      llmFormat: llmFormatVersion,
     );
 
     final discordThreads = [
@@ -296,12 +298,17 @@ class BundlePublisher {
 
   /// Writes the bundle JSON to the local data path: the old bundle without the
   /// Discord answers, and `mod-catalog-details.json` with them.
+  ///
+  /// The old bundle keeps the LLM answer format it always had, because stable
+  /// TriOS reads it: every mod is passed back through [bundleToOldFormat],
+  /// which also takes off `meta.llmFormat`. Both files hold the mods after the
+  /// checks between clusters, which [LlmStoreEntry.mods] has already run.
   Future<void> writeLocal(ForumDataBundle bundle) async {
     await Directory(_outputPath).create(recursive: true);
     final encoder = const JsonEncoder.withIndent('  ');
 
     final path = p.join(_outputPath, _bundleFileName);
-    final old = bundle.toMap()..remove('discordThreads');
+    final old = bundleToOldFormat(bundle.toMap()..remove('discordThreads'));
     await File(path).writeAsString(encoder.convert(old));
     _log.info('Bundle written to $path');
 

@@ -24,4 +24,4 @@ Download [link: https://github.com/x/kwin/releases/download/1.2/kwin.zip]
 0.98a
 
 --- fingerprint ---
-d585b1bdd55b323087dbf759c1e035437d49f6788456a51eee347eba0ed42ab1
+3b90e8c11e4c245def18c825e6b7f226ab9c7c3820e1397a413ecfe5ebdf2fed

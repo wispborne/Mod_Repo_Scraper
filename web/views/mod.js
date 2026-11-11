@@ -228,7 +228,7 @@ function modHead(ctx) {
   ctx.refreshers.push(drawAuthors);
 
   const meta = [el('span', { class: 'chip id', text: answer.id }), authorSlot];
-  if (listing.isTool) meta.push(badge('tool'));
+  if ((listing.types || []).includes('tool')) meta.push(badge('tool'));
   if (listing.isWorkInProgress) meta.push(badge('work in progress', 'warn'));
 
   const head = el('header', { class: 'pp-head' }, [
@@ -339,11 +339,14 @@ function siteFields(ctx, site) {
   }));
 
   const download = listing.bestDownload;
-  const save = (answerWord, text) => {
-    if (!text) return null;
-    const word = saveAnswerWords(answerWord);
-    return word ? `${word} — ${text}` : text;
+  const save = (answer) => {
+    if (!answer || !answer.quote) return null;
+    const word = saveAnswerWords(answer.answer);
+    return word ? `${word} — ${answer.quote}` : answer.quote;
   };
+  const saves = site.saveCompat || {};
+  const required = (listing.requirements || {}).required || [];
+  const optionalMods = (site.requirements || {}).optional || [];
 
   const description = [];
   const descriptionText = site.description || '';
@@ -358,8 +361,8 @@ function siteFields(ctx, site) {
 
   // The chips note each name they show, so the names left over are worked
   // out after them.
-  const requires = (listing.needs || []).length ? needChips(listing.needs) : null;
-  const optional = (site.optionalNeeds || []).length ? needChips(site.optionalNeeds) : null;
+  const requires = required.length ? needChips(required) : null;
+  const optional = optionalMods.length ? needChips(optionalMods) : null;
   // Requirements the build could not match that neither list shows.
   const leftOver = unmatchedList.filter((need) => !shownNeeds.has(looseKey(need.name)));
 
@@ -384,7 +387,7 @@ function siteFields(ctx, site) {
     ]],
     ['Downloads', [
       ['Main download', download && download.url, download ? el('span', {}, [
-        badge(download.kind || 'direct', download.kind === 'trios' ? 'strong' : ''), ' ',
+        badge(download.type || 'direct', download.type === 'trios' ? 'strong' : ''), ' ',
         shortLink(download.url),
         download.needsAnotherStep ? el('span', { class: 'dim', text: ' (opens the host’s page)' }) : null,
       ]) : null],
@@ -396,9 +399,9 @@ function siteFields(ctx, site) {
       ['Not matched', null, leftOver.length ? el('span', { class: 'md-chips' },
         leftOver.map((need) => unmatchedNeed(ctx, need.name, true, need.key))) : null],
       ['Conflicts', null, (site.conflicts || []).length ? conflictList(site.conflicts) : null],
-      ['Adding to a save', save(site.canAdd, site.saveCompatibilityText)],
-      ['Updating', save(site.canUpdate, site.updateCompatibilityText)],
-      ['Removing from a save', save(site.canRemove, site.removalCompatibilityText)],
+      ['Adding to a save', save(saves.adding)],
+      ['Updating', save(saves.latestUpdateNote)],
+      ['Removing from a save', save(saves.removing)],
     ]],
     ['Pictures', [
       ['Picture', listing.imageUrl, listing.imageUrl ? shortLink(listing.imageUrl) : null],
@@ -470,7 +473,7 @@ function otherNamesText(map) {
 
 function downloadList(downloads) {
   return el('ul', { class: 'md-list' }, downloads.map((d) => el('li', {}, [
-    badge(d.kind || 'direct', d.kind === 'trios' ? 'strong' : ''), ' ',
+    badge(d.type || 'direct', d.type === 'trios' ? 'strong' : ''), ' ',
     d.label ? outLink(d.url, `${d.label}${d.host ? ` · ${d.host}` : ''}`, { title: webAddress(d.url) }) : shortLink(d.url),
     d.needsAnotherStep ? el('span', { class: 'dim', text: ' (opens the host’s page)' }) : null,
   ])));
@@ -479,7 +482,7 @@ function downloadList(downloads) {
 function conflictList(conflicts) {
   return el('ul', { class: 'md-list' }, conflicts.map((c) => el('li', {}, [
     c.id ? el('a', { href: modHref(c.id), text: c.name }) : el('strong', { text: c.name }),
-    c.kind ? el('span', { class: 'dim', text: ` · ${CONFLICT_WORDS[c.kind] || c.kind}` }) : null,
+    c.type ? el('span', { class: 'dim', text: ` · ${CONFLICT_WORDS[c.type] || c.type}` }) : null,
     c.fromOtherMod ? el('span', { class: 'dim', text: ' · from the other mod’s post' }) : null,
     c.quote ? el('div', { class: 'md-quote', text: `“${c.quote}”` }) : null,
   ])));

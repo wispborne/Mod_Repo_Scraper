@@ -283,7 +283,7 @@ class SourcePostListings {
   /// post writes before the mod's name is used.
   static Listing _joined(Listing rules, LlmMod llmMod, String? postWords) => rules.copyWith(
         mod: rules.mod.copyWith(
-          modVersion: _firstNonEmpty([rules.mod.modVersion, llmMod.extras?.version]),
+          modVersion: _firstNonEmpty([rules.mod.modVersion, llmMod.version]),
           gameVersionReq: _firstNonEmpty([rules.mod.gameVersionReq, gameVersionBefore(llmMod, postWords)]) ?? '',
         ),
         ref: rules.ref.copyWith(llmModName: llmMod.name.trim()),
@@ -309,7 +309,7 @@ class SourcePostListings {
       mod: ScrapedMod(
         name: llmMod.name.trim(),
         gameVersionReq: gameVersionBefore(llmMod, postWords) ?? rules.mod.gameVersionReq,
-        modVersion: _firstNonEmpty([llmMod.extras?.version]),
+        modVersion: _firstNonEmpty([llmMod.version]),
         authorsList: rules.mod.authorsList,
         urls: urls,
         sources: sources,

@@ -330,19 +330,19 @@ function topicSections(data) {
 }
 
 /// What the LLM and the download rules read from the post. The model,
-/// endpoint and prompt version are behind the info button beside
+/// endpoint and each part's version are behind the info button beside
 /// "LLM results".
-function extractedSection(llm, downloads, { promptVersion = null } = {}) {
+function extractedSection(llm, downloads) {
   const mods = (llm && llm.mods) || [];
   // A download the LLM lists whose address the rules did not find is marked
   // as one the rules missed.
   const ruleUrls = new Set(downloads.map((d) => normUrl(d.url)));
-  const children = [subhead(`LLM results (${mods.length})`, llm ? [' ', llmDetails(llm, promptVersion)] : [])];
+  const children = [subhead(`LLM results (${mods.length})`, llm ? [' ', llmDetails(llm)] : [])];
   if (mods.length) {
     children.push(llmModsBlock(mods, ruleUrls));
   } else if (!llm) {
     children.push(emptyLine('No saved LLM results.'));
-  } else if (llm.isMod === false) {
+  } else if (llm.isRelease === false) {
     children.push(emptyLine('Not a mod release.'));
   } else {
     children.push(emptyLine('No mods found.'));
@@ -546,11 +546,11 @@ function discordSections(body) {
   const downloads = (body.ruleDownloads || []).map(downloadRowFromCandidate);
   const sections = [];
 
-  const extracted = extractedSection(llm, downloads, { promptVersion: llm && llm.promptVersion });
+  const extracted = extractedSection(llm, downloads);
   if (llm) {
     // What only a Discord answer records, ahead of the mods.
     extracted.querySelector('.pp-section-body').prepend(fieldList([
-      ['Mod release', llm.isMod ? 'Yes' : 'No'],
+      ['Mod release', llm.isRelease ? 'Yes' : 'No'],
     ]));
   }
   sections.push(extracted);

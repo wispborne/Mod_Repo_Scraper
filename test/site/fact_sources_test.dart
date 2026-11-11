@@ -22,27 +22,36 @@ void main() {
   const forumRef = SourcePostRef(kind: SourceKind.forum, id: '9175', llmModName: 'Nexerelin');
   const discordRef = SourcePostRef(kind: SourceKind.discord, id: '555', llmModName: 'Nex');
 
-  LlmMod llmMod({String name = 'Nexerelin', List<String> downloads = const [], List<String>? nicknames, LlmExtras? extras}) =>
+  LlmMod llmMod({
+    String name = 'Nexerelin',
+    List<String> downloads = const [],
+    List<String>? nicknames,
+    String? version,
+    String? license,
+    List<String>? needs,
+  }) =>
       LlmMod(
         name: name,
         nicknames: nicknames,
         downloads: [for (final url in downloads) LlmDownload(url: url)],
-        extras: extras,
+        release: version == null ? null : LlmRelease(version: version),
+        sourceCode: license == null ? null : LlmSourceCode(license: license),
+        requirements: needs == null ? null : LlmRequirements(required: needs),
       );
 
   group('chooseFactsWithSources', () {
     test('names the answer each field was taken from', () {
       final chosen = chooseFactsWithSources([
-        FactSource(llmMod(name: 'Nex', downloads: ['https://e/d.zip'], extras: LlmExtras(version: '1.3', license: 'GPL')),
+        FactSource(llmMod(name: 'Nex', downloads: ['https://e/d.zip'], version: '1.3', license: 'GPL'),
             SourceKind.discord, ref: discordRef),
-        FactSource(llmMod(downloads: ['https://e/f.zip'], extras: LlmExtras(version: '1.2', needs: ['LazyLib'])),
+        FactSource(llmMod(downloads: ['https://e/f.zip'], version: '1.2', needs: ['LazyLib']),
             SourceKind.forum, ref: forumRef),
       ])!;
 
-      expect(chosen.facts.extras!.version, '1.3');
-      expect(chosen.sources['version'], const FactOrigin.post(discordRef));
-      expect(chosen.sources['license'], const FactOrigin.post(discordRef));
-      expect(chosen.sources['needs'], const FactOrigin.post(forumRef));
+      expect(chosen.facts.release!.version, '1.3');
+      expect(chosen.sources['release.version'], const FactOrigin.post(discordRef));
+      expect(chosen.sources['sourceCode.license'], const FactOrigin.post(discordRef));
+      expect(chosen.sources['requirements.required'], const FactOrigin.post(forumRef));
       expect(chosen.sources['downloads'], const FactOrigin.post(forumRef));
       expect(chosen.sources['name'], const FactOrigin.post(forumRef));
       expect(chosen.sources.containsKey('changelog'), isFalse);
@@ -64,8 +73,8 @@ void main() {
 
     test('chooseFacts still gives the same facts', () {
       final sources = [
-        FactSource(llmMod(extras: LlmExtras(license: 'MIT')), SourceKind.discord),
-        FactSource(llmMod(extras: LlmExtras(needs: ['MagicLib'])), SourceKind.forum),
+        FactSource(llmMod(license: 'MIT'), SourceKind.discord),
+        FactSource(llmMod(needs: ['MagicLib']), SourceKind.forum),
       ];
       expect(chooseFacts(sources)!.toMap(), chooseFactsWithSources(sources)!.facts.toMap());
     });
@@ -114,13 +123,13 @@ void main() {
           topicId: 9175,
           title: '[0.98a] Nexerelin',
           llm: LlmThreadData(mods: [
-            llmMod(downloads: ['https://e/nex.zip'], extras: LlmExtras(version: '0.12.1', license: 'MIT')),
+            llmMod(downloads: ['https://e/nex.zip'], version: '0.12.1', license: 'MIT'),
           ]),
         ),
       ],
       discordThreads: [
         DiscordThreadAnswer(threadId: '555', name: 'Nex', mods: [
-          llmMod(name: 'Nex', extras: LlmExtras(version: '0.12.2', needs: ['LazyLib'])),
+          llmMod(name: 'Nex', version: '0.12.2', needs: ['LazyLib']),
         ]),
       ],
     );
@@ -132,7 +141,7 @@ void main() {
 
       expect(sources['modVersion'], const FactOrigin.post(discordRef));
       expect(sources['license'], const FactOrigin.post(forumRef));
-      expect(sources['needs'], const FactOrigin.post(discordRef));
+      expect(sources['requirements.required'], const FactOrigin.post(discordRef));
       expect(sources['downloads'], const FactOrigin.post(forumRef));
       expect(sources['gameVersion'], FactOrigin.merged);
       expect(sources['authors'], FactOrigin.merged);

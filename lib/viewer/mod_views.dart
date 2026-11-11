@@ -270,9 +270,7 @@ class ModViews {
       for (final MapEntry(key: field, value: origin) in (file.mods[mod.id] ?? const <String, FactOrigin>{}).entries) {
         final value = site == null
             ? null
-            : site.containsKey(field)
-                ? site[field]
-                : (listing is Map ? listing[field] : null);
+            : _valueAt(site, field) ?? (listing is Map ? _valueAt(listing, field) : null);
         facts[field] = {
           'value': value,
           'source': origin.toJson(),
@@ -337,6 +335,17 @@ class ModViews {
     }
   }
 
+  /// The value at [path] in [record], where a dot steps into an object
+  /// (`saveCompat.adding`). Null when any step is missing.
+  static Object? _valueAt(Map<dynamic, dynamic> record, String path) {
+    Object? value = record;
+    for (final step in path.split('.')) {
+      if (value is! Map || !value.containsKey(step)) return null;
+      value = value[step];
+    }
+    return value;
+  }
+
   /// Requirement names the website build could not match to a mod, as written
   /// in the post (`name`), each with the key `requirement-names.json` files it
   /// under (`key`), which is how the page finds a pending match for it.
@@ -345,7 +354,10 @@ class ModViews {
     final seen = <String>{};
     final listing = site?['listing'];
     final names = <Map<String, String>>[];
-    for (final list in [listing is Map ? listing['needs'] : null, site?['optionalNeeds']]) {
+    final requirements = site?['requirements'];
+    final required = listing is Map && listing['requirements'] is Map ? listing['requirements']['required'] : null;
+    final optional = requirements is Map ? requirements['optional'] : null;
+    for (final list in [required, optional]) {
       for (final need in list is List ? list : const []) {
         if (need is! Map || need['id'] != null || need['via'] != null) continue;
         final name = '${need['name'] ?? ''}'.trim();

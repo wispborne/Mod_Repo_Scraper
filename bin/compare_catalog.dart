@@ -59,7 +59,7 @@ Future<void> main(List<String> arguments) async {
     final report = linkIdsFromPublishedSite(
       ids: ids,
       modsDir: publishedMods,
-      bundle: bundleFile.existsSync() ? ForumDataBundleMapper.fromJson(bundleFile.readAsStringSync()) : null,
+      bundle: bundleFile.existsSync() ? bundleFromJson(bundleFile.readAsStringSync()) : null,
       discordPosts: DiscordPostsFile.read(File(p.join(dataPath, DiscordPostsFile.fileName))),
     );
     ids.save();

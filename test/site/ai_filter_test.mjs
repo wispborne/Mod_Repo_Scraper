@@ -13,7 +13,7 @@ const mods = [
   },
   {
     id: 'optional-portraits', usesAi: true,
-    aiUses: [{ area: 'portraits', how: 'edited', optional: true }],
+    aiUses: [{ area: 'portraits', how: 'edited', isOptional: true }],
   },
   { id: 'assisted-code', usesAi: true, aiUses: [{ area: 'code', how: 'assisted' }] },
   { id: 'unsaid-how', usesAi: true, aiUses: [{ area: 'music' }] },

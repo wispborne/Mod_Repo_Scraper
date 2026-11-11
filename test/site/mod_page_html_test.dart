@@ -198,11 +198,11 @@ void main() {
       final mod = PublicMod(
         id: 'nexerelin',
         name: 'Nexerelin',
-        needs: [
+        requirements: PublicRequirements(required: [
           PublicNeededMod(name: 'LazyLib', id: 'lazylib'),
           PublicNeededMod(name: 'Some Other Lib'),
           PublicNeededMod(name: 'GraphicsLib', id: 'graphicslib', via: 'LazyLib'),
-        ],
+        ]),
       );
       final body =
           bodyOf(buildModPageHtml(mod, shell: shell, detail: detailOf(mod)));

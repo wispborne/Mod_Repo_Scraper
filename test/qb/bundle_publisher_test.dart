@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/bundle_publisher.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/download_resolver.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/json_data_store.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_summary.dart';
@@ -58,11 +59,11 @@ Future<BundlePublisher> _makePublisherWith({
 /// A minimal LLM store entry at the current schema version.
 LlmStoreEntry _llmEntry({List<LlmMod> mods = const [], bool isMod = true}) =>
     LlmStoreEntry(
-      fingerprint: 'fp',
-      schemaVersion: LlmExtractionStore.schemaVersion,
-      promptVersion: 1,
-      mods: mods,
-      isMod: isMod,
+      postFingerprint: 'fp',
+      sharedVersion: 1,
+      savedMods: mods,
+      isRelease: isMod,
+      clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)},
     );
 
 void main() {
@@ -159,11 +160,11 @@ void main() {
               LlmDownload(
                 url: 'https://host/llm.zip',
                 label: 'dl',
-                kind: LlmDownloadKind.direct,
+                type: LlmDownloadType.direct,
                 sourceHost: 'host',
               ),
             ],
-            extras: LlmExtras(version: '1.2.3'),
+            release: LlmRelease(version: '1.2.3'),
           ),
         ]),
       );
@@ -194,7 +195,7 @@ void main() {
       final mods = idx.llm!.mods;
       expect(mods.single.name, 'Mod 2000');
       expect(mods.single.downloads.single.url, 'https://host/llm.zip');
-      expect(mods.single.extras!.version, '1.2.3');
+      expect(mods.single.release!.version, '1.2.3');
 
       // There is no top-level `llm` map on the bundle any more.
       expect(bundle.toMap().containsKey('llm'), isFalse);

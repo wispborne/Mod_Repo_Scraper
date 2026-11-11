@@ -105,9 +105,11 @@ class PublicMod with PublicModMappable {
   /// guess which of the two it is holding.
   final String? aiSummary;
 
-  /// True when the mod can be added to a game already in progress, false when
-  /// it needs a new one, null when nobody said.
-  final bool? saveCompatible;
+  /// The short answer to whether the mod can be added to a game already in
+  /// progress: `saveCompat.adding.answer` and nothing else, since this file is
+  /// near its size limit. The author's words are in the mod's own file. Null
+  /// when nobody said.
+  final PublicSaveCompat? saveCompat;
 
   /// True when at least one download goes straight to a file.
   final bool hasDirectDownload;
@@ -158,9 +160,10 @@ class PublicMod with PublicModMappable {
   /// True when the thread marks the mod as a work in progress.
   final bool isWorkInProgress;
 
-  /// A tool run outside the game, as identified in the author’s post.
-  /// Omitted for mods loaded into the game.
-  final bool? isTool;
+  /// What the entry is: `mod`, `tool` (a program run beside the game, as
+  /// identified in the author’s post) or both. Left out when it is `["mod"]`,
+  /// which is most mods; a reader treats a missing `types` as `["mod"]`.
+  final List<String>? types;
 
   /// Search aliases extracted from and checked against the author’s post.
   /// Omitted when none are known.
@@ -212,10 +215,12 @@ class PublicMod with PublicModMappable {
   /// edited" filter reads [addedOn] for a mod with none.
   final String? editedOn;
 
-  /// The other mods this one will not run without. Nearly every Starsector mod
-  /// needs LazyLib, MagicLib, GraphicsLib or Nexerelin, and knowing which is
-  /// the single most useful thing a reader can be told before they download.
-  final List<PublicNeededMod> needs;
+  /// The other mods this one will not run without, in `required`. Nearly every
+  /// Starsector mod needs LazyLib, MagicLib, GraphicsLib or Nexerelin, and
+  /// knowing which is the single most useful thing a reader can be told before
+  /// they download. Optional mods are only in the mod's own file. Null when
+  /// the post names none.
+  final PublicRequirements? requirements;
 
   /// The title of a shared thread this mod was found on, like the four mods in
   /// "Hartley's Miscellaneous Mods". The site says `part of <thread>` so four
@@ -241,7 +246,7 @@ class PublicMod with PublicModMappable {
     this.summary,
     this.summaryIsGenerated = false,
     this.aiSummary,
-    this.saveCompatible,
+    this.saveCompat,
     this.hasDirectDownload = false,
     this.bestDownload,
     this.plainDownload,
@@ -251,7 +256,7 @@ class PublicMod with PublicModMappable {
     this.nexusUrl,
     this.sourceIsPublic = false,
     this.isWorkInProgress = false,
-    this.isTool,
+    this.types,
     this.nicknames,
     this.usesAi,
     this.aiUses,
@@ -259,9 +264,59 @@ class PublicMod with PublicModMappable {
     this.addedOn,
     this.threadLastPostOn,
     this.editedOn,
-    this.needs = const [],
+    this.requirements,
     this.partOfThreadTitle,
   });
+}
+
+/// The other mods a mod needs. [required] are the mods it will not run
+/// without; [optional] are mods the post calls optional or recommends with
+/// it, and are only published in the mod's own file. A mod is never in both.
+@MappableClass(ignoreNull: true)
+class PublicRequirements with PublicRequirementsMappable {
+  final List<PublicNeededMod>? required;
+  final List<PublicNeededMod>? optional;
+
+  PublicRequirements({this.required, this.optional});
+
+  /// [required], or an empty list.
+  List<PublicNeededMod> get requiredMods => required ?? const [];
+
+  /// [optional], or an empty list.
+  List<PublicNeededMod> get optionalMods => optional ?? const [];
+
+  bool get isEmpty =>
+      (required == null || required!.isEmpty) &&
+      (optional == null || optional!.isEmpty);
+}
+
+/// The author's words on one save question and the short answer read off
+/// them. In `mods.json` only [answer] is published.
+@MappableClass(ignoreNull: true)
+class PublicSaveAnswer with PublicSaveAnswerMappable {
+  final String? quote;
+  final SaveAnswer? answer;
+
+  PublicSaveAnswer({this.quote, this.answer});
+}
+
+/// What the author says about saves.
+/// - [adding]: whether the mod can be added to a game in progress.
+/// - [removing]: whether it can be taken out of one.
+/// - [latestUpdateNote]: the update note that applies to the version the mod
+///   is on now — whether a game using an older version survives updating to
+///   it. Left out when no note applies to that version, even when an older
+///   release has one.
+@MappableClass(ignoreNull: true)
+class PublicSaveCompat with PublicSaveCompatMappable {
+  final PublicSaveAnswer? adding;
+  final PublicSaveAnswer? removing;
+  final PublicSaveAnswer? latestUpdateNote;
+
+  PublicSaveCompat({this.adding, this.removing, this.latestUpdateNote});
+
+  bool get isEmpty =>
+      adding == null && removing == null && latestUpdateNote == null;
 }
 
 /// One mod another mod needs.
@@ -300,7 +355,7 @@ class PublicBestDownload with PublicBestDownloadMappable {
   final String url;
 
   /// `direct`, `mirror` or `trios`.
-  final String kind;
+  final String type;
 
   /// True when the link opens the host's own page rather than handing over the
   /// file. The button says so, so nobody is surprised by what they land on.
@@ -308,7 +363,7 @@ class PublicBestDownload with PublicBestDownloadMappable {
 
   PublicBestDownload({
     required this.url,
-    this.kind = 'direct',
+    this.type = 'direct',
     this.needsAnotherStep = false,
   });
 }

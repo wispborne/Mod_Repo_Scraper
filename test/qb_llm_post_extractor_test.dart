@@ -107,10 +107,10 @@ void main() {
   List<LlmDownload> downloadsOf(int id) =>
       modsOf(id).expand((m) => m.downloads).toList();
 
-  /// The first mod's extras, or null when the thread has no (kept) mod.
-  LlmExtras? extrasOf(int id) {
+  /// The first mod, or null when the thread has no (kept) mod.
+  LlmMod? extrasOf(int id) {
     final ms = modsOf(id);
-    return ms.isEmpty ? null : ms.first.extras;
+    return ms.isEmpty ? null : ms.first;
   }
 
   group('PostReducer', () {
@@ -264,7 +264,7 @@ void main() {
         _detail(60, 'License: CC&nbsp;BY-NC'),
         [],
       );
-      expect(extrasOf(60)!.license, 'CC BY-NC');
+      expect(extrasOf(60)!.sourceCode!.license, 'CC BY-NC');
     });
 
     test('keeps an AI-use statement with &nbsp; in the post', () async {
@@ -302,7 +302,7 @@ void main() {
             'freedom. License: MIT'),
         [],
       );
-      expect(modsOf(63).single.descriptionAnchors, isNotNull);
+      expect(modsOf(63).single.description, isNotNull);
     });
 
     test('stores no &nbsp; the model copied from the post', () async {
@@ -346,7 +346,7 @@ void main() {
             '<img alt="License: MIT" src="https://img.shields.io/badge/x">'),
         [],
       );
-      expect(extrasOf(61)!.license, 'MIT');
+      expect(extrasOf(61)!.sourceCode!.license, 'MIT');
     });
 
     test('license grounds via a license link even if the name is not in text',
@@ -362,7 +362,7 @@ void main() {
             'Released under this license: <a href="https://creativecommons.org/licenses/by-nc/4.0/">badge</a>'),
         [],
       );
-      expect(extrasOf(62)!.license, 'CC BY-NC 4.0');
+      expect(extrasOf(62)!.sourceCode!.license, 'CC BY-NC 4.0');
     });
 
     test('invented license with no supporting link or text is dropped',
@@ -375,7 +375,7 @@ void main() {
         _detail(63, 'A cool mod with some ships. No license mentioned.'),
         [],
       );
-      expect(extrasOf(63)?.license, isNull);
+      expect(extrasOf(63)?.sourceCode?.license, isNull);
     });
 
     test('version not present in post is left blank', () async {
@@ -384,7 +384,7 @@ void main() {
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(2, 'A mod, version 1.0.'), []);
-      expect(extrasOf(2)?.version, isNull);
+      expect(extrasOf(2)?.release?.version, isNull);
     });
 
     test('the mods a post says are needed are kept', () async {
@@ -397,7 +397,7 @@ void main() {
         _detail(70, 'My cool mod. Requires LazyLib and MagicLib to run.'),
         [],
       );
-      expect(extrasOf(70)?.needs, ['LazyLib', 'MagicLib']);
+      expect(extrasOf(70)?.requirements?.required, ['LazyLib', 'MagicLib']);
     });
 
     test('a needed mod the post never names is dropped', () async {
@@ -411,7 +411,7 @@ void main() {
         _detail(71, 'My cool mod. It stands on its own.'),
         [],
       );
-      expect(extrasOf(71)?.needs, isNull);
+      expect(extrasOf(71)?.requirements?.required, isNull);
     });
 
     test('a mod does not need itself', () async {
@@ -424,7 +424,7 @@ void main() {
         _detail(72, 'My Mod is here. Requires LazyLib.'),
         [],
       );
-      expect(extrasOf(72)?.needs, ['LazyLib']);
+      expect(extrasOf(72)?.requirements?.required, ['LazyLib']);
     });
 
     test('a mod named twice is only needed once', () async {
@@ -437,7 +437,7 @@ void main() {
         _detail(73, 'My cool mod. Requires LazyLib.'),
         [],
       );
-      expect(extrasOf(73)?.needs, hasLength(1));
+      expect(extrasOf(73)?.requirements?.required, hasLength(1));
     });
 
     test('the mods a post says are optional are kept apart from the needed ones',
@@ -451,8 +451,8 @@ void main() {
         _detail(74, 'My cool mod. Requires LazyLib. Optional: Nexerelin.'),
         [],
       );
-      expect(extrasOf(74)?.needs, ['LazyLib']);
-      expect(extrasOf(74)?.optionalNeeds, ['Nexerelin'],
+      expect(extrasOf(74)?.requirements?.required, ['LazyLib']);
+      expect(extrasOf(74)?.requirements?.optional, ['Nexerelin'],
           reason: 'LazyLib is required, and the post never names GraphicsLib');
     });
 
@@ -500,8 +500,8 @@ void main() {
             links: [LinkRef(url: url, text: 'Mikohime 28', isExternal: true)]),
         [],
       );
-      expect(extrasOf(155)?.conflicts?.map((c) => (c.name, c.kind)),
-          [('Mikohime 28', ConflictKind.withNotes)]);
+      expect(extrasOf(155)?.conflicts?.map((c) => (c.name, c.type)),
+          [('Mikohime 28', ConflictType.withNotes)]);
     });
 
     test('a conflict keeps a known kind and drops an unknown one',
@@ -520,8 +520,8 @@ void main() {
             'Not compatible with BoxUtil.'),
         [],
       );
-      expect(extrasOf(76)?.conflicts?.map((c) => (c.name, c.kind)), [
-        ('Particle Engine', ConflictKind.withNotes),
+      expect(extrasOf(76)?.conflicts?.map((c) => (c.name, c.type)), [
+        ('Particle Engine', ConflictType.withNotes),
         ('BoxUtil', null),
       ], reason: 'the conflict stays when its kind is unknown');
     });
@@ -550,7 +550,7 @@ void main() {
             '<br>Made it stop crashing with Arthrs mod</p>'),
         [],
       );
-      expect(extrasOf(77)?.changelog?.entries?.keys, ['3.3.e']);
+      expect(extrasOf(77)?.release?.changelog?.entries?.keys, ['3.3.e']);
       expect(extrasOf(77)?.conflicts?.map((c) => c.name), ['BoxUtil']);
     });
 
@@ -576,7 +576,7 @@ void main() {
             '<p>0.5.7b<br>The new Halo Dynamics 1.8.0 update conflicts with CJY.</p>'),
         [],
       );
-      expect(extrasOf(78)?.changelog?.entries?.keys, ['0.5.7b']);
+      expect(extrasOf(78)?.release?.changelog?.entries?.keys, ['0.5.7b']);
       expect(extrasOf(78)?.conflicts?.map((c) => c.name), ['Halo Dynamics'],
           reason: 'the Halo Dynamics note says the problem still exists');
     });
@@ -619,7 +619,7 @@ void main() {
         _detail(3, 'Here is my cool mod. Enjoy!', title: '[0.98a] My Mod v1.2.3'),
         [],
       );
-      expect(extrasOf(3)?.version, '1.2.3');
+      expect(extrasOf(3)?.release?.version, '1.2.3');
     });
   });
 
@@ -716,11 +716,10 @@ void main() {
         [],
       );
       final mods = modsOf(102);
+      expect(mods[0].types, [LlmModType.tool]);
       expect(mods[0].isTool, isTrue);
-      expect(mods[1].isTool, isNull,
-          reason: 'a mod that is not a tool carries no field at all, so its '
-              'entry in the bundle reads as it always did');
-      expect(mods[2].isTool, isNull,
+      expect(mods[1].types, [LlmModType.mod]);
+      expect(mods[2].types, [LlmModType.mod],
           reason: 'an answer without the field is a mod, not a tool');
       expect(mods[1].toMap().containsKey('isTool'), isFalse);
     });
@@ -746,7 +745,7 @@ void main() {
       expect(mods.map((m) => m.name), ['Base', 'Extra']);
       expect(mods[0].role, LlmModRole.main);
       expect(mods[1].role, LlmModRole.addon);
-      expect(mods[1].requires, 'Base');
+      expect(mods[1].parentMod, 'Base');
     });
 
     test('a mirror is a second download under the same mod with kind mirror',
@@ -768,7 +767,7 @@ void main() {
       );
       final dls = modsOf(102).single.downloads;
       expect(dls, hasLength(2));
-      expect(dls.map((d) => d.kind), [LlmDownloadKind.direct, LlmDownloadKind.mirror]);
+      expect(dls.map((d) => d.type), [LlmDownloadType.direct, LlmDownloadType.mirror]);
     });
 
     test('a mod whose only download is not in the post is dropped', () async {
@@ -804,7 +803,7 @@ void main() {
             images: [ImageRef(originalUrl: img, alt: 'Banner')]),
         [],
       );
-      expect(modsOf(110).single.image, 'ext:$img');
+      expect(modsOf(110).single.imageUrl, 'ext:$img');
     });
 
     test('an image not among the post images is dropped', () async {
@@ -821,7 +820,7 @@ void main() {
             ]),
         [],
       );
-      expect(modsOf(111).single.image, isNull);
+      expect(modsOf(111).single.imageUrl, isNull);
     });
 
     test('a badge image is never used even if the model returns it', () async {
@@ -837,7 +836,7 @@ void main() {
         [],
       );
       // The badge is filtered out of the post images, so it cannot be grounded.
-      expect(modsOf(112).single.image, isNull);
+      expect(modsOf(112).single.imageUrl, isNull);
     });
 
     test('each mod in a multi-mod thread keeps its own image', () async {
@@ -863,7 +862,7 @@ void main() {
         [],
       );
       final mods = modsOf(113);
-      expect(mods.map((m) => m.image), ['ext:$baseImg', 'ext:$extraImg']);
+      expect(mods.map((m) => m.imageUrl), ['ext:$baseImg', 'ext:$extraImg']);
     });
   });
 
@@ -965,10 +964,10 @@ void main() {
           'githubsponsors');
     });
 
-    test('an entry saved under an older schema version is dropped on load',
-        () async {
-      // The schema bump means stale entries are skipped and re-derived rather
-      // than mis-read against the new per-thread mods layout.
+    test('an entry saved under an older schema version is converted on load, '
+        'and read again', () async {
+      // Nothing is dropped for its schema version: the old answer is kept
+      // until the post is read again, and every cluster is out of date.
       final file = File('${tempDir.path}/llm-extraction-cache.json');
       file.writeAsStringSync('''
 {
@@ -983,7 +982,9 @@ void main() {
       final fresh = LlmExtractionStore(tempDir.path);
       await fresh.load();
 
-      expect(fresh.get(90), isNull);
+      final entry = fresh.get(90)!;
+      expect(entry.savedMods, isEmpty);
+      expect(entry.clusters.values.every((r) => r.version == 0), isTrue);
     });
   });
 
@@ -1041,7 +1042,7 @@ void main() {
       final d = downloadsOf(62).single;
       expect(d.url, 'https://mirror.test/mod-1.0.zip');
       expect(d.label, '');
-      expect(d.kind, 'mirror');
+      expect(d.type, 'mirror');
     });
 
     test('a copied address that is in the list takes its label', () async {
@@ -1081,7 +1082,7 @@ void main() {
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(52, post), []);
 
-      final notes = extrasOf(52)!.changelog!.entries!['1.2.0']!;
+      final notes = extrasOf(52)!.release!.changelog!.entries!['1.2.0']!;
       expect(notes, contains('- Added the Hammerhead variant'));
       expect(notes, contains('- Fixed a crash on load'));
       expect(notes, isNot(contains('1.1.0')));
@@ -1099,7 +1100,7 @@ void main() {
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(53, post), []);
 
-      expect(extrasOf(53)!.changelog!.entries,
+      expect(extrasOf(53)!.release!.changelog!.entries,
           {'1.2.0': 'Fixed a crash on load'});
       expect(extractor.changelogCounts, (cut: 0, copied: 1, dropped: 1));
     });
@@ -1114,7 +1115,7 @@ void main() {
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(54, post), []);
 
-      final entries = extrasOf(54)!.changelog!.entries!;
+      final entries = extrasOf(54)!.release!.changelog!.entries!;
       expect(entries.keys, ['1.1.0']);
       expect(entries['1.1.0'], contains('Fixed typos everywhere'));
       expect(extractor.changelogCounts, (cut: 1, copied: 0, dropped: 1));
@@ -1135,7 +1136,7 @@ void main() {
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(55, html), []);
 
-      expect(extrasOf(55)!.changelog!.entries!['1.1.2'],
+      expect(extrasOf(55)!.release!.changelog!.entries!['1.1.2'],
           startsWith('BUGFIX: Officer count'));
       expect(extractor.changelogCounts, (cut: 0, copied: 1, dropped: 0));
     });
@@ -1150,7 +1151,7 @@ void main() {
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(56, post), []);
 
-      expect(extrasOf(56)?.changelog?.entries, isNull);
+      expect(extrasOf(56)?.release?.changelog?.entries, isNull);
       expect(extractor.changelogCounts, (cut: 0, copied: 0, dropped: 1));
     });
 
@@ -1169,7 +1170,7 @@ void main() {
         [],
       );
 
-      final entries = extrasOf(50)!.changelog!.entries!;
+      final entries = extrasOf(50)!.release!.changelog!.entries!;
       expect(entries.keys, containsAll(['1.2.0', '1.1.0']));
       expect(entries['1.2.0'], 'added ships');
     });
@@ -1186,8 +1187,8 @@ void main() {
         [],
       );
 
-      final changelog = extrasOf(51)!.changelog!;
-      expect(changelog.link, url);
+      final changelog = extrasOf(51)!.release!.changelog!;
+      expect(changelog.url, url);
       expect(changelog.entries, {'1.0': 'notes'});
     });
   });
@@ -1213,7 +1214,7 @@ void main() {
         _detail(120, 'A cool mod. Save compatible, add it any time.'),
         [],
       );
-      expect(extrasOf(120)!.saveCompatibility, 'Save compatible');
+      expect(extrasOf(120)!.saveCompat!.adding!.quote, 'Save compatible');
     });
 
     test('a needs-new-game note found in the post is kept', () async {
@@ -1225,7 +1226,7 @@ void main() {
         _detail(121, 'Heads up: Requires a new game to work properly.'),
         [],
       );
-      expect(extrasOf(121)!.saveCompatibility, 'Requires a new game');
+      expect(extrasOf(121)!.saveCompat!.adding!.quote, 'Requires a new game');
     });
 
     test('save-compatibility text not in the post is dropped', () async {
@@ -1237,7 +1238,7 @@ void main() {
         _detail(122, 'A mod with some ships. Nothing about saves here.'),
         [],
       );
-      expect(extrasOf(122)?.saveCompatibility, isNull);
+      expect(extrasOf(122)?.saveCompat?.adding?.quote, isNull);
     });
 
     test('adding, updating and removing are kept apart', () async {
@@ -1255,12 +1256,12 @@ void main() {
         [],
       );
       final extras = extrasOf(123)!;
-      expect(extras.saveCompatibility, 'Safe to add to ongoing saves');
-      final note = extras.updateNotes!.single;
+      expect(extras.saveCompat!.adding!.quote, 'Safe to add to ongoing saves');
+      final note = extras.saveCompat!.updateNotes!.single;
       expect(note.version, '0.8.0');
       expect(note.quote, 'version 0.8.0 will break existing saves');
       expect(note.answer, SaveAnswer.no);
-      expect(extras.removalCompatibility, 'cannot be removed');
+      expect(extras.saveCompat!.removing!.quote, 'cannot be removed');
     });
 
     test('each save question keeps its yes, no or depends', () async {
@@ -1279,10 +1280,10 @@ void main() {
         [],
       );
       final extras = extrasOf(125)!;
-      expect(extras.canAdd, SaveAnswer.yes);
-      expect(extras.updateNotes!.single.version, isNull);
-      expect(extras.updateNotes!.single.answer, SaveAnswer.depends);
-      expect(extras.canRemove, SaveAnswer.no);
+      expect(extras.saveCompat!.adding!.answer, SaveAnswer.yes);
+      expect(extras.saveCompat!.updateNotes!.single.version, isNull);
+      expect(extras.saveCompat!.updateNotes!.single.answer, SaveAnswer.depends);
+      expect(extras.saveCompat!.removing!.answer, SaveAnswer.no);
     });
 
     test('a short answer with no words behind it is dropped', () async {
@@ -1298,9 +1299,9 @@ void main() {
       );
       final extras = extrasOf(126)!;
       // Not one of the three words.
-      expect(extras.canAdd, isNull);
-      // No words at all.
-      expect(extras.canRemove, isNull);
+      expect(extras.saveCompat!.adding!.answer, isNull);
+      // No words at all, so no answer either.
+      expect(extras.saveCompat!.removing, isNull);
     });
 
     test('update and removal text not in the post is dropped', () async {
@@ -1317,9 +1318,9 @@ void main() {
         [],
       );
       final extras = extrasOf(124)!;
-      expect(extras.saveCompatibility, 'Save compatible');
-      expect(extras.updateNotes, isNull);
-      expect(extras.removalCompatibility, isNull);
+      expect(extras.saveCompat!.adding!.quote, 'Save compatible');
+      expect(extras.saveCompat!.updateNotes, isNull);
+      expect(extras.saveCompat!.removing, isNull);
     });
 
     test('an update note naming a version the post never writes is dropped',
@@ -1339,7 +1340,7 @@ void main() {
             'It is save-compatible.'),
         [],
       );
-      final notes = extrasOf(127)!.updateNotes!;
+      final notes = extrasOf(127)!.saveCompat!.updateNotes!;
       expect(notes.map((n) => n.version), ['1.0.1']);
     });
 
@@ -1357,9 +1358,9 @@ void main() {
         [],
       );
       final extras = extrasOf(128)!;
-      expect(extras.version, '3.0.2');
-      expect(extras.changelog!.entries!.keys, ['3.0.2']);
-      expect(extras.updateNotes!.single.version, '1.0.1');
+      expect(extras.release!.version, '3.0.2');
+      expect(extras.release!.changelog!.entries!.keys, ['3.0.2']);
+      expect(extras.saveCompat!.updateNotes!.single.version, '1.0.1');
     });
   });
 
@@ -1393,7 +1394,7 @@ void main() {
       expect(aiUse!.usesAi, isTrue);
       expect(aiUse.uses, [
         LlmAiUseEntry(
-            area: AiUseArea.portraits, how: AiUseHow.edited, optional: true),
+            area: AiUseArea.portraits, how: AiUseHow.edited, isOptional: true),
         LlmAiUseEntry(area: AiUseArea.code, how: AiUseHow.assisted),
       ]);
       expect(aiUse.tools, ['DALL·E 3']);
@@ -1612,7 +1613,7 @@ void main() {
             'Code is here: <a href="https://github.com/someone/theirmod">GitHub</a>'),
         [],
       );
-      expect(extrasOf(130)!.sourceCode, 'https://github.com/someone/theirmod');
+      expect(extrasOf(130)!.sourceCode!.url, 'https://github.com/someone/theirmod');
     });
 
     test('a link that is not in the post is dropped', () async {
@@ -1625,7 +1626,7 @@ void main() {
         _detail(131, 'A mod with some ships. No repository linked.'),
         [],
       );
-      expect(extrasOf(131)?.sourceCode, isNull);
+      expect(extrasOf(131)?.sourceCode?.url, isNull);
     });
 
     test('a file inside the repository proves the repository', () async {
@@ -1644,7 +1645,7 @@ void main() {
         _detail(133, '<a href="$zip">Download</a>'),
         [],
       );
-      expect(extrasOf(133)!.sourceCode,
+      expect(extrasOf(133)!.sourceCode!.url,
           'https://github.com/connortron7/keruvim-shipyards');
     });
 
@@ -1662,7 +1663,7 @@ void main() {
         _detail(136, 'Clone it: <a href="$clone">$clone</a>'),
         [],
       );
-      expect(extrasOf(136)!.sourceCode,
+      expect(extrasOf(136)!.sourceCode!.url,
           'https://github.com/Dhunt05/Guardian-Prototype');
     });
 
@@ -1676,7 +1677,7 @@ void main() {
         _detail(137, 'Clone it: <a href="$clone">$clone</a>'),
         [],
       );
-      expect(extrasOf(137)!.sourceCode,
+      expect(extrasOf(137)!.sourceCode!.url,
           'https://github.com/Dhunt05/Guardian-Prototype');
     });
 
@@ -1693,7 +1694,7 @@ void main() {
         _detail(134, '<a href="$zip">Download</a>'),
         [],
       );
-      expect(extrasOf(134)?.sourceCode, isNull);
+      expect(extrasOf(134)?.sourceCode?.url, isNull);
     });
 
     test('an author page is not a repository', () async {
@@ -1709,7 +1710,7 @@ void main() {
         _detail(135, '<a href="$zip">Download</a>'),
         [],
       );
-      expect(extrasOf(135)?.sourceCode, isNull);
+      expect(extrasOf(135)?.sourceCode?.url, isNull);
     });
 
     test('a release file is not treated as the source code', () async {
@@ -1724,7 +1725,7 @@ void main() {
         _detail(132, '<a href="$asset">Download</a>'),
         [],
       );
-      expect(extrasOf(132)?.sourceCode, isNull);
+      expect(extrasOf(132)?.sourceCode?.url, isNull);
       // The same link is still a perfectly good download.
       expect(downloadsOf(132).map((d) => d.url), [asset]);
     });
@@ -1916,7 +1917,7 @@ void main() {
       final extractor = makeExtractor(client, generateSummaries: true);
       await extractor.extractForTopic(_detail(80, 'Some post text'), []);
 
-      final summary = extrasOf(80)!.summary!;
+      final summary = extrasOf(80)!.description!.summary!;
       expect(summary.sentence, 'A ship pack that adds a new faction.');
       expect(summary.paragraph,
           'This mod adds several new ships and a small faction.');
@@ -1932,21 +1933,37 @@ void main() {
     });
 
     test('turning summaries on re-runs a post cached without them', () async {
-      final withoutClient = _FakeLlmClient([_json('{"mods":[]}')]);
-      final detail = _detail(82, 'text');
+      final withoutClient = _FakeLlmClient([
+        _json('{"mods":[{"name":"m","role":"main","version":"1.0"}]}'),
+      ]);
+      final detail = _detail(82, 'text 1.0');
 
-      // First pass, summaries off: cached with no mods.
+      // First pass, summaries off: cached with one mod and no summary.
       await makeExtractor(withoutClient).extractForTopic(detail, []);
-      expect(extrasOf(82), isNull);
+      expect(extrasOf(82)!.summary, isNull);
 
-      // Second pass, summaries on: the cache key changed, so it calls again.
+      // Second pass, summaries on: `description` is out of date, so it calls
+      // again.
       final withClient = _FakeLlmClient([
         _json('{"mods":[{"name":"m","role":"main","summary":{"sentence":"s","paragraph":"p"}}]}'),
       ]);
       await makeExtractor(withClient, generateSummaries: true)
           .extractForTopic(detail, []);
       expect(withClient.callCount, 1);
-      expect(extrasOf(82)!.summary!.sentence, 's');
+      expect(extrasOf(82)!.description!.summary!.sentence, 's');
+    });
+
+    test('turning summaries on does not re-read a post with no mods', () async {
+      final withoutClient = _FakeLlmClient([_json('{"mods":[]}')]);
+      final detail = _detail(83, 'text');
+      await makeExtractor(withoutClient).extractForTopic(detail, []);
+      expect(extrasOf(83), isNull);
+
+      // `description` does not apply to a post with no mods.
+      final withClient = _FakeLlmClient([_json('{"mods":[]}')]);
+      await makeExtractor(withClient, generateSummaries: true)
+          .extractForTopic(detail, []);
+      expect(withClient.callCount, 0);
     });
   });
 }

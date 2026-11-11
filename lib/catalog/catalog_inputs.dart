@@ -112,14 +112,14 @@ class CatalogInputs {
       final kept = <(QbModSummary, LlmStoreEntry?, String?, String?, Set<String>)>[];
       for (final summary in await store.loadIndex()) {
         final answer = llmStore.get(summary.topicId);
-        if (!keepThreadInBundle(title: summary.title, llmSaidMod: answer?.isMod, inModIndex: summary.inModIndex)) {
+        if (!keepThreadInBundle(title: summary.title, llmSaidMod: answer?.isRelease, inModIndex: summary.inModIndex)) {
           notModTopics.add('${summary.topicId}');
           leftOut['${summary.topicId}'] = LeftOutReason.notModNoGameVersion;
           continue;
         }
         if (!keepThreadInCatalog(
           title: summary.title,
-          llmSaidMod: answer?.isMod,
+          llmSaidMod: answer?.isRelease,
           inModIndex: summary.inModIndex,
           hasDownload: downloads.getCachedCandidates(summary.topicId)?.isNotEmpty ?? false,
         )) {

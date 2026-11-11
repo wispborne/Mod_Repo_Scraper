@@ -230,51 +230,51 @@ String flatten(String s) =>
 /// work from without running the whole thing again by hand.
 String describe(LlmStoreEntry? entry) {
   if (entry == null) return '(nothing stored — the call failed)';
-  final b = StringBuffer('isMod=${entry.isMod}, ${entry.mods.length} mod(s):');
+  final b = StringBuffer('isRelease=${entry.isRelease}, ${entry.mods.length} mod(s):');
   for (final mod in entry.mods) {
     b.write('\n  - "${mod.name}" (${mod.role}');
-    if (mod.requires != null) b.write(', requires "${mod.requires}"');
+    if (mod.parentMod != null) b.write(', parent "${mod.parentMod}"');
     b.write(')');
     for (final d in mod.downloads) {
-      b.write('\n      ${d.kind}: ${d.url}');
+      b.write('\n      ${d.type}: ${d.url}');
     }
-    final needs = mod.extras?.needs;
+    final needs = mod.requirements?.required;
     if (needs != null && needs.isNotEmpty) b.write('\n      needs: $needs');
-    final optionalNeeds = mod.extras?.optionalNeeds;
+    final optionalNeeds = mod.requirements?.optional;
     if (optionalNeeds != null && optionalNeeds.isNotEmpty) {
       b.write('\n      optional: $optionalNeeds');
     }
-    for (final conflict in mod.extras?.conflicts ?? const <LlmConflict>[]) {
-      b.write('\n      conflict: ${conflict.name} (${conflict.kind?.name}) '
+    for (final conflict in mod.conflicts ?? const <LlmConflict>[]) {
+      b.write('\n      conflict: ${conflict.name} (${conflict.type?.name}) '
           '— "${conflict.quote}"');
     }
-    final version = mod.extras?.version;
+    final version = mod.release?.version;
     if (version != null) b.write('\n      version: $version');
-    final extras = mod.extras;
-    final anchors = mod.descriptionAnchors;
-    if (anchors != null) {
+    final anchors = mod.description;
+    if (anchors != null && anchors.hasAnchors) {
       b.write('\n      description: "${anchors.startsWith}" ... '
           '"${anchors.endsWith}"');
     }
-    if (extras != null) {
-      if (extras.summary != null) {
-        b.write('\n      summary: "${extras.summary?.sentence}" / '
-            '"${extras.summary?.paragraph}"');
+    {
+      if (mod.summary != null) {
+        b.write('\n      summary: "${mod.summary?.sentence}" / '
+            '"${mod.summary?.paragraph}"');
       }
+      final saves = mod.saveCompat;
       for (final (label, answer, words) in [
-        ('adding', extras.canAdd, extras.saveCompatibility),
-        for (final note in extras.updateNotes ?? const <LlmUpdateNote>[])
+        ('adding', saves?.adding?.answer, saves?.adding?.quote),
+        for (final note in saves?.updateNotes ?? const <LlmUpdateNote>[])
           ('updating to ${note.version ?? '(no version)'}', note.answer,
               note.quote),
-        ('removing', extras.canRemove, extras.removalCompatibility),
+        ('removing', saves?.removing?.answer, saves?.removing?.quote),
       ]) {
         if (answer == null && words == null) continue;
         b.write('\n      $label: ${answer?.name ?? '-'} "${words ?? ''}"');
       }
-      for (final link in extras.supportLinks ?? const <LlmSupportLink>[]) {
+      for (final link in mod.supportLinks ?? const <LlmSupportLink>[]) {
         b.write('\n      support: ${link.url} "${link.label ?? ''}"');
       }
-      final aiUse = extras.aiUse;
+      final aiUse = mod.aiUse;
       if (aiUse != null) {
         b.write(switch (aiUse.usesAi) {
           true => '\n      AI use: yes "${aiUse.quote}"',
@@ -285,12 +285,12 @@ String describe(LlmStoreEntry? entry) {
           b.write('\n        ${use.area.name}');
           if (use.how != null) b.write(' ${use.how!.name}');
           if (use.extent != null) b.write(', ${use.extent!.name}');
-          if (use.optional == true) b.write(', optional');
+          if (use.isOptional == true) b.write(', optional');
         }
         if (aiUse.tools != null) b.write('\n        tools: ${aiUse.tools}');
       }
-      final changelog = extras.changelog;
-      if (changelog?.link != null) b.write('\n      changelog: ${changelog!.link}');
+      final changelog = mod.release?.changelog;
+      if (changelog?.url != null) b.write('\n      changelog: ${changelog!.url}');
       for (final e in (changelog?.entries ?? const <String, String>{}).entries) {
         final notes = e.value.replaceAll('\n', ' / ');
         b.write('\n      changelog ${e.key}: '

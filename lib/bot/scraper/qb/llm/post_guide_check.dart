@@ -393,7 +393,7 @@ Map<String, GuideAnswer> postGuideRules(QbModDetail detail,
 GuideAnswer? aiDisclaimerFromFacts(LlmStoreEntry? extraction) {
   final stated = [
     for (final mod in extraction?.mods ?? const <LlmMod>[])
-      if (mod.extras?.aiUse case final aiUse?) aiUse,
+      if (mod.aiUse case final aiUse?) aiUse,
   ];
   final used = stated.where((a) => a.usesAi == true).toList();
   if (used.isEmpty) {
@@ -410,13 +410,13 @@ GuideAnswer? aiDisclaimerFromFacts(LlmStoreEntry? extraction) {
 /// Whether the post's own LLM read found a link to any of its mods' source
 /// code.
 bool sourceCodeFoundIn(LlmStoreEntry? extraction) =>
-    extraction?.mods.any((mod) => mod.extras?.sourceCode?.trim().isNotEmpty ?? false) ??
+    extraction?.mods.any((mod) => mod.sourceCode?.url?.trim().isNotEmpty ?? false) ??
     false;
 
 /// Whether the post's own LLM read decided the thread is not a mod, such as a
 /// question asked on a mod board. Those threads are not checked against the
 /// guide.
-bool notAModIn(LlmStoreEntry? extraction) => extraction?.isMod == false;
+bool notAModIn(LlmStoreEntry? extraction) => extraction?.isRelease == false;
 
 /// A game version in brackets anywhere in the title, such as "[0.98a]" or
 /// "(0.97a-RC11)". Game versions all start with "0.". A dash on its own, as

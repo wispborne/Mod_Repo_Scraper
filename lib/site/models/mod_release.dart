@@ -1,6 +1,6 @@
 import 'package:dart_mappable/dart_mappable.dart';
 
-import '../../bot/scraper/qb/models/post_extraction.dart';
+import 'public_mod.dart';
 
 part 'mod_release.mapper.dart';
 
@@ -47,13 +47,11 @@ class ModRelease with ModReleaseMappable {
   final String? changelogNotes;
 
   /// What the post says about updating to this version, in the author's own
-  /// words: whether a game using the older version survives the move. Only a
-  /// note written for this version, or — for the version the mod is on now — a
-  /// note tied to no release. Null when the post says nothing that fits.
-  final String? updateCompatibilityText;
-
-  /// Yes, no or depends, read off [updateCompatibilityText].
-  final SaveAnswer? canUpdate;
+  /// words, and yes, no or depends read off them: whether a game using the
+  /// older version survives the move. Only a note written for this version,
+  /// or — for the version the mod is on now — a note tied to no release. Null
+  /// when the post says nothing that fits.
+  final PublicSaveAnswer? updateNote;
 
   ModRelease({
     required this.modId,
@@ -63,7 +61,6 @@ class ModRelease with ModReleaseMappable {
     required this.newVersion,
     this.gameVersion,
     this.changelogNotes,
-    this.updateCompatibilityText,
-    this.canUpdate,
+    this.updateNote,
   });
 }

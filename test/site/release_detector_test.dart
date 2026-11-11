@@ -36,11 +36,7 @@ void main() {
             llm: LlmThreadData(mods: [
               LlmMod(
                 name: 'Nexerelin',
-                extras: LlmExtras(
-                  version: version,
-                  changelog:
-                      changelog == null ? null : LlmChangelog(entries: changelog),
-                ),
+                release: LlmRelease(version: version, changelog: changelog == null ? null : LlmChangelog(entries: changelog)),
               ),
             ]),
           ),

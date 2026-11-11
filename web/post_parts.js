@@ -350,7 +350,7 @@ export function llmDownloadsTable(downloads, ruleUrls) {
         el('td', { text: d.sourceHost || '—' }),
         el('td', {}, [downloadLink(d.label, d.resolvedDirectUrl || d.url)]),
         el('td', { class: 'pp-row-info' }, [downloadDetails([
-          ['Type', DOWNLOAD_KINDS[d.kind || 'direct'] || d.kind],
+          ['Type', DOWNLOAD_KINDS[d.type || 'direct'] || d.type],
           ['Source', rulesMissed ? 'LLM' : 'Rules'],
           ['Confidence', CONFIDENCE_WORDS[d.confidence] || d.confidence || '—'],
           ['Extra step', YES_NO(d.requiresManualStep)],
@@ -381,16 +381,17 @@ function modCard(mod, ruleUrls) {
   const card = el('article', { class: 'pp-mod' });
   // The site builder uses the description's first and last words to cut the
   // author's text out of a shared thread. They are shown on request.
-  const anchors = mod.descriptionAnchors;
+  const description = mod.description || {};
+  const isTool = (mod.types || []).includes('tool');
   card.append(el('div', { class: 'pp-mod-head' }, [
     el('span', { class: 'pp-mod-name', text: mod.name || 'Unnamed mod' }),
     roleBadge(mod.role),
-    mod.isTool ? badge('Tool') : null,
-    mod.requires ? el('span', { class: 'dim', text: `Requires ${mod.requires}` }) : null,
-    anchors && anchors.startsWith && anchors.endsWith
+    isTool ? badge('Tool') : null,
+    mod.parentMod ? el('span', { class: 'dim', text: `Requires ${mod.parentMod}` }) : null,
+    description.startsWith && description.endsWith
       ? infoButton('Description start and end', 'Description start and end', () => [fieldList([
-        ['Start', `"${anchors.startsWith}"`],
-        ['End', `"${anchors.endsWith}"`],
+        ['Start', `"${description.startsWith}"`],
+        ['End', `"${description.endsWith}"`],
       ])])
       : null,
   ]));
@@ -398,23 +399,23 @@ function modCard(mod, ruleUrls) {
   if ((mod.nicknames || []).length) {
     card.append(fieldList([['Also called', mod.nicknames.join(', ')]]));
   }
-  if (mod.image) {
+  if (mod.imageUrl) {
     // Stored as `ext:<url>`, like the thread thumbnail.
-    const src = webAddress(String(mod.image).replace(/^ext:/, ''));
+    const src = webAddress(String(mod.imageUrl).replace(/^ext:/, ''));
     if (src) card.append(el('img', {
       class: 'pp-mod-image', src, alt: mod.name || 'Mod image', loading: 'lazy', referrerpolicy: 'no-referrer',
     }));
   }
   card.append(llmDownloadsTable(mod.downloads || [], ruleUrls));
-  if (mod.extras) card.append(extrasBlock(mod.extras));
+  card.append(extractedInfoBlock(mod));
   return card;
 }
 
-function extrasBlock(extras) {
+function extractedInfoBlock(mod) {
   const box = el('div', { class: 'pp-extras' });
 
   // The model's own words, shown first.
-  const summary = extras.summary;
+  const summary = (mod.description || {}).summary;
   const hasSummary = !!(summary && (summary.sentence || summary.paragraph));
   if (hasSummary) {
     box.append(subhead('Summary'));
@@ -423,48 +424,52 @@ function extrasBlock(extras) {
   }
 
   // Fields copied word for word from the post.
+  const release = mod.release || {};
+  const sourceCode = mod.sourceCode || {};
+  const saves = mod.saveCompat || {};
+  const requirements = mod.requirements || {};
   const rows = [];
-  if (extras.version) rows.push(['Mod version', extras.version]);
-  if (extras.license) rows.push(['License', extras.license]);
-  if (extras.sourceCode) rows.push(['Source code', null, outLink(extras.sourceCode, 'View source', { title: extras.sourceCode })]);
+  if (release.version) rows.push(['Mod version', release.version]);
+  if (sourceCode.license) rows.push(['License', sourceCode.license]);
+  if (sourceCode.url) rows.push(['Source code', null, outLink(sourceCode.url, 'View source', { title: sourceCode.url })]);
   // Each save question: the short answer, with the post's own words on hover.
-  const saveRow = (label, answer, words) => {
-    if (!words) return;
-    const short = { yes: 'Yes', no: 'No', depends: 'Depends' }[answer];
-    rows.push([label, null, short ? el('span', { title: words, text: short }) : el('span', { text: words })]);
+  const saveRow = (label, answer) => {
+    if (!answer || !answer.quote) return;
+    const short = { yes: 'Yes', no: 'No', depends: 'Depends' }[answer.answer];
+    rows.push([label, null, short ? el('span', { title: answer.quote, text: short }) : el('span', { text: answer.quote })]);
   };
-  saveRow('Add to existing save', extras.canAdd, extras.saveCompatibility);
+  saveRow('Add to existing save', saves.adding);
   // One row per update note, each naming the release it was written for.
-  for (const note of extras.updateNotes || []) {
-    saveRow(note.version ? `Update to ${note.version}` : 'Update', note.answer, note.quote);
+  for (const note of saves.updateNotes || []) {
+    saveRow(note.version ? `Update to ${note.version}` : 'Update', note);
   }
-  saveRow('Remove from existing save', extras.canRemove, extras.removalCompatibility);
-  if ((extras.needs || []).length) rows.push(['Requires', extras.needs.join(', ')]);
-  if ((extras.optionalNeeds || []).length) rows.push(['Optional', extras.optionalNeeds.join(', ')]);
-  if ((extras.conflicts || []).length) {
-    // Each name, with the kind of conflict and the author's words on hover.
-    rows.push(['Conflicts', null, el('span', {}, extras.conflicts.flatMap((c, i) => [
+  saveRow('Remove from existing save', saves.removing);
+  if ((requirements.required || []).length) rows.push(['Requires', requirements.required.join(', ')]);
+  if ((requirements.optional || []).length) rows.push(['Optional', requirements.optional.join(', ')]);
+  if ((mod.conflicts || []).length) {
+    // Each name, with the type of conflict and the author's words on hover.
+    rows.push(['Conflicts', null, el('span', {}, mod.conflicts.flatMap((c, i) => [
       i ? ', ' : null,
-      el('span', { class: 'pp-hover', title: [c.kind, c.quote].filter(Boolean).join(': '), text: c.name }),
+      el('span', { class: 'pp-hover', title: [c.type, c.quote].filter(Boolean).join(': '), text: c.name }),
     ]))]);
   }
   // No aiUse at all means the post was read before the prompt asked, so the
   // row is left out; an aiUse with no answer means it was read and says nothing.
-  const aiUse = extras.aiUse;
+  const aiUse = mod.aiUse;
   if (aiUse && aiUse.usesAi == null) {
     rows.push(['AI use', 'Not stated']);
   } else if (aiUse) {
     rows.push(['AI use', null, el('span', { title: aiUse.quote || null, text: aiUse.usesAi ? 'Yes' : 'No' })]);
     // Each part, with how much AI did on hover.
     const uses = (aiUse.uses || []).map((use) => {
-      const notes = [use.how, use.extent, use.optional ? 'Optional' : null].filter(Boolean);
+      const notes = [use.how, use.extent, use.isOptional ? 'Optional' : null].filter(Boolean);
       return el('span', { class: notes.length ? 'pp-hover' : null, title: notes.join(', ') || null, text: use.area });
     });
     if (uses.length) rows.push(['AI used for', null, el('span', {}, uses.flatMap((u, i) => [i ? ', ' : null, u]))]);
     if ((aiUse.tools || []).length) rows.push(['AI tools', aiUse.tools.join(', ')]);
   }
-  if ((extras.supportLinks || []).length) {
-    rows.push(['Donate', null, el('span', { class: 'pp-support' }, extras.supportLinks.flatMap((s, i) => [
+  if ((mod.supportLinks || []).length) {
+    rows.push(['Donate', null, el('span', { class: 'pp-support' }, mod.supportLinks.flatMap((s, i) => [
       i ? ', ' : null,
       outLink(s.url, s.label || s.type || 'Donate', { title: s.url }),
     ]))]);
@@ -473,12 +478,12 @@ function extrasBlock(extras) {
     box.append(subhead('Details'), fieldList(rows));
   }
 
-  const changelog = extras.changelog;
+  const changelog = release.changelog;
   const entries = (changelog && changelog.entries) || {};
-  const hasChangelog = !!(changelog && (changelog.link || Object.keys(entries).length));
+  const hasChangelog = !!(changelog && (changelog.url || Object.keys(entries).length));
   if (hasChangelog) {
     box.append(subhead('Version history'));
-    if (changelog.link) box.append(el('p', {}, [outLink(changelog.link, 'View version history', { title: changelog.link })]));
+    if (changelog.url) box.append(el('p', {}, [outLink(changelog.url, 'View version history', { title: changelog.url })]));
     for (const [version, text] of Object.entries(entries)) {
       box.append(fold(version, el('pre', { class: 'pp-pre', text })));
     }
@@ -490,14 +495,58 @@ function extrasBlock(extras) {
   return box;
 }
 
-/// The info button beside "LLM results": which model and endpoint wrote the
-/// answer, and the prompt version when it is known. Older answers may not say.
-export function llmDetails(llm, promptVersion = null) {
-  return infoButton('LLM details', 'LLM details', () => [fieldList([
-    ['Model', llm.model || 'Not recorded'],
-    ['Endpoint', llm.endpoint || 'Not recorded'],
-    ['Prompt version', promptVersion],
-  ])]);
+/// The names of the parts of the answer that are read and saved on their own
+/// version, as the info button lists them.
+const CLUSTER_NAMES = {
+  mods: 'Mods and downloads',
+  nicknames: 'Other names',
+  image: 'Picture',
+  release: 'Version and changelog',
+  saveCompat: 'Saves',
+  requirements: 'Requirements',
+  conflicts: 'Conflicts',
+  aiUse: 'AI use',
+  sourceCode: 'Source code and license',
+  supportLinks: 'Support links',
+  description: 'Description and summary',
+};
+
+/// One row per part of the answer: the version it was read with and when,
+/// with a mark on one that is out of date or does not apply.
+function clusterRows(clusters) {
+  return (clusters || []).map((c) => {
+    const name = CLUSTER_NAMES[c.id] || c.id;
+    let state;
+    if (!c.applies) {
+      state = el('span', { class: 'dim pp-mark', icon: 'minus', title: 'The post has no mods.', text: 'Does not apply' });
+    } else if (c.version == null) {
+      state = el('span', { class: 'warn-text pp-mark', icon: 'alert-triangle', text: 'Not read yet' });
+    } else {
+      const read = `v${c.version}${c.answeredAt ? `, ${when(c.answeredAt)}` : ''}`;
+      state = c.isOutOfDate
+        ? el('span', {
+          class: 'warn-text pp-mark', icon: 'alert-triangle',
+          title: `The current version is v${c.currentVersion}.`, text: `${read} · Out of date`,
+        })
+        : el('span', { text: read });
+    }
+    return [name, null, state];
+  });
+}
+
+/// The info button beside "LLM results": which model and endpoint last wrote
+/// the answer, and each part's version and time. Older answers may not say.
+export function llmDetails(llm) {
+  return infoButton('LLM details', 'LLM details', () => [
+    fieldList([
+      ['Model', llm.model || 'Not recorded'],
+      ['Endpoint', llm.endpoint || 'Not recorded'],
+      ['Shared prompt version', llm.sharedVersion == null ? null
+        : `v${llm.sharedVersion}${llm.sharedVersion !== llm.currentSharedVersion ? ' · Out of date' : ''}`],
+    ]),
+    (llm.clusters || []).length ? subhead('Parts of the answer') : null,
+    (llm.clusters || []).length ? fieldList(clusterRows(llm.clusters)) : null,
+  ].filter(Boolean));
 }
 
 // --- Jobs ---

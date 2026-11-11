@@ -93,9 +93,10 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       File('${dir.path}/llm-extraction-cache.json').writeAsStringSync(
         jsonEncode({
+          // An answer in the old format, as saved before the clusters.
           '7': {
             'fingerprint': 'abc',
-            'schemaVersion': LlmExtractionStore.schemaVersion,
+            'schemaVersion': 6,
             'promptVersion': 1,
             'mods': [
               {
@@ -127,7 +128,7 @@ void main() {
 
       final mod = store.get(7)!.mods.single;
       expect(mod.downloads.single.label, 'Download');
-      expect(mod.extras!.aiUse!.quote, 'Made by an algorithm');
+      expect(mod.aiUse!.quote, 'Made by an algorithm');
     });
   });
 }

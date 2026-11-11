@@ -1,3 +1,4 @@
+import '../bot/scraper/qb/models/llm_format.dart';
 import 'compare_rows.dart';
 
 /// Fields included in bundle diffs and topic history. Scrape timestamps and
@@ -103,17 +104,24 @@ List<Map<String, dynamic>> _extraPostItems(Object? before, Object? after) {
 
 /// One topic, with its index row, its detail and its downloads put back
 /// together.
+///
+/// A snapshot saved before the nested LLM answer format has its LLM mods read
+/// in that format, so a comparison across the switch shows only real changes.
 List<Map<String, dynamic>> topicsOf(Map<String, dynamic> snapshot) {
   final details = (snapshot['details'] as Map?) ?? const {};
   final downloads = (snapshot['assumedDownloads'] as Map?) ?? const {};
+  final old = !isNewFormatBundle(snapshot);
 
   final topics = <Map<String, dynamic>>[];
   for (final row in (snapshot['index'] as List?) ?? const []) {
     if (row is! Map) continue;
-    topics.add(_topicRow(row, details, downloads));
+    topics.add(_topicRow(_inNewFormat(row, old), details, downloads));
   }
   return topics;
 }
+
+Map<dynamic, dynamic> _inNewFormat(Map<dynamic, dynamic> row, bool old) =>
+    old ? indexRowToNewFormat(Map<String, dynamic>.from(row)) : row;
 
 /// One topic's row from a saved bundle, or null when that bundle does not hold
 /// the topic at all.
@@ -123,7 +131,7 @@ Map<String, dynamic>? topicRecordOf(
     if (row is! Map) continue;
     if ('${row['topicId']}' != '$topicId') continue;
     return _topicRow(
-      row,
+      _inNewFormat(row, !isNewFormatBundle(snapshot)),
       (snapshot['details'] as Map?) ?? const {},
       (snapshot['assumedDownloads'] as Map?) ?? const {},
     );
@@ -413,7 +421,8 @@ List<Map<String, dynamic>> _linkItems(Object? before, Object? after) => _lineUp(
       }),
     );
 
-/// Compares LLM mods by name, with separate changes for extras and downloads.
+/// Compares LLM mods by name. Each cluster object is compared a field at a
+/// time, and the downloads are compared link by link.
 List<Map<String, dynamic>> _llmItems(Object? was, Object? now) {
   List<dynamic> modsOf(Object? value) =>
       value is Map ? _asList(value['mods']) : const [];
@@ -424,23 +433,25 @@ List<Map<String, dynamic>> _llmItems(Object? was, Object? now) {
     keyOf: (m) => '${m['name'] ?? ''}'.toLowerCase(),
     labelOf: (m) => '${m['name'] ?? '(no name)'}',
     partsOf: (a, b) => [
-      // Name is the matching key; extras and downloads are compared separately.
+      // Name is the matching key; the cluster objects and the downloads are
+      // compared separately.
       ..._partsThatMoved(a, b, const {
         'role': 'role',
+        'types': 'type',
+        'parentMod': 'parent mod',
         'nicknames': 'other names',
-        'requires': 'requires',
-        'image': 'image',
-        'descriptionAnchors': 'description start and end',
-        'isTool': 'tool',
+        'imageUrl': 'image',
+        'conflicts': 'conflicting mods',
+        'supportLinks': 'support links',
       }, skip: const {
         'name',
-        'extras',
-        'downloads'
+        'downloads',
+        ..._nestedClusters,
       }),
       ..._partsThatMoved(
-        _flattenExtras(a['extras']),
-        _flattenExtras(b['extras']),
-        _extraNames,
+        _flattenClusters(a),
+        _flattenClusters(b),
+        _clusterFieldNames,
       ),
     ],
     itemsOf: (a, b) =>
@@ -448,45 +459,71 @@ List<Map<String, dynamic>> _llmItems(Object? was, Object? now) {
   );
 }
 
-/// Display labels for LLM extras, including flattened nested fields.
-const Map<String, String> _extraNames = {
-  'version': 'version',
-  'license': 'license',
-  'sourceCode': 'source code',
-  'saveCompatibility': 'adding to a save',
-  'updateNotes': 'update notes',
-  'removalCompatibility': 'removing from a save',
-  'canAdd': 'can add to a save',
-  'canRemove': 'can remove from a save',
-  'needs': 'what it needs',
-  'optionalNeeds': 'optional mods',
-  'conflicts': 'conflicting mods',
-  'summary.sentence': 'summary — one line',
-  'summary.paragraph': 'summary — paragraph',
-  'changelog.link': 'changelog link',
-  'changelog.entries': 'changelog entries',
-  'supportLinks': 'support links',
+/// The fields of a mod that are objects of their own, flattened for
+/// comparing by [_flattenClusters].
+const Set<String> _nestedClusters = {
+  'release',
+  'saveCompat',
+  'requirements',
+  'aiUse',
+  'sourceCode',
+  'description',
+};
+
+/// Display labels for the flattened fields of a mod's cluster objects.
+const Map<String, String> _clusterFieldNames = {
+  'release.version': 'version',
+  'sourceCode.license': 'license',
+  'sourceCode.url': 'source code',
+  'saveCompat.adding.quote': 'adding to a save',
+  'saveCompat.updateNotes': 'update notes',
+  'saveCompat.removing.quote': 'removing from a save',
+  'saveCompat.adding.answer': 'can add to a save',
+  'saveCompat.removing.answer': 'can remove from a save',
+  'requirements.required': 'what it needs',
+  'requirements.optional': 'optional mods',
+  'description.summary.sentence': 'summary — one line',
+  'description.summary.paragraph': 'summary — paragraph',
+  'description.startAndEnd': 'description start and end',
+  'release.changelog.url': 'changelog link',
+  'release.changelog.entries': 'changelog entries',
   'aiUse.usesAi': 'AI used',
   'aiUse.uses': 'AI use',
   'aiUse.tools': 'AI tools',
   'aiUse.quote': 'AI use statement',
 };
 
-/// The extras map with its one level of nesting flattened to `parent.child`
-/// keys, so each piece can be compared and named on its own.
-Map<String, dynamic> _flattenExtras(Object? extras) {
+/// The mod's cluster objects ([_nestedClusters]) flattened to dotted keys,
+/// so each piece can be compared and named on its own. Objects inside them
+/// are flattened too, except a changelog's entries and an AI use's list,
+/// which are compared as they are. A description's start and end stay
+/// together, since one without the other means nothing.
+Map<String, dynamic> _flattenClusters(Map<dynamic, dynamic> mod) {
   final out = <String, dynamic>{};
-  if (extras is! Map) return out;
-  for (final entry in extras.entries) {
-    final key = '${entry.key}';
-    final value = entry.value;
-    if (value is Map) {
+  void flatten(String prefix, Object? value) {
+    if (value is Map && prefix != 'release.changelog.entries') {
       for (final inner in value.entries) {
-        out['$key.${inner.key}'] = inner.value;
+        flatten('$prefix.${inner.key}', inner.value);
       }
     } else {
-      out[key] = value;
+      out[prefix] = value;
     }
+  }
+
+  for (final cluster in _nestedClusters) {
+    final value = mod[cluster];
+    if (value is! Map) continue;
+    if (cluster == 'description') {
+      final ends = {
+        if (value['startsWith'] != null) 'startsWith': value['startsWith'],
+        if (value['endsWith'] != null) 'endsWith': value['endsWith'],
+      };
+      if (ends.isNotEmpty) out['description.startAndEnd'] = ends;
+      flatten('description.summary', value['summary']);
+      out.removeWhere((k, v) => v == null);
+      continue;
+    }
+    flatten(cluster, value);
   }
   return out;
 }

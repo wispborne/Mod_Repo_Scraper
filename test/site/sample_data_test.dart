@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mod_repo_scraper/bot/scraper/qb/models/post_extraction.dart';
 import 'package:mod_repo_scraper/site/models/mod_conflict.dart';
 import 'package:mod_repo_scraper/site/models/mod_release.dart';
 import 'package:mod_repo_scraper/site/models/public_mod.dart';
@@ -114,16 +115,16 @@ void main() {
     expect(discordOnly.forumUrl, isNull);
     expect(discordOnly.discordUrl, isNotNull);
     expect(discordOnly.changelog, isNotEmpty);
-    expect(discordOnly.listing.needs, isNotEmpty);
-    expect(discordOnly.listing.saveCompatible, isTrue);
-    expect(discordOnly.saveCompatibilityText, isNotNull);
+    expect(discordOnly.listing.requirements?.required, isNotEmpty);
+    expect(discordOnly.listing.saveCompat?.adding?.answer, SaveAnswer.yes);
+    expect(discordOnly.saveCompat?.adding?.quote, isNotNull);
     expect(discordOnly.license, isNotNull);
 
     final withAddons = PublicModDetailMapper.fromMap(
         readJson('site/sample-data/mods/industrial-evolution.json'));
     expect(withAddons.addons, hasLength(1));
     expect(withAddons.addons.single.role, PublicAddonRole.addon);
-    expect(withAddons.addons.single.requires, 'Industrial.Evolution');
+    expect(withAddons.addons.single.parentMod, 'Industrial.Evolution');
 
     // The mod page draws add-ons and other builds in two boxes, so one sample
     // has to carry both or that split is written blind.

@@ -54,7 +54,7 @@ void _writeEntry(StringBuffer out, ModRelease release) {
       ? '${release.modName} is now at ${release.newVersion}.'
       : '${release.modName} went from ${release.oldVersion} to '
           '${release.newVersion}.';
-  final saves = release.updateCompatibilityText?.trim();
+  final saves = release.updateNote?.quote?.trim();
   final changelog = release.changelogNotes?.trim();
   final notes = [
     if (saves != null && saves.isNotEmpty) 'Saves: $saves',

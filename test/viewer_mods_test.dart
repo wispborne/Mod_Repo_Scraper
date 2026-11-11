@@ -160,20 +160,24 @@ void main() {
         'name': 'Alpha',
         'modVersion': '1.3',
         'nicknames': ['ALF'],
-        'needs': [
-          {'name': 'LazyLib', 'id': 'lazylib'},
-          {'name': 'Mystery Lib'},
-          {'name': 'GraphicsLib', 'via': 'MagicLib'},
-        ],
+        'requirements': {
+          'required': [
+            {'name': 'LazyLib', 'id': 'lazylib'},
+            {'name': 'Mystery Lib'},
+            {'name': 'GraphicsLib', 'via': 'MagicLib'},
+          ],
+        },
       },
       'license': 'MIT',
       'downloads': [
-        {'url': 'https://e/a.zip', 'kind': 'zip', 'label': 'Download', 'needsAnotherStep': false},
+        {'url': 'https://e/a.zip', 'type': 'zip', 'label': 'Download', 'needsAnotherStep': false},
       ],
-      'optionalNeeds': [
-        {'name': 'Optional Thing'},
-        {'name': 'mystery lib'},
-      ],
+      'requirements': {
+        'optional': [
+          {'name': 'Optional Thing'},
+          {'name': 'mystery lib'},
+        ],
+      },
     });
     writeJson(p.join(outputsDir, 'site', 'mods', 'a-collection.json'), {
       'collection': {'id': 'a-collection', 'name': 'A Collection', 'mods': []},

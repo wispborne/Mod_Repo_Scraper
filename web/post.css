@@ -62,6 +62,8 @@
 .pp-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
 .pp-fields dt { color: var(--dim); }
 .pp-fields dd { margin: 0; overflow-wrap: anywhere; }
+/* A mark beside a part of the LLM answer: out of date, or does not apply. */
+.pp-mark { display: inline-flex; align-items: center; gap: 6px; }
 
 .pp-fold summary { display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--action); }
 .pp-fold[open] summary { margin-bottom: 6px; }

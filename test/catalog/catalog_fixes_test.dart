@@ -7,6 +7,7 @@ import 'package:mod_repo_scraper/bot/scraper/mod_merger.dart';
 import 'package:http/http.dart' as http;
 import 'package:mod_repo_scraper/bot/scraper/qb/download_resolver.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/json_data_store.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/mod_thread_filter.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
@@ -320,7 +321,7 @@ void main() {
     final llm = LlmExtractionStore(dir.path, flushEveryN: 1000);
     for (final topicId in [33546, 6]) {
       await llm.put(topicId,
-          LlmStoreEntry(fingerprint: 'x', schemaVersion: LlmExtractionStore.schemaVersion, promptVersion: 1, mods: const [], isMod: false));
+          LlmStoreEntry(postFingerprint: 'x', sharedVersion: 1, savedMods: const [], isRelease: false, clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)}));
     }
     await llm.flush();
 
@@ -359,7 +360,7 @@ void main() {
     final llm = LlmExtractionStore(dir.path, flushEveryN: 1000);
     for (final id in [35147, 35200]) {
       await llm.put(id,
-          LlmStoreEntry(fingerprint: 'x', schemaVersion: LlmExtractionStore.schemaVersion, promptVersion: 1, mods: const [], isMod: false));
+          LlmStoreEntry(postFingerprint: 'x', sharedVersion: 1, savedMods: const [], isRelease: false, clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)}));
     }
     await llm.flush();
 

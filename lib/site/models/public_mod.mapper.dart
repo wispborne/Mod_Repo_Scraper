@@ -160,9 +160,10 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
   static PublicModMapper ensureInitialized() {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = PublicModMapper._());
+      PublicSaveCompatMapper.ensureInitialized();
       PublicBestDownloadMapper.ensureInitialized();
       LlmAiUseEntryMapper.ensureInitialized();
-      PublicNeededModMapper.ensureInitialized();
+      PublicRequirementsMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -254,10 +255,10 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
     _$aiSummary,
     opt: true,
   );
-  static bool? _$saveCompatible(PublicMod v) => v.saveCompatible;
-  static const Field<PublicMod, bool> _f$saveCompatible = Field(
-    'saveCompatible',
-    _$saveCompatible,
+  static PublicSaveCompat? _$saveCompat(PublicMod v) => v.saveCompat;
+  static const Field<PublicMod, PublicSaveCompat> _f$saveCompat = Field(
+    'saveCompat',
+    _$saveCompat,
     opt: true,
   );
   static bool _$hasDirectDownload(PublicMod v) => v.hasDirectDownload;
@@ -318,10 +319,10 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
     opt: true,
     def: false,
   );
-  static bool? _$isTool(PublicMod v) => v.isTool;
-  static const Field<PublicMod, bool> _f$isTool = Field(
-    'isTool',
-    _$isTool,
+  static List<String>? _$types(PublicMod v) => v.types;
+  static const Field<PublicMod, List<String>> _f$types = Field(
+    'types',
+    _$types,
     opt: true,
   );
   static List<String>? _$nicknames(PublicMod v) => v.nicknames;
@@ -366,12 +367,11 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
     _$editedOn,
     opt: true,
   );
-  static List<PublicNeededMod> _$needs(PublicMod v) => v.needs;
-  static const Field<PublicMod, List<PublicNeededMod>> _f$needs = Field(
-    'needs',
-    _$needs,
+  static PublicRequirements? _$requirements(PublicMod v) => v.requirements;
+  static const Field<PublicMod, PublicRequirements> _f$requirements = Field(
+    'requirements',
+    _$requirements,
     opt: true,
-    def: const [],
   );
   static String? _$partOfThreadTitle(PublicMod v) => v.partOfThreadTitle;
   static const Field<PublicMod, String> _f$partOfThreadTitle = Field(
@@ -397,7 +397,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
     #summary: _f$summary,
     #summaryIsGenerated: _f$summaryIsGenerated,
     #aiSummary: _f$aiSummary,
-    #saveCompatible: _f$saveCompatible,
+    #saveCompat: _f$saveCompat,
     #hasDirectDownload: _f$hasDirectDownload,
     #bestDownload: _f$bestDownload,
     #plainDownload: _f$plainDownload,
@@ -407,7 +407,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
     #nexusUrl: _f$nexusUrl,
     #sourceIsPublic: _f$sourceIsPublic,
     #isWorkInProgress: _f$isWorkInProgress,
-    #isTool: _f$isTool,
+    #types: _f$types,
     #nicknames: _f$nicknames,
     #usesAi: _f$usesAi,
     #aiUses: _f$aiUses,
@@ -415,7 +415,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
     #addedOn: _f$addedOn,
     #threadLastPostOn: _f$threadLastPostOn,
     #editedOn: _f$editedOn,
-    #needs: _f$needs,
+    #requirements: _f$requirements,
     #partOfThreadTitle: _f$partOfThreadTitle,
   };
   @override
@@ -438,7 +438,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
       summary: data.dec(_f$summary),
       summaryIsGenerated: data.dec(_f$summaryIsGenerated),
       aiSummary: data.dec(_f$aiSummary),
-      saveCompatible: data.dec(_f$saveCompatible),
+      saveCompat: data.dec(_f$saveCompat),
       hasDirectDownload: data.dec(_f$hasDirectDownload),
       bestDownload: data.dec(_f$bestDownload),
       plainDownload: data.dec(_f$plainDownload),
@@ -448,7 +448,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
       nexusUrl: data.dec(_f$nexusUrl),
       sourceIsPublic: data.dec(_f$sourceIsPublic),
       isWorkInProgress: data.dec(_f$isWorkInProgress),
-      isTool: data.dec(_f$isTool),
+      types: data.dec(_f$types),
       nicknames: data.dec(_f$nicknames),
       usesAi: data.dec(_f$usesAi),
       aiUses: data.dec(_f$aiUses),
@@ -456,7 +456,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
       addedOn: data.dec(_f$addedOn),
       threadLastPostOn: data.dec(_f$threadLastPostOn),
       editedOn: data.dec(_f$editedOn),
-      needs: data.dec(_f$needs),
+      requirements: data.dec(_f$requirements),
       partOfThreadTitle: data.dec(_f$partOfThreadTitle),
     );
   }
@@ -530,10 +530,13 @@ abstract class PublicModCopyWith<$R, $In extends PublicMod, $Out>
   get otherAuthorNames;
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>> get categories;
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>> get sources;
+  PublicSaveCompatCopyWith<$R, PublicSaveCompat, PublicSaveCompat>?
+  get saveCompat;
   PublicBestDownloadCopyWith<$R, PublicBestDownload, PublicBestDownload>?
   get bestDownload;
   PublicBestDownloadCopyWith<$R, PublicBestDownload, PublicBestDownload>?
   get plainDownload;
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get types;
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get nicknames;
   ListCopyWith<
     $R,
@@ -541,12 +544,8 @@ abstract class PublicModCopyWith<$R, $In extends PublicMod, $Out>
     LlmAiUseEntryCopyWith<$R, LlmAiUseEntry, LlmAiUseEntry>
   >?
   get aiUses;
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >
-  get needs;
+  PublicRequirementsCopyWith<$R, PublicRequirements, PublicRequirements>?
+  get requirements;
   $R call({
     String? id,
     String? name,
@@ -563,7 +562,7 @@ abstract class PublicModCopyWith<$R, $In extends PublicMod, $Out>
     String? summary,
     bool? summaryIsGenerated,
     String? aiSummary,
-    bool? saveCompatible,
+    PublicSaveCompat? saveCompat,
     bool? hasDirectDownload,
     PublicBestDownload? bestDownload,
     PublicBestDownload? plainDownload,
@@ -573,7 +572,7 @@ abstract class PublicModCopyWith<$R, $In extends PublicMod, $Out>
     String? nexusUrl,
     bool? sourceIsPublic,
     bool? isWorkInProgress,
-    bool? isTool,
+    List<String>? types,
     List<String>? nicknames,
     bool? usesAi,
     List<LlmAiUseEntry>? aiUses,
@@ -581,7 +580,7 @@ abstract class PublicModCopyWith<$R, $In extends PublicMod, $Out>
     String? addedOn,
     String? threadLastPostOn,
     String? editedOn,
-    List<PublicNeededMod>? needs,
+    PublicRequirements? requirements,
     String? partOfThreadTitle,
   });
   PublicModCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
@@ -629,6 +628,10 @@ class _PublicModCopyWithImpl<$R, $Out>
         (v) => call(sources: v),
       );
   @override
+  PublicSaveCompatCopyWith<$R, PublicSaveCompat, PublicSaveCompat>?
+  get saveCompat =>
+      $value.saveCompat?.copyWith.$chain((v) => call(saveCompat: v));
+  @override
   PublicBestDownloadCopyWith<$R, PublicBestDownload, PublicBestDownload>?
   get bestDownload =>
       $value.bestDownload?.copyWith.$chain((v) => call(bestDownload: v));
@@ -636,6 +639,15 @@ class _PublicModCopyWithImpl<$R, $Out>
   PublicBestDownloadCopyWith<$R, PublicBestDownload, PublicBestDownload>?
   get plainDownload =>
       $value.plainDownload?.copyWith.$chain((v) => call(plainDownload: v));
+  @override
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get types =>
+      $value.types != null
+      ? ListCopyWith(
+          $value.types!,
+          (v, t) => ObjectCopyWith(v, $identity, t),
+          (v) => call(types: v),
+        )
+      : null;
   @override
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get nicknames =>
       $value.nicknames != null
@@ -659,16 +671,9 @@ class _PublicModCopyWithImpl<$R, $Out>
         )
       : null;
   @override
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >
-  get needs => ListCopyWith(
-    $value.needs,
-    (v, t) => v.copyWith.$chain(t),
-    (v) => call(needs: v),
-  );
+  PublicRequirementsCopyWith<$R, PublicRequirements, PublicRequirements>?
+  get requirements =>
+      $value.requirements?.copyWith.$chain((v) => call(requirements: v));
   @override
   $R call({
     String? id,
@@ -686,7 +691,7 @@ class _PublicModCopyWithImpl<$R, $Out>
     Object? summary = $none,
     bool? summaryIsGenerated,
     Object? aiSummary = $none,
-    Object? saveCompatible = $none,
+    Object? saveCompat = $none,
     bool? hasDirectDownload,
     Object? bestDownload = $none,
     Object? plainDownload = $none,
@@ -696,7 +701,7 @@ class _PublicModCopyWithImpl<$R, $Out>
     Object? nexusUrl = $none,
     bool? sourceIsPublic,
     bool? isWorkInProgress,
-    Object? isTool = $none,
+    Object? types = $none,
     Object? nicknames = $none,
     Object? usesAi = $none,
     Object? aiUses = $none,
@@ -704,7 +709,7 @@ class _PublicModCopyWithImpl<$R, $Out>
     Object? addedOn = $none,
     Object? threadLastPostOn = $none,
     Object? editedOn = $none,
-    List<PublicNeededMod>? needs,
+    Object? requirements = $none,
     Object? partOfThreadTitle = $none,
   }) => $apply(
     FieldCopyWithData({
@@ -724,7 +729,7 @@ class _PublicModCopyWithImpl<$R, $Out>
       if (summary != $none) #summary: summary,
       if (summaryIsGenerated != null) #summaryIsGenerated: summaryIsGenerated,
       if (aiSummary != $none) #aiSummary: aiSummary,
-      if (saveCompatible != $none) #saveCompatible: saveCompatible,
+      if (saveCompat != $none) #saveCompat: saveCompat,
       if (hasDirectDownload != null) #hasDirectDownload: hasDirectDownload,
       if (bestDownload != $none) #bestDownload: bestDownload,
       if (plainDownload != $none) #plainDownload: plainDownload,
@@ -734,7 +739,7 @@ class _PublicModCopyWithImpl<$R, $Out>
       if (nexusUrl != $none) #nexusUrl: nexusUrl,
       if (sourceIsPublic != null) #sourceIsPublic: sourceIsPublic,
       if (isWorkInProgress != null) #isWorkInProgress: isWorkInProgress,
-      if (isTool != $none) #isTool: isTool,
+      if (types != $none) #types: types,
       if (nicknames != $none) #nicknames: nicknames,
       if (usesAi != $none) #usesAi: usesAi,
       if (aiUses != $none) #aiUses: aiUses,
@@ -742,7 +747,7 @@ class _PublicModCopyWithImpl<$R, $Out>
       if (addedOn != $none) #addedOn: addedOn,
       if (threadLastPostOn != $none) #threadLastPostOn: threadLastPostOn,
       if (editedOn != $none) #editedOn: editedOn,
-      if (needs != null) #needs: needs,
+      if (requirements != $none) #requirements: requirements,
       if (partOfThreadTitle != $none) #partOfThreadTitle: partOfThreadTitle,
     }),
   );
@@ -769,7 +774,7 @@ class _PublicModCopyWithImpl<$R, $Out>
       or: $value.summaryIsGenerated,
     ),
     aiSummary: data.get(#aiSummary, or: $value.aiSummary),
-    saveCompatible: data.get(#saveCompatible, or: $value.saveCompatible),
+    saveCompat: data.get(#saveCompat, or: $value.saveCompat),
     hasDirectDownload: data.get(
       #hasDirectDownload,
       or: $value.hasDirectDownload,
@@ -782,7 +787,7 @@ class _PublicModCopyWithImpl<$R, $Out>
     nexusUrl: data.get(#nexusUrl, or: $value.nexusUrl),
     sourceIsPublic: data.get(#sourceIsPublic, or: $value.sourceIsPublic),
     isWorkInProgress: data.get(#isWorkInProgress, or: $value.isWorkInProgress),
-    isTool: data.get(#isTool, or: $value.isTool),
+    types: data.get(#types, or: $value.types),
     nicknames: data.get(#nicknames, or: $value.nicknames),
     usesAi: data.get(#usesAi, or: $value.usesAi),
     aiUses: data.get(#aiUses, or: $value.aiUses),
@@ -790,7 +795,7 @@ class _PublicModCopyWithImpl<$R, $Out>
     addedOn: data.get(#addedOn, or: $value.addedOn),
     threadLastPostOn: data.get(#threadLastPostOn, or: $value.threadLastPostOn),
     editedOn: data.get(#editedOn, or: $value.editedOn),
-    needs: data.get(#needs, or: $value.needs),
+    requirements: data.get(#requirements, or: $value.requirements),
     partOfThreadTitle: data.get(
       #partOfThreadTitle,
       or: $value.partOfThreadTitle,
@@ -801,6 +806,314 @@ class _PublicModCopyWithImpl<$R, $Out>
   PublicModCopyWith<$R2, PublicMod, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
   ) => _PublicModCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class PublicSaveCompatMapper extends ClassMapperBase<PublicSaveCompat> {
+  PublicSaveCompatMapper._();
+
+  static PublicSaveCompatMapper? _instance;
+  static PublicSaveCompatMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = PublicSaveCompatMapper._());
+      PublicSaveAnswerMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'PublicSaveCompat';
+
+  static PublicSaveAnswer? _$adding(PublicSaveCompat v) => v.adding;
+  static const Field<PublicSaveCompat, PublicSaveAnswer> _f$adding = Field(
+    'adding',
+    _$adding,
+    opt: true,
+  );
+  static PublicSaveAnswer? _$removing(PublicSaveCompat v) => v.removing;
+  static const Field<PublicSaveCompat, PublicSaveAnswer> _f$removing = Field(
+    'removing',
+    _$removing,
+    opt: true,
+  );
+  static PublicSaveAnswer? _$latestUpdateNote(PublicSaveCompat v) =>
+      v.latestUpdateNote;
+  static const Field<PublicSaveCompat, PublicSaveAnswer> _f$latestUpdateNote =
+      Field('latestUpdateNote', _$latestUpdateNote, opt: true);
+
+  @override
+  final MappableFields<PublicSaveCompat> fields = const {
+    #adding: _f$adding,
+    #removing: _f$removing,
+    #latestUpdateNote: _f$latestUpdateNote,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static PublicSaveCompat _instantiate(DecodingData data) {
+    return PublicSaveCompat(
+      adding: data.dec(_f$adding),
+      removing: data.dec(_f$removing),
+      latestUpdateNote: data.dec(_f$latestUpdateNote),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static PublicSaveCompat fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<PublicSaveCompat>(map);
+  }
+
+  static PublicSaveCompat fromJson(String json) {
+    return ensureInitialized().decodeJson<PublicSaveCompat>(json);
+  }
+}
+
+mixin PublicSaveCompatMappable {
+  String toJson() {
+    return PublicSaveCompatMapper.ensureInitialized()
+        .encodeJson<PublicSaveCompat>(this as PublicSaveCompat);
+  }
+
+  Map<String, dynamic> toMap() {
+    return PublicSaveCompatMapper.ensureInitialized()
+        .encodeMap<PublicSaveCompat>(this as PublicSaveCompat);
+  }
+
+  PublicSaveCompatCopyWith<PublicSaveCompat, PublicSaveCompat, PublicSaveCompat>
+  get copyWith =>
+      _PublicSaveCompatCopyWithImpl<PublicSaveCompat, PublicSaveCompat>(
+        this as PublicSaveCompat,
+        $identity,
+        $identity,
+      );
+  @override
+  String toString() {
+    return PublicSaveCompatMapper.ensureInitialized().stringifyValue(
+      this as PublicSaveCompat,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return PublicSaveCompatMapper.ensureInitialized().equalsValue(
+      this as PublicSaveCompat,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return PublicSaveCompatMapper.ensureInitialized().hashValue(
+      this as PublicSaveCompat,
+    );
+  }
+}
+
+extension PublicSaveCompatValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, PublicSaveCompat, $Out> {
+  PublicSaveCompatCopyWith<$R, PublicSaveCompat, $Out>
+  get $asPublicSaveCompat =>
+      $base.as((v, t, t2) => _PublicSaveCompatCopyWithImpl<$R, $Out>(v, t, t2));
+}
+
+abstract class PublicSaveCompatCopyWith<$R, $In extends PublicSaveCompat, $Out>
+    implements ClassCopyWith<$R, $In, $Out> {
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>? get adding;
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>?
+  get removing;
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>?
+  get latestUpdateNote;
+  $R call({
+    PublicSaveAnswer? adding,
+    PublicSaveAnswer? removing,
+    PublicSaveAnswer? latestUpdateNote,
+  });
+  PublicSaveCompatCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  );
+}
+
+class _PublicSaveCompatCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, PublicSaveCompat, $Out>
+    implements PublicSaveCompatCopyWith<$R, PublicSaveCompat, $Out> {
+  _PublicSaveCompatCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<PublicSaveCompat> $mapper =
+      PublicSaveCompatMapper.ensureInitialized();
+  @override
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>?
+  get adding => $value.adding?.copyWith.$chain((v) => call(adding: v));
+  @override
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>?
+  get removing => $value.removing?.copyWith.$chain((v) => call(removing: v));
+  @override
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>?
+  get latestUpdateNote => $value.latestUpdateNote?.copyWith.$chain(
+    (v) => call(latestUpdateNote: v),
+  );
+  @override
+  $R call({
+    Object? adding = $none,
+    Object? removing = $none,
+    Object? latestUpdateNote = $none,
+  }) => $apply(
+    FieldCopyWithData({
+      if (adding != $none) #adding: adding,
+      if (removing != $none) #removing: removing,
+      if (latestUpdateNote != $none) #latestUpdateNote: latestUpdateNote,
+    }),
+  );
+  @override
+  PublicSaveCompat $make(CopyWithData data) => PublicSaveCompat(
+    adding: data.get(#adding, or: $value.adding),
+    removing: data.get(#removing, or: $value.removing),
+    latestUpdateNote: data.get(#latestUpdateNote, or: $value.latestUpdateNote),
+  );
+
+  @override
+  PublicSaveCompatCopyWith<$R2, PublicSaveCompat, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _PublicSaveCompatCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class PublicSaveAnswerMapper extends ClassMapperBase<PublicSaveAnswer> {
+  PublicSaveAnswerMapper._();
+
+  static PublicSaveAnswerMapper? _instance;
+  static PublicSaveAnswerMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = PublicSaveAnswerMapper._());
+      SaveAnswerMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'PublicSaveAnswer';
+
+  static String? _$quote(PublicSaveAnswer v) => v.quote;
+  static const Field<PublicSaveAnswer, String> _f$quote = Field(
+    'quote',
+    _$quote,
+    opt: true,
+  );
+  static SaveAnswer? _$answer(PublicSaveAnswer v) => v.answer;
+  static const Field<PublicSaveAnswer, SaveAnswer> _f$answer = Field(
+    'answer',
+    _$answer,
+    opt: true,
+  );
+
+  @override
+  final MappableFields<PublicSaveAnswer> fields = const {
+    #quote: _f$quote,
+    #answer: _f$answer,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static PublicSaveAnswer _instantiate(DecodingData data) {
+    return PublicSaveAnswer(
+      quote: data.dec(_f$quote),
+      answer: data.dec(_f$answer),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static PublicSaveAnswer fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<PublicSaveAnswer>(map);
+  }
+
+  static PublicSaveAnswer fromJson(String json) {
+    return ensureInitialized().decodeJson<PublicSaveAnswer>(json);
+  }
+}
+
+mixin PublicSaveAnswerMappable {
+  String toJson() {
+    return PublicSaveAnswerMapper.ensureInitialized()
+        .encodeJson<PublicSaveAnswer>(this as PublicSaveAnswer);
+  }
+
+  Map<String, dynamic> toMap() {
+    return PublicSaveAnswerMapper.ensureInitialized()
+        .encodeMap<PublicSaveAnswer>(this as PublicSaveAnswer);
+  }
+
+  PublicSaveAnswerCopyWith<PublicSaveAnswer, PublicSaveAnswer, PublicSaveAnswer>
+  get copyWith =>
+      _PublicSaveAnswerCopyWithImpl<PublicSaveAnswer, PublicSaveAnswer>(
+        this as PublicSaveAnswer,
+        $identity,
+        $identity,
+      );
+  @override
+  String toString() {
+    return PublicSaveAnswerMapper.ensureInitialized().stringifyValue(
+      this as PublicSaveAnswer,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return PublicSaveAnswerMapper.ensureInitialized().equalsValue(
+      this as PublicSaveAnswer,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return PublicSaveAnswerMapper.ensureInitialized().hashValue(
+      this as PublicSaveAnswer,
+    );
+  }
+}
+
+extension PublicSaveAnswerValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, PublicSaveAnswer, $Out> {
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, $Out>
+  get $asPublicSaveAnswer =>
+      $base.as((v, t, t2) => _PublicSaveAnswerCopyWithImpl<$R, $Out>(v, t, t2));
+}
+
+abstract class PublicSaveAnswerCopyWith<$R, $In extends PublicSaveAnswer, $Out>
+    implements ClassCopyWith<$R, $In, $Out> {
+  $R call({String? quote, SaveAnswer? answer});
+  PublicSaveAnswerCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  );
+}
+
+class _PublicSaveAnswerCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, PublicSaveAnswer, $Out>
+    implements PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, $Out> {
+  _PublicSaveAnswerCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<PublicSaveAnswer> $mapper =
+      PublicSaveAnswerMapper.ensureInitialized();
+  @override
+  $R call({Object? quote = $none, Object? answer = $none}) => $apply(
+    FieldCopyWithData({
+      if (quote != $none) #quote: quote,
+      if (answer != $none) #answer: answer,
+    }),
+  );
+  @override
+  PublicSaveAnswer $make(CopyWithData data) => PublicSaveAnswer(
+    quote: data.get(#quote, or: $value.quote),
+    answer: data.get(#answer, or: $value.answer),
+  );
+
+  @override
+  PublicSaveAnswerCopyWith<$R2, PublicSaveAnswer, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _PublicSaveAnswerCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
 class PublicBestDownloadMapper extends ClassMapperBase<PublicBestDownload> {
@@ -819,10 +1132,10 @@ class PublicBestDownloadMapper extends ClassMapperBase<PublicBestDownload> {
 
   static String _$url(PublicBestDownload v) => v.url;
   static const Field<PublicBestDownload, String> _f$url = Field('url', _$url);
-  static String _$kind(PublicBestDownload v) => v.kind;
-  static const Field<PublicBestDownload, String> _f$kind = Field(
-    'kind',
-    _$kind,
+  static String _$type(PublicBestDownload v) => v.type;
+  static const Field<PublicBestDownload, String> _f$type = Field(
+    'type',
+    _$type,
     opt: true,
     def: 'direct',
   );
@@ -837,7 +1150,7 @@ class PublicBestDownloadMapper extends ClassMapperBase<PublicBestDownload> {
   @override
   final MappableFields<PublicBestDownload> fields = const {
     #url: _f$url,
-    #kind: _f$kind,
+    #type: _f$type,
     #needsAnotherStep: _f$needsAnotherStep,
   };
   @override
@@ -846,7 +1159,7 @@ class PublicBestDownloadMapper extends ClassMapperBase<PublicBestDownload> {
   static PublicBestDownload _instantiate(DecodingData data) {
     return PublicBestDownload(
       url: data.dec(_f$url),
-      kind: data.dec(_f$kind),
+      type: data.dec(_f$type),
       needsAnotherStep: data.dec(_f$needsAnotherStep),
     );
   }
@@ -922,7 +1235,7 @@ abstract class PublicBestDownloadCopyWith<
   $Out
 >
     implements ClassCopyWith<$R, $In, $Out> {
-  $R call({String? url, String? kind, bool? needsAnotherStep});
+  $R call({String? url, String? type, bool? needsAnotherStep});
   PublicBestDownloadCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
   );
@@ -937,17 +1250,17 @@ class _PublicBestDownloadCopyWithImpl<$R, $Out>
   late final ClassMapperBase<PublicBestDownload> $mapper =
       PublicBestDownloadMapper.ensureInitialized();
   @override
-  $R call({String? url, String? kind, bool? needsAnotherStep}) => $apply(
+  $R call({String? url, String? type, bool? needsAnotherStep}) => $apply(
     FieldCopyWithData({
       if (url != null) #url: url,
-      if (kind != null) #kind: kind,
+      if (type != null) #type: type,
       if (needsAnotherStep != null) #needsAnotherStep: needsAnotherStep,
     }),
   );
   @override
   PublicBestDownload $make(CopyWithData data) => PublicBestDownload(
     url: data.get(#url, or: $value.url),
-    kind: data.get(#kind, or: $value.kind),
+    type: data.get(#type, or: $value.type),
     needsAnotherStep: data.get(#needsAnotherStep, or: $value.needsAnotherStep),
   );
 
@@ -955,6 +1268,185 @@ class _PublicBestDownloadCopyWithImpl<$R, $Out>
   PublicBestDownloadCopyWith<$R2, PublicBestDownload, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
   ) => _PublicBestDownloadCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class PublicRequirementsMapper extends ClassMapperBase<PublicRequirements> {
+  PublicRequirementsMapper._();
+
+  static PublicRequirementsMapper? _instance;
+  static PublicRequirementsMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = PublicRequirementsMapper._());
+      PublicNeededModMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'PublicRequirements';
+
+  static List<PublicNeededMod>? _$required(PublicRequirements v) => v.required;
+  static const Field<PublicRequirements, List<PublicNeededMod>> _f$required =
+      Field('required', _$required, opt: true);
+  static List<PublicNeededMod>? _$optional(PublicRequirements v) => v.optional;
+  static const Field<PublicRequirements, List<PublicNeededMod>> _f$optional =
+      Field('optional', _$optional, opt: true);
+
+  @override
+  final MappableFields<PublicRequirements> fields = const {
+    #required: _f$required,
+    #optional: _f$optional,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static PublicRequirements _instantiate(DecodingData data) {
+    return PublicRequirements(
+      required: data.dec(_f$required),
+      optional: data.dec(_f$optional),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static PublicRequirements fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<PublicRequirements>(map);
+  }
+
+  static PublicRequirements fromJson(String json) {
+    return ensureInitialized().decodeJson<PublicRequirements>(json);
+  }
+}
+
+mixin PublicRequirementsMappable {
+  String toJson() {
+    return PublicRequirementsMapper.ensureInitialized()
+        .encodeJson<PublicRequirements>(this as PublicRequirements);
+  }
+
+  Map<String, dynamic> toMap() {
+    return PublicRequirementsMapper.ensureInitialized()
+        .encodeMap<PublicRequirements>(this as PublicRequirements);
+  }
+
+  PublicRequirementsCopyWith<
+    PublicRequirements,
+    PublicRequirements,
+    PublicRequirements
+  >
+  get copyWith =>
+      _PublicRequirementsCopyWithImpl<PublicRequirements, PublicRequirements>(
+        this as PublicRequirements,
+        $identity,
+        $identity,
+      );
+  @override
+  String toString() {
+    return PublicRequirementsMapper.ensureInitialized().stringifyValue(
+      this as PublicRequirements,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return PublicRequirementsMapper.ensureInitialized().equalsValue(
+      this as PublicRequirements,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return PublicRequirementsMapper.ensureInitialized().hashValue(
+      this as PublicRequirements,
+    );
+  }
+}
+
+extension PublicRequirementsValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, PublicRequirements, $Out> {
+  PublicRequirementsCopyWith<$R, PublicRequirements, $Out>
+  get $asPublicRequirements => $base.as(
+    (v, t, t2) => _PublicRequirementsCopyWithImpl<$R, $Out>(v, t, t2),
+  );
+}
+
+abstract class PublicRequirementsCopyWith<
+  $R,
+  $In extends PublicRequirements,
+  $Out
+>
+    implements ClassCopyWith<$R, $In, $Out> {
+  ListCopyWith<
+    $R,
+    PublicNeededMod,
+    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
+  >?
+  get required;
+  ListCopyWith<
+    $R,
+    PublicNeededMod,
+    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
+  >?
+  get optional;
+  $R call({List<PublicNeededMod>? required, List<PublicNeededMod>? optional});
+  PublicRequirementsCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  );
+}
+
+class _PublicRequirementsCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, PublicRequirements, $Out>
+    implements PublicRequirementsCopyWith<$R, PublicRequirements, $Out> {
+  _PublicRequirementsCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<PublicRequirements> $mapper =
+      PublicRequirementsMapper.ensureInitialized();
+  @override
+  ListCopyWith<
+    $R,
+    PublicNeededMod,
+    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
+  >?
+  get required => $value.required != null
+      ? ListCopyWith(
+          $value.required!,
+          (v, t) => v.copyWith.$chain(t),
+          (v) => call(required: v),
+        )
+      : null;
+  @override
+  ListCopyWith<
+    $R,
+    PublicNeededMod,
+    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
+  >?
+  get optional => $value.optional != null
+      ? ListCopyWith(
+          $value.optional!,
+          (v, t) => v.copyWith.$chain(t),
+          (v) => call(optional: v),
+        )
+      : null;
+  @override
+  $R call({Object? required = $none, Object? optional = $none}) => $apply(
+    FieldCopyWithData({
+      if (required != $none) #required: required,
+      if (optional != $none) #optional: optional,
+    }),
+  );
+  @override
+  PublicRequirements $make(CopyWithData data) => PublicRequirements(
+    required: data.get(#required, or: $value.required),
+    optional: data.get(#optional, or: $value.optional),
+  );
+
+  @override
+  PublicRequirementsCopyWith<$R2, PublicRequirements, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _PublicRequirementsCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 
 class PublicNeededModMapper extends ClassMapperBase<PublicNeededMod> {

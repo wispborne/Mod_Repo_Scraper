@@ -16,7 +16,7 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = PublicModDetailMapper._());
       PublicModMapper.ensureInitialized();
-      SaveAnswerMapper.ensureInitialized();
+      PublicSaveCompatMapper.ensureInitialized();
       LlmAiUseMapper.ensureInitialized();
       PublicImageMapper.ensureInitialized();
       PublicDownloadMapper.ensureInitialized();
@@ -24,7 +24,7 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
       ModReleaseMapper.ensureInitialized();
       PublicSameNameModMapper.ensureInitialized();
       PublicAddonMapper.ensureInitialized();
-      PublicNeededModMapper.ensureInitialized();
+      PublicRequirementsMapper.ensureInitialized();
       PublicConflictMapper.ensureInitialized();
     }
     return _instance!;
@@ -77,37 +77,10 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
     _$aiDescription,
     opt: true,
   );
-  static String? _$saveCompatibilityText(PublicModDetail v) =>
-      v.saveCompatibilityText;
-  static const Field<PublicModDetail, String> _f$saveCompatibilityText = Field(
-    'saveCompatibilityText',
-    _$saveCompatibilityText,
-    opt: true,
-  );
-  static String? _$updateCompatibilityText(PublicModDetail v) =>
-      v.updateCompatibilityText;
-  static const Field<PublicModDetail, String> _f$updateCompatibilityText =
-      Field('updateCompatibilityText', _$updateCompatibilityText, opt: true);
-  static String? _$removalCompatibilityText(PublicModDetail v) =>
-      v.removalCompatibilityText;
-  static const Field<PublicModDetail, String> _f$removalCompatibilityText =
-      Field('removalCompatibilityText', _$removalCompatibilityText, opt: true);
-  static SaveAnswer? _$canAdd(PublicModDetail v) => v.canAdd;
-  static const Field<PublicModDetail, SaveAnswer> _f$canAdd = Field(
-    'canAdd',
-    _$canAdd,
-    opt: true,
-  );
-  static SaveAnswer? _$canUpdate(PublicModDetail v) => v.canUpdate;
-  static const Field<PublicModDetail, SaveAnswer> _f$canUpdate = Field(
-    'canUpdate',
-    _$canUpdate,
-    opt: true,
-  );
-  static SaveAnswer? _$canRemove(PublicModDetail v) => v.canRemove;
-  static const Field<PublicModDetail, SaveAnswer> _f$canRemove = Field(
-    'canRemove',
-    _$canRemove,
+  static PublicSaveCompat? _$saveCompat(PublicModDetail v) => v.saveCompat;
+  static const Field<PublicModDetail, PublicSaveCompat> _f$saveCompat = Field(
+    'saveCompat',
+    _$saveCompat,
     opt: true,
   );
   static LlmAiUse? _$aiUse(PublicModDetail v) => v.aiUse;
@@ -204,10 +177,10 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
     opt: true,
     def: const [],
   );
-  static List<PublicNeededMod>? _$optionalNeeds(PublicModDetail v) =>
-      v.optionalNeeds;
-  static const Field<PublicModDetail, List<PublicNeededMod>> _f$optionalNeeds =
-      Field('optionalNeeds', _$optionalNeeds, opt: true);
+  static PublicRequirements? _$requirements(PublicModDetail v) =>
+      v.requirements;
+  static const Field<PublicModDetail, PublicRequirements> _f$requirements =
+      Field('requirements', _$requirements, opt: true);
   static List<PublicConflict>? _$conflicts(PublicModDetail v) => v.conflicts;
   static const Field<PublicModDetail, List<PublicConflict>> _f$conflicts =
       Field('conflicts', _$conflicts, opt: true);
@@ -227,12 +200,7 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
     #descriptionIsGenerated: _f$descriptionIsGenerated,
     #descriptionIsForumPost: _f$descriptionIsForumPost,
     #aiDescription: _f$aiDescription,
-    #saveCompatibilityText: _f$saveCompatibilityText,
-    #updateCompatibilityText: _f$updateCompatibilityText,
-    #removalCompatibilityText: _f$removalCompatibilityText,
-    #canAdd: _f$canAdd,
-    #canUpdate: _f$canUpdate,
-    #canRemove: _f$canRemove,
+    #saveCompat: _f$saveCompat,
     #aiUse: _f$aiUse,
     #rawCategories: _f$rawCategories,
     #gallery: _f$gallery,
@@ -249,7 +217,7 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
     #threadLastPostOn: _f$threadLastPostOn,
     #sameNameMods: _f$sameNameMods,
     #addons: _f$addons,
-    #optionalNeeds: _f$optionalNeeds,
+    #requirements: _f$requirements,
     #conflicts: _f$conflicts,
     #partOfThreadTitle: _f$partOfThreadTitle,
   };
@@ -265,12 +233,7 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
       descriptionIsGenerated: data.dec(_f$descriptionIsGenerated),
       descriptionIsForumPost: data.dec(_f$descriptionIsForumPost),
       aiDescription: data.dec(_f$aiDescription),
-      saveCompatibilityText: data.dec(_f$saveCompatibilityText),
-      updateCompatibilityText: data.dec(_f$updateCompatibilityText),
-      removalCompatibilityText: data.dec(_f$removalCompatibilityText),
-      canAdd: data.dec(_f$canAdd),
-      canUpdate: data.dec(_f$canUpdate),
-      canRemove: data.dec(_f$canRemove),
+      saveCompat: data.dec(_f$saveCompat),
       aiUse: data.dec(_f$aiUse),
       rawCategories: data.dec(_f$rawCategories),
       gallery: data.dec(_f$gallery),
@@ -287,7 +250,7 @@ class PublicModDetailMapper extends ClassMapperBase<PublicModDetail> {
       threadLastPostOn: data.dec(_f$threadLastPostOn),
       sameNameMods: data.dec(_f$sameNameMods),
       addons: data.dec(_f$addons),
-      optionalNeeds: data.dec(_f$optionalNeeds),
+      requirements: data.dec(_f$requirements),
       conflicts: data.dec(_f$conflicts),
       partOfThreadTitle: data.dec(_f$partOfThreadTitle),
     );
@@ -356,6 +319,8 @@ extension PublicModDetailValueCopy<$R, $Out>
 abstract class PublicModDetailCopyWith<$R, $In extends PublicModDetail, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
   PublicModCopyWith<$R, PublicMod, PublicMod> get listing;
+  PublicSaveCompatCopyWith<$R, PublicSaveCompat, PublicSaveCompat>?
+  get saveCompat;
   LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse;
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>
   get rawCategories;
@@ -393,12 +358,8 @@ abstract class PublicModDetailCopyWith<$R, $In extends PublicModDetail, $Out>
     PublicAddonCopyWith<$R, PublicAddon, PublicAddon>
   >
   get addons;
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >?
-  get optionalNeeds;
+  PublicRequirementsCopyWith<$R, PublicRequirements, PublicRequirements>?
+  get requirements;
   ListCopyWith<
     $R,
     PublicConflict,
@@ -413,12 +374,7 @@ abstract class PublicModDetailCopyWith<$R, $In extends PublicModDetail, $Out>
     bool? descriptionIsGenerated,
     bool? descriptionIsForumPost,
     String? aiDescription,
-    String? saveCompatibilityText,
-    String? updateCompatibilityText,
-    String? removalCompatibilityText,
-    SaveAnswer? canAdd,
-    SaveAnswer? canUpdate,
-    SaveAnswer? canRemove,
+    PublicSaveCompat? saveCompat,
     LlmAiUse? aiUse,
     List<String>? rawCategories,
     List<PublicImage>? gallery,
@@ -435,7 +391,7 @@ abstract class PublicModDetailCopyWith<$R, $In extends PublicModDetail, $Out>
     String? threadLastPostOn,
     List<PublicSameNameMod>? sameNameMods,
     List<PublicAddon>? addons,
-    List<PublicNeededMod>? optionalNeeds,
+    PublicRequirements? requirements,
     List<PublicConflict>? conflicts,
     String? partOfThreadTitle,
   });
@@ -455,6 +411,10 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
   @override
   PublicModCopyWith<$R, PublicMod, PublicMod> get listing =>
       $value.listing.copyWith.$chain((v) => call(listing: v));
+  @override
+  PublicSaveCompatCopyWith<$R, PublicSaveCompat, PublicSaveCompat>?
+  get saveCompat =>
+      $value.saveCompat?.copyWith.$chain((v) => call(saveCompat: v));
   @override
   LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse =>
       $value.aiUse?.copyWith.$chain((v) => call(aiUse: v));
@@ -535,18 +495,9 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
     (v) => call(addons: v),
   );
   @override
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >?
-  get optionalNeeds => $value.optionalNeeds != null
-      ? ListCopyWith(
-          $value.optionalNeeds!,
-          (v, t) => v.copyWith.$chain(t),
-          (v) => call(optionalNeeds: v),
-        )
-      : null;
+  PublicRequirementsCopyWith<$R, PublicRequirements, PublicRequirements>?
+  get requirements =>
+      $value.requirements?.copyWith.$chain((v) => call(requirements: v));
   @override
   ListCopyWith<
     $R,
@@ -569,12 +520,7 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
     bool? descriptionIsGenerated,
     bool? descriptionIsForumPost,
     Object? aiDescription = $none,
-    Object? saveCompatibilityText = $none,
-    Object? updateCompatibilityText = $none,
-    Object? removalCompatibilityText = $none,
-    Object? canAdd = $none,
-    Object? canUpdate = $none,
-    Object? canRemove = $none,
+    Object? saveCompat = $none,
     Object? aiUse = $none,
     List<String>? rawCategories,
     List<PublicImage>? gallery,
@@ -591,7 +537,7 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
     Object? threadLastPostOn = $none,
     List<PublicSameNameMod>? sameNameMods,
     List<PublicAddon>? addons,
-    Object? optionalNeeds = $none,
+    Object? requirements = $none,
     Object? conflicts = $none,
     Object? partOfThreadTitle = $none,
   }) => $apply(
@@ -605,15 +551,7 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
       if (descriptionIsForumPost != null)
         #descriptionIsForumPost: descriptionIsForumPost,
       if (aiDescription != $none) #aiDescription: aiDescription,
-      if (saveCompatibilityText != $none)
-        #saveCompatibilityText: saveCompatibilityText,
-      if (updateCompatibilityText != $none)
-        #updateCompatibilityText: updateCompatibilityText,
-      if (removalCompatibilityText != $none)
-        #removalCompatibilityText: removalCompatibilityText,
-      if (canAdd != $none) #canAdd: canAdd,
-      if (canUpdate != $none) #canUpdate: canUpdate,
-      if (canRemove != $none) #canRemove: canRemove,
+      if (saveCompat != $none) #saveCompat: saveCompat,
       if (aiUse != $none) #aiUse: aiUse,
       if (rawCategories != null) #rawCategories: rawCategories,
       if (gallery != null) #gallery: gallery,
@@ -630,7 +568,7 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
       if (threadLastPostOn != $none) #threadLastPostOn: threadLastPostOn,
       if (sameNameMods != null) #sameNameMods: sameNameMods,
       if (addons != null) #addons: addons,
-      if (optionalNeeds != $none) #optionalNeeds: optionalNeeds,
+      if (requirements != $none) #requirements: requirements,
       if (conflicts != $none) #conflicts: conflicts,
       if (partOfThreadTitle != $none) #partOfThreadTitle: partOfThreadTitle,
     }),
@@ -650,21 +588,7 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
       or: $value.descriptionIsForumPost,
     ),
     aiDescription: data.get(#aiDescription, or: $value.aiDescription),
-    saveCompatibilityText: data.get(
-      #saveCompatibilityText,
-      or: $value.saveCompatibilityText,
-    ),
-    updateCompatibilityText: data.get(
-      #updateCompatibilityText,
-      or: $value.updateCompatibilityText,
-    ),
-    removalCompatibilityText: data.get(
-      #removalCompatibilityText,
-      or: $value.removalCompatibilityText,
-    ),
-    canAdd: data.get(#canAdd, or: $value.canAdd),
-    canUpdate: data.get(#canUpdate, or: $value.canUpdate),
-    canRemove: data.get(#canRemove, or: $value.canRemove),
+    saveCompat: data.get(#saveCompat, or: $value.saveCompat),
     aiUse: data.get(#aiUse, or: $value.aiUse),
     rawCategories: data.get(#rawCategories, or: $value.rawCategories),
     gallery: data.get(#gallery, or: $value.gallery),
@@ -681,7 +605,7 @@ class _PublicModDetailCopyWithImpl<$R, $Out>
     threadLastPostOn: data.get(#threadLastPostOn, or: $value.threadLastPostOn),
     sameNameMods: data.get(#sameNameMods, or: $value.sameNameMods),
     addons: data.get(#addons, or: $value.addons),
-    optionalNeeds: data.get(#optionalNeeds, or: $value.optionalNeeds),
+    requirements: data.get(#requirements, or: $value.requirements),
     conflicts: data.get(#conflicts, or: $value.conflicts),
     partOfThreadTitle: data.get(
       #partOfThreadTitle,
@@ -930,10 +854,10 @@ class PublicDownloadMapper extends ClassMapperBase<PublicDownload> {
     _$fileName,
     opt: true,
   );
-  static String _$kind(PublicDownload v) => v.kind;
-  static const Field<PublicDownload, String> _f$kind = Field(
-    'kind',
-    _$kind,
+  static String _$type(PublicDownload v) => v.type;
+  static const Field<PublicDownload, String> _f$type = Field(
+    'type',
+    _$type,
     opt: true,
     def: 'direct',
   );
@@ -963,7 +887,7 @@ class PublicDownloadMapper extends ClassMapperBase<PublicDownload> {
     #url: _f$url,
     #directUrl: _f$directUrl,
     #fileName: _f$fileName,
-    #kind: _f$kind,
+    #type: _f$type,
     #label: _f$label,
     #host: _f$host,
     #needsAnotherStep: _f$needsAnotherStep,
@@ -976,7 +900,7 @@ class PublicDownloadMapper extends ClassMapperBase<PublicDownload> {
       url: data.dec(_f$url),
       directUrl: data.dec(_f$directUrl),
       fileName: data.dec(_f$fileName),
-      kind: data.dec(_f$kind),
+      type: data.dec(_f$type),
       label: data.dec(_f$label),
       host: data.dec(_f$host),
       needsAnotherStep: data.dec(_f$needsAnotherStep),
@@ -1049,7 +973,7 @@ abstract class PublicDownloadCopyWith<$R, $In extends PublicDownload, $Out>
     String? url,
     String? directUrl,
     String? fileName,
-    String? kind,
+    String? type,
     String? label,
     String? host,
     bool? needsAnotherStep,
@@ -1072,7 +996,7 @@ class _PublicDownloadCopyWithImpl<$R, $Out>
     String? url,
     Object? directUrl = $none,
     Object? fileName = $none,
-    String? kind,
+    String? type,
     String? label,
     Object? host = $none,
     bool? needsAnotherStep,
@@ -1081,7 +1005,7 @@ class _PublicDownloadCopyWithImpl<$R, $Out>
       if (url != null) #url: url,
       if (directUrl != $none) #directUrl: directUrl,
       if (fileName != $none) #fileName: fileName,
-      if (kind != null) #kind: kind,
+      if (type != null) #type: type,
       if (label != null) #label: label,
       if (host != $none) #host: host,
       if (needsAnotherStep != null) #needsAnotherStep: needsAnotherStep,
@@ -1092,7 +1016,7 @@ class _PublicDownloadCopyWithImpl<$R, $Out>
     url: data.get(#url, or: $value.url),
     directUrl: data.get(#directUrl, or: $value.directUrl),
     fileName: data.get(#fileName, or: $value.fileName),
-    kind: data.get(#kind, or: $value.kind),
+    type: data.get(#type, or: $value.type),
     label: data.get(#label, or: $value.label),
     host: data.get(#host, or: $value.host),
     needsAnotherStep: data.get(#needsAnotherStep, or: $value.needsAnotherStep),
@@ -1496,10 +1420,10 @@ class PublicAddonMapper extends ClassMapperBase<PublicAddon> {
     opt: true,
     def: PublicAddonRole.addon,
   );
-  static String? _$requires(PublicAddon v) => v.requires;
-  static const Field<PublicAddon, String> _f$requires = Field(
-    'requires',
-    _$requires,
+  static String? _$parentMod(PublicAddon v) => v.parentMod;
+  static const Field<PublicAddon, String> _f$parentMod = Field(
+    'parentMod',
+    _$parentMod,
     opt: true,
   );
   static List<PublicDownload> _$downloads(PublicAddon v) => v.downloads;
@@ -1514,7 +1438,7 @@ class PublicAddonMapper extends ClassMapperBase<PublicAddon> {
   final MappableFields<PublicAddon> fields = const {
     #name: _f$name,
     #role: _f$role,
-    #requires: _f$requires,
+    #parentMod: _f$parentMod,
     #downloads: _f$downloads,
   };
   @override
@@ -1524,7 +1448,7 @@ class PublicAddonMapper extends ClassMapperBase<PublicAddon> {
     return PublicAddon(
       name: data.dec(_f$name),
       role: data.dec(_f$role),
-      requires: data.dec(_f$requires),
+      parentMod: data.dec(_f$parentMod),
       downloads: data.dec(_f$downloads),
     );
   }
@@ -1598,7 +1522,7 @@ abstract class PublicAddonCopyWith<$R, $In extends PublicAddon, $Out>
   $R call({
     String? name,
     String? role,
-    String? requires,
+    String? parentMod,
     List<PublicDownload>? downloads,
   });
   PublicAddonCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
@@ -1627,13 +1551,13 @@ class _PublicAddonCopyWithImpl<$R, $Out>
   $R call({
     String? name,
     String? role,
-    Object? requires = $none,
+    Object? parentMod = $none,
     List<PublicDownload>? downloads,
   }) => $apply(
     FieldCopyWithData({
       if (name != null) #name: name,
       if (role != null) #role: role,
-      if (requires != $none) #requires: requires,
+      if (parentMod != $none) #parentMod: parentMod,
       if (downloads != null) #downloads: downloads,
     }),
   );
@@ -1641,7 +1565,7 @@ class _PublicAddonCopyWithImpl<$R, $Out>
   PublicAddon $make(CopyWithData data) => PublicAddon(
     name: data.get(#name, or: $value.name),
     role: data.get(#role, or: $value.role),
-    requires: data.get(#requires, or: $value.requires),
+    parentMod: data.get(#parentMod, or: $value.parentMod),
     downloads: data.get(#downloads, or: $value.downloads),
   );
 
@@ -1658,7 +1582,7 @@ class PublicConflictMapper extends ClassMapperBase<PublicConflict> {
   static PublicConflictMapper ensureInitialized() {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = PublicConflictMapper._());
-      ConflictKindMapper.ensureInitialized();
+      ConflictTypeMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -1676,10 +1600,10 @@ class PublicConflictMapper extends ClassMapperBase<PublicConflict> {
   );
   static String _$quote(PublicConflict v) => v.quote;
   static const Field<PublicConflict, String> _f$quote = Field('quote', _$quote);
-  static ConflictKind? _$kind(PublicConflict v) => v.kind;
-  static const Field<PublicConflict, ConflictKind> _f$kind = Field(
-    'kind',
-    _$kind,
+  static ConflictType? _$type(PublicConflict v) => v.type;
+  static const Field<PublicConflict, ConflictType> _f$type = Field(
+    'type',
+    _$type,
     opt: true,
   );
   static bool? _$fromOtherMod(PublicConflict v) => v.fromOtherMod;
@@ -1694,7 +1618,7 @@ class PublicConflictMapper extends ClassMapperBase<PublicConflict> {
     #name: _f$name,
     #id: _f$id,
     #quote: _f$quote,
-    #kind: _f$kind,
+    #type: _f$type,
     #fromOtherMod: _f$fromOtherMod,
   };
   @override
@@ -1705,7 +1629,7 @@ class PublicConflictMapper extends ClassMapperBase<PublicConflict> {
       name: data.dec(_f$name),
       id: data.dec(_f$id),
       quote: data.dec(_f$quote),
-      kind: data.dec(_f$kind),
+      type: data.dec(_f$type),
       fromOtherMod: data.dec(_f$fromOtherMod),
     );
   }
@@ -1776,7 +1700,7 @@ abstract class PublicConflictCopyWith<$R, $In extends PublicConflict, $Out>
     String? name,
     String? id,
     String? quote,
-    ConflictKind? kind,
+    ConflictType? type,
     bool? fromOtherMod,
   });
   PublicConflictCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
@@ -1797,14 +1721,14 @@ class _PublicConflictCopyWithImpl<$R, $Out>
     String? name,
     Object? id = $none,
     String? quote,
-    Object? kind = $none,
+    Object? type = $none,
     Object? fromOtherMod = $none,
   }) => $apply(
     FieldCopyWithData({
       if (name != null) #name: name,
       if (id != $none) #id: id,
       if (quote != null) #quote: quote,
-      if (kind != $none) #kind: kind,
+      if (type != $none) #type: type,
       if (fromOtherMod != $none) #fromOtherMod: fromOtherMod,
     }),
   );
@@ -1813,7 +1737,7 @@ class _PublicConflictCopyWithImpl<$R, $Out>
     name: data.get(#name, or: $value.name),
     id: data.get(#id, or: $value.id),
     quote: data.get(#quote, or: $value.quote),
-    kind: data.get(#kind, or: $value.kind),
+    type: data.get(#type, or: $value.type),
     fromOtherMod: data.get(#fromOtherMod, or: $value.fromOtherMod),
   );
 

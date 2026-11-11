@@ -176,7 +176,7 @@ void main() {
       ));
       await makeExtractor(client).extractForTopic(_twoPostDetail(), []);
 
-      final anchors = modsOf(35651).single.descriptionAnchors;
+      final anchors = modsOf(35651).single.description;
       expect(anchors, isNotNull);
       expect(anchors!.startsWith, 'Adds four lore-rich corporations');
       expect(anchors.endsWith, 'unique ships and weapons');
@@ -189,7 +189,7 @@ void main() {
       ));
       await makeExtractor(client).extractForTopic(_twoPostDetail(), []);
 
-      expect(modsOf(35651).single.descriptionAnchors, isNull);
+      expect(modsOf(35651).single.description, isNull);
     });
 
     test('anchors that straddle two posts are dropped', () async {
@@ -199,7 +199,7 @@ void main() {
       ));
       await makeExtractor(client).extractForTopic(_twoPostDetail(), []);
 
-      expect(modsOf(35651).single.descriptionAnchors, isNull,
+      expect(modsOf(35651).single.description, isNull,
           reason: 'a description cut from two posts was never one description');
     });
 
@@ -210,7 +210,7 @@ void main() {
       ));
       await makeExtractor(client).extractForTopic(_twoPostDetail(), []);
 
-      expect(modsOf(35651).single.descriptionAnchors, isNull);
+      expect(modsOf(35651).single.description, isNull);
     });
   });
 

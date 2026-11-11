@@ -728,7 +728,7 @@ Guidance:
             'quote': {'type': 'string'},
             'kind': {
               'type': 'string',
-              'enum': [for (final k in ConflictKind.values) k.name],
+              'enum': [for (final k in ConflictType.values) k.name],
             },
           },
           'required': ['name', 'quote', 'kind'],

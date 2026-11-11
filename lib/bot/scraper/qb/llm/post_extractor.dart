@@ -16,6 +16,8 @@ import '../plain_spaces.dart';
 import '../url_normalizer.dart';
 import 'anchor_key.dart';
 import 'changelog_slice.dart';
+import 'clusters.dart';
+import 'cross_cluster_checks.dart';
 import '../../../../site/gallery_filter.dart';
 import 'extraction_store.dart';
 import 'guessed_release_file.dart';
@@ -31,12 +33,12 @@ class _RawDownload {
   /// The address as the model copied it. Empty when it gave only [link].
   final String url;
   final String label;
-  final String kind;
+  final String type;
 
   /// The download's number in the prompt's list of links, when the model
   /// named it that way.
   final int? link;
-  _RawDownload(this.url, this.label, this.kind, {this.link});
+  _RawDownload(this.url, this.label, this.type, {this.link});
 }
 
 /// One version's changelog notes as the model pointed at them, before they
@@ -132,7 +134,7 @@ class _RawMod {
   /// Where in the post the author describes this mod: the first few words and
   /// the last few words of that stretch of text. Checked against the posts
   /// before it is kept.
-  final LlmDescriptionAnchors? descriptionAnchors;
+  final _Anchors? descriptionAnchors;
 
   /// What the author says about using AI tools, before it is checked against
   /// the post.
@@ -164,6 +166,16 @@ class _RawMod {
     this.descriptionAnchors,
     this.aiUse,
   });
+}
+
+/// Where in the author's post the description of one mod starts and ends, as
+/// the model pointed at it: the first few words and the last few words.
+class _Anchors {
+  final String startsWith;
+  final String endsWith;
+  _Anchors({required this.startsWith, required this.endsWith});
+
+  bool get isEmpty => startsWith.trim().isEmpty || endsWith.trim().isEmpty;
 }
 
 /// The author's opening posts, cleaned up for the model.
@@ -235,32 +247,6 @@ class _Attempt {
 /// Handles retry, stopping after repeated failures, and the optional limit. Safe
 /// to call from multiple places at once: shared counters use a lock.
 class PostExtractor {
-  /// The fields we always ask the model for; changing these re-runs cached
-  /// posts. When [generateSummaries] is on, 'summary' is added on top (see
-  /// [_effectiveFieldSet]).
-  static const List<String> fieldSet = [
-    'isMod',
-    'mods',
-    'downloads',
-    'image',
-    'changelog',
-    'version',
-    'supportLinks',
-    'license',
-    'sourceCode',
-    'saveCompatibility',
-    'removalCompatibility',
-    'canAdd',
-    'canRemove',
-    'updateNotes',
-    'needs',
-    'optionalNeeds',
-    'conflicts',
-    'descriptionAnchors',
-    'nicknames',
-    'aiUse',
-  ];
-
   final LlmClient _client;
   final LlmExtractionStore _store;
 
@@ -389,12 +375,6 @@ class PostExtractor {
   /// calling or has no calls left. The call counts in [liveCallCount].
   Future<bool> takeCall() async => !_stopAsked && await _reserveSlot();
 
-  /// The field set for the current settings: [fieldSet], plus 'summary' when
-  /// summaries are on. Part of the cache key, so flipping summaries on re-runs
-  /// posts and flipping it off returns to the earlier cached results.
-  List<String> get _effectiveFieldSet =>
-      generateSummaries ? [...fieldSet, 'summary'] : fieldSet;
-
   /// How many live test-mode calls have been made so far (for driving the loop
   /// that feeds stored posts in).
   int get testCallCount => _testCallCount;
@@ -477,21 +457,14 @@ class PostExtractor {
     final read = _ReadPosts.of(source);
     final prompts = _buildUserPrompt(source, read, ruleCandidates);
     final userPrompt = prompts.sent;
-    final promptVersion = ExtractionPrompt.promptVersionFor(source.kind);
 
     // The fingerprint excludes picture descriptions, so changing them does
     // not cause another post read. It also excludes Discord URL signatures,
-    // which change on every fetch. Forum URLs stay unchanged so saved forum
-    // answers can still be reused.
-    final isDiscord = source.kind == SourceKind.discord;
-    String fingerprintOf(String prompt) => LlmExtractionStore.computeFingerprint(
-          userPrompt: prompt,
-          promptVersion: promptVersion,
-          fieldSet: _effectiveFieldSet,
-        );
-    final fingerprint = fingerprintOf(isDiscord
-        ? LlmExtractionStore.withoutDiscordSignatures(prompts.fingerprinted)
-        : prompts.fingerprinted);
+    // which change on every fetch.
+    final fingerprint = LlmExtractionStore.computeFingerprint(
+        source.kind == SourceKind.discord
+            ? LlmExtractionStore.withoutDiscordSignatures(prompts.fingerprinted)
+            : prompts.fingerprinted);
 
     // Already done (also lets interrupted runs pick up here): skip the call.
     //
@@ -502,40 +475,17 @@ class PostExtractor {
     // topics every time.
     //
     // An answer older than [rereadBefore] is out of date even if its
-    // fingerprint matches. Skip the move below so the post is read again.
-    final cutOff = rereadBefore;
-    final saved = _store.getKey(source.storeKey);
-    final tooOld =
-        cutOff != null && saved != null && saved.answeredBefore(cutOff);
-    if (!tooOld &&
-        _store.isFreshKey(source.storeKey, fingerprint, promptVersion)) {
+    // fingerprint matches.
+    final stale = _store.staleClusters(
+      source.storeKey,
+      fingerprint: fingerprint,
+      kind: source.kind,
+      generateSummaries: generateSummaries,
+      rereadBefore: rereadBefore,
+    );
+    if (stale.isEmpty) {
       _log.fine('LLM store hit for ${source.label}');
       return false;
-    }
-
-    // Older fingerprints include picture descriptions and, for some Discord
-    // answers, URL signatures. If the prompt still matches, move the saved
-    // answer to the new fingerprint without reading the post again. Remove
-    // this migration once all saved answers have been moved or replaced.
-    final olderFingerprints = tooOld
-        ? const <String>{}
-        : ({
-            fingerprintOf(isDiscord
-                ? LlmExtractionStore.withoutDiscordSignatures(userPrompt)
-                : userPrompt),
-            if (isDiscord) fingerprintOf(userPrompt),
-            if (isDiscord) fingerprintOf(prompts.fingerprinted),
-          }..remove(fingerprint));
-    for (final old in olderFingerprints) {
-      if (await _store.moveFingerprint(
-        source.storeKey,
-        oldFingerprint: old,
-        newFingerprint: fingerprint,
-        promptVersion: promptVersion,
-      )) {
-        _log.fine('LLM store hit for ${source.label} (fingerprint updated)');
-        return false;
-      }
     }
 
     // Wait for a turn. Callers fire a read per topic without waiting for the
@@ -559,8 +509,7 @@ class PostExtractor {
         return false;
       }
 
-      await _callAndStore(
-          source, read, ruleCandidates, userPrompt, fingerprint, promptVersion);
+      await _callAndStore(source, read, ruleCandidates, userPrompt, fingerprint);
       return true;
     } finally {
       _slots.release();
@@ -576,7 +525,6 @@ class PostExtractor {
     List<DownloadCandidate> ruleCandidates,
     String userPrompt,
     String fingerprint,
-    int promptVersion,
   ) async {
     final request = LlmRequest(
       systemPrompt:
@@ -610,18 +558,24 @@ class PostExtractor {
         truncated: attempt.response.wasTruncated, postTitle: source.title);
     final mods = await _resolveMods(checked, ruleCandidates);
 
+    final now = DateTime.now().toUtc();
+    LlmClusterRecord recordFor(LlmCluster cluster) => LlmClusterRecord(
+          version: cluster.version,
+          answeredAt: now,
+          model: attempt.response.model,
+          endpoint: attempt.response.endpoint,
+          usesSummaries:
+              cluster == LlmCluster.description ? generateSummaries : null,
+        );
     await _store.putKey(
       source.storeKey,
       LlmStoreEntry(
-        fingerprint: fingerprint,
-        schemaVersion: LlmExtractionStore.schemaVersion,
-        promptVersion: promptVersion,
-        mods: mods,
-        isMod: attempt.answer.isMod,
+        postFingerprint: fingerprint,
+        sharedVersion: LlmSharedVersion.forKind(source.kind),
+        savedMods: mods,
+        isRelease: attempt.answer.isMod,
+        clusters: {for (final c in LlmCluster.values) c: recordFor(c)},
         stats: attempt.response.stats,
-        model: attempt.response.model,
-        endpoint: attempt.response.endpoint,
-        answeredAt: DateTime.now().toUtc(),
       ),
     );
   }
@@ -814,15 +768,15 @@ class PostExtractor {
     if (rawDownloads is List) {
       for (final d in rawDownloads) {
         if (d is! Map<String, dynamic>) continue;
-        final link = _linkNumber(d['link']);
+        final link = _linkNumber(d['linkNumber'] ?? d['link']);
         final url = asString(d['url']) ?? '';
         if (link == null && url.isEmpty) continue;
         final label = d['label'];
-        final kind = d['kind'];
+        final type = d['type'] ?? d['kind'];
         downloads.add(_RawDownload(
           url,
           label is String ? label.trim() : '',
-          LlmDownloadKind.orDirect(kind is String ? kind.trim() : null),
+          LlmDownloadType.orDirect(type is String ? type.trim() : null),
           link: link,
         ));
       }
@@ -889,7 +843,7 @@ class PostExtractor {
               LlmConflict(
                 name: name,
                 quote: quote,
-                kind: _conflictKind(asString(c['kind'])),
+                type: _conflictType(asString(c['type'] ?? c['kind'])),
               ),
     ];
 
@@ -912,14 +866,14 @@ class PostExtractor {
       }
     }
 
-    LlmDescriptionAnchors? anchors;
+    _Anchors? anchors;
     final rawAnchors = m['descriptionAnchors'];
     if (rawAnchors is Map<String, dynamic>) {
       final startsWith = asString(rawAnchors['startsWith']);
       final endsWith = asString(rawAnchors['endsWith']);
       if (startsWith != null && endsWith != null) {
         anchors =
-            LlmDescriptionAnchors(startsWith: startsWith, endsWith: endsWith);
+            _Anchors(startsWith: startsWith, endsWith: endsWith);
       }
     }
 
@@ -939,7 +893,8 @@ class PostExtractor {
             for (final u in rawUses)
               if (u is Map)
                 _RawAiUseEntry(asString(u['area']), asString(u['how']),
-                    asString(u['extent']), u['optional'] == true),
+                    asString(u['extent']),
+                    u['isOptional'] == true || u['optional'] == true),
         ],
         [
           if (rawTools is List)
@@ -1021,13 +976,13 @@ class PostExtractor {
         _ => null,
       };
 
-  /// Unknown kinds become null.
-  static ConflictKind? _conflictKind(String? value) =>
+  /// Unknown types become null.
+  static ConflictType? _conflictType(String? value) =>
       switch (value?.trim().toLowerCase()) {
-        'technical' => ConflictKind.technical,
-        'gameplay' => ConflictKind.gameplay,
-        'withnotes' => ConflictKind.withNotes,
-        'other' => ConflictKind.other,
+        'technical' => ConflictType.technical,
+        'gameplay' => ConflictType.gameplay,
+        'withnotes' => ConflictType.withNotes,
+        'other' => ConflictType.other,
         _ => null,
       };
 
@@ -1275,17 +1230,15 @@ class PostExtractor {
       }
     }
 
-    final needs = _groundNeeds(where, mod.needs, corpus, mod.name);
-    final optionalNeeds = _groundNeeds(
-        where, mod.optionalNeeds, corpus, mod.name,
-        leaveOut: needs);
+    final needs = _groundNeeds(where, mod.needs, corpus);
+    final optionalNeeds =
+        _groundNeeds(where, mod.optionalNeeds, corpus, leaveOut: needs);
 
     return _CheckedMod(
       name: mod.name,
       role: mod.role,
       isTool: mod.isTool,
-      nicknames:
-          _groundNicknames(where, mod.nicknames, authorWords, mod.name),
+      nicknames: _groundNicknames(where, mod.nicknames, authorWords),
       requires: mod.requires,
       downloads: downloads,
       image: image,
@@ -1306,10 +1259,7 @@ class PostExtractor {
       needs: needs,
       // A mod in both lists is required because the post says it is.
       optionalNeeds: optionalNeeds,
-      conflicts: _groundConflicts(
-          where, mod.conflicts, corpus, authorWords, mod.name,
-          leaveOut: [...needs, ...optionalNeeds],
-          changelog: changelogEntries.values),
+      conflicts: _groundConflicts(where, mod.conflicts, corpus, authorWords),
       descriptionAnchors:
           _groundAnchors(where, mod.descriptionAnchors, postTexts, mod.name),
       aiUse: _groundAiUse(where, mod.aiUse, corpus, authorWords, postTexts),
@@ -1357,7 +1307,7 @@ class PostExtractor {
         area: area,
         how: _enumByName(AiUseHow.values, u.how),
         extent: _enumByName(AiUseExtent.values, u.extent),
-        optional: u.optional ? true : null,
+        isOptional: u.optional ? true : null,
       );
       if (!uses.contains(entry)) uses.add(entry);
     }
@@ -1465,9 +1415,9 @@ class PostExtractor {
   /// own writing — so anything that cannot be found is thrown away rather than
   /// guessed at. Anchors that straddle two posts are dropped for the same
   /// reason: text cut from two places was never one description.
-  LlmDescriptionAnchors? _groundAnchors(
+  _Anchors? _groundAnchors(
     String where,
-    LlmDescriptionAnchors? anchors,
+    _Anchors? anchors,
     List<String> postTexts,
     String name,
   ) {
@@ -1490,12 +1440,13 @@ class PostExtractor {
   /// needs LazyLib, so a model asked what a mod needs will happily say LazyLib
   /// whether the post did or not, and a wrong requirement sends a reader off to
   /// install something they do not need. Optional mods use the same check.
-  /// Required mods are passed as [leaveOut].
+  /// Required mods are passed as [leaveOut]. A mod's own name is dropped when
+  /// the answer is read ([checkedAcrossClusters]), since the name is in
+  /// another cluster.
   List<String> _groundNeeds(
     String where,
     List<String> names,
-    String corpus,
-    String ownName, {
+    String corpus, {
     List<String> leaveOut = const [],
   }) {
     final kept = <String>[];
@@ -1503,8 +1454,6 @@ class PostExtractor {
     for (final raw in names) {
       final name = raw.trim();
       if (name.length < 2) continue;
-      // A mod does not need itself.
-      if (name.toLowerCase() == ownName.trim().toLowerCase()) continue;
       if (!seen.add(name.toLowerCase())) continue;
       if (_textInPost(name, corpus)) {
         kept.add(name);
@@ -1519,30 +1468,24 @@ class PostExtractor {
   /// Keeps conflicts backed by a quote from the post.
   ///
   /// The quote must name the other mod. A false conflict could stop readers
-  /// from using a mod. Required and optional mods are left out ([leaveOut]).
-  /// Listing one as a conflict means the model misread the post.
+  /// from using a mod.
   ///
-  /// Conflicts with quotes from the mod's [changelog] entries are dropped.
-  /// A changelog lists changes already made. A conflict listed there is
-  /// treated as fixed. Industrial Evolution's "Made it stop crashing with
-  /// Arthrs mod" was listed as a conflict. The prompt said to skip fixed
-  /// problems, but the model kept it.
+  /// The checks that need another cluster — a conflict that is also a
+  /// requirement, one the mod's own changelog says was fixed, and the mod's
+  /// own name — run when the answer is read ([checkedAcrossClusters]).
   List<LlmConflict> _groundConflicts(
     String where,
     List<LlmConflict> conflicts,
     String corpus,
     String authorWords,
-    String ownName, {
-    List<String> leaveOut = const [],
-    Iterable<String> changelog = const [],
-  }) {
+  ) {
     final kept = <LlmConflict>[];
-    final seen = {for (final name in leaveOut) _lettersAndDigits(name)};
+    final seen = <String>{};
     for (final conflict in conflicts) {
       final name = conflict.name.trim();
       final quote = conflict.quote.trim();
       final key = _lettersAndDigits(name);
-      if (key.length < 2 || key == _lettersAndDigits(ownName)) continue;
+      if (key.length < 2) continue;
       if (!seen.add(key)) continue;
       // [authorWords] has our `[link: …]` notes taken out. A quote that runs
       // past a linked name needs it: PatchLib (topic 36191) links "Mikohime
@@ -1553,7 +1496,7 @@ class PostExtractor {
       } else if (!_wordsInPost(name, quote)) {
         _log.warning('Dropped a conflict: quote does not name the mod '
             '($where): $name — $quote');
-      } else if (_saysFixed(quote, changelog)) {
+      } else if (_fixedMark.hasMatch(quote)) {
         _log.info('Dropped a conflict: the quote says the problem was fixed '
             '($where): $name — $quote');
       } else if (_isVersionNumber(name)) {
@@ -1564,39 +1507,18 @@ class PostExtractor {
             'other mod ($where): $name — $quote');
       } else {
         kept.add(LlmConflict(
-            name: name, quote: quote, kind: conflict.kind));
+            name: name, quote: quote, type: conflict.type));
       }
     }
     return kept;
   }
 
-  /// Returns true when [quote] says the conflict was fixed.
-  ///
-  /// A quote ending in "(Fixed)" counts. Bushi's "Hiigarans won't
-  /// play nice with Fleaden mod (Fixed)" was still listed by the model
-  /// despite the prompt's example. Or the quote must be in one of the mod's
-  /// [changelog] entries and say the problem was fixed. Industrial Evolution
-  /// says "Made it stop crashing with Arthrs mod" in its changelog.
-  /// A changelog can also warn of a problem that still exists. CJY's Toybox
-  /// says "the new Halo Dynamics 1.8.0 update ... conflicts with CJY".
-  /// A quote from the changelog alone is not enough.
-  static bool _saysFixed(String quote, Iterable<String> changelog) {
-    if (_fixedMark.hasMatch(quote)) return true;
-    if (!_fixedWords.hasMatch(quote) || _notFixedYet.hasMatch(quote)) {
-      return false;
-    }
-    return changelog.any((notes) => _wordsInPost(quote, notes));
-  }
-
+  /// A quote ending in "(Fixed)" says the conflict was fixed. Bushi's
+  /// "Hiigarans won't play nice with Fleaden mod (Fixed)" was still listed by
+  /// the model despite the prompt's example. A quote the mod's own changelog
+  /// says was fixed is dropped when the answer is read
+  /// ([changelogSaysFixed]).
   static final _fixedMark = RegExp(r'\(\s*fixed\s*\)\W*$', caseSensitive: false);
-  static final _fixedWords = RegExp(
-      r'\bfix(ed|es)?\b|\bresolved\b|\bstop(s|ped)? crashing\b|\bno longer crash',
-      caseSensitive: false);
-  static final _notFixedYet = RegExp(
-      r"\b(will|to|not|never|hopefully|eventually)\s+(be\s+)?fix|"
-      r"\b(isn'?t|hasn'?t been|haven'?t|not yet) fixed|\bfix (will|is coming)",
-      caseSensitive: false);
-
   /// True if [name] is just a version number, such as "0.96a" or "v1.13+".
   /// PAGSM's Discord thread says "Incompatible with 0.96a and v1.13+ versions
   /// of PAGSM". The model used the two versions as mod names.
@@ -1649,16 +1571,16 @@ class PostExtractor {
   /// a whole word in [authorWords] — the title, the post's own text and the
   /// words of its links, but not the link addresses. A name found only in an
   /// address or a file name ("Ships_v2.zip") is not something the author calls
-  /// the mod. The mod's own name, a name with no letters in it (a version),
-  /// and repeats are left out too, and only the first [_maxNicknames] are kept.
+  /// the mod. A name with no letters in it (a version) and repeats are left
+  /// out too, and only the first [_maxNicknames] are kept. The mod's own name
+  /// is dropped when the answer is read ([checkedAcrossClusters]).
   List<String> _groundNicknames(
     String where,
     List<String> names,
     String authorWords,
-    String ownName,
   ) {
     final kept = <String>[];
-    final seen = <String>{_lettersAndDigits(ownName)};
+    final seen = <String>{};
     final words = _norm(authorWords);
     for (final raw in names) {
       final name = raw.trim();
@@ -1952,7 +1874,7 @@ class PostExtractor {
       if (number >= 1 && number <= links.length) {
         final link = links[number - 1];
         return _RawDownload(
-            link.url, withoutNonBreakingSpaces(link.text).trim(), named.kind);
+            link.url, withoutNonBreakingSpaces(link.text).trim(), named.type);
       }
       if (named.url.isEmpty) {
         _log.warning('Dropped download with link number $number, which the '
@@ -1965,7 +1887,7 @@ class PostExtractor {
     for (final link in links) {
       if (PostReducer.normalizeForMatching(link.url) == key) {
         return _RawDownload(
-            named.url, withoutNonBreakingSpaces(link.text).trim(), named.kind);
+            named.url, withoutNonBreakingSpaces(link.text).trim(), named.type);
       }
     }
     return named;
@@ -2097,19 +2019,7 @@ class PostExtractor {
         }
         downloads.add(_resolveDownload(raw, candidate));
       }
-      result.add(LlmMod(
-        name: mod.name,
-        role: mod.role,
-        // Absent unless true, so a mod's entry reads as it always did.
-        isTool: mod.isTool ? true : null,
-        // Absent when the post uses no other name, which is most posts.
-        nicknames: mod.nicknames.isEmpty ? null : mod.nicknames,
-        requires: mod.requires,
-        downloads: downloads,
-        image: mod.image,
-        extras: _buildExtras(mod),
-        descriptionAnchors: mod.descriptionAnchors,
-      ));
+      result.add(_buildMod(mod, downloads));
     }
     return withoutFilesGuessedForAnotherMod(result,
         releaseFiles: releaseFiles);
@@ -2124,7 +2034,7 @@ class PostExtractor {
       return LlmDownload(
         url: raw.url,
         label: raw.label,
-        kind: raw.kind,
+        type: raw.type,
         sourceHost: Uri.tryParse(raw.url)?.host ?? '',
         confidence: DownloadConfidence.low.name,
         requiresManualStep: true,
@@ -2136,7 +2046,7 @@ class PostExtractor {
     return LlmDownload(
       url: raw.url,
       label: raw.label.isNotEmpty ? raw.label : resolved.linkText,
-      kind: raw.kind,
+      type: raw.type,
       resolvedDirectUrl: resolved.resolvedDirectUrl,
       sourceHost: resolved.sourceHost,
       fileName: resolved.fileName,
@@ -2152,36 +2062,57 @@ class PostExtractor {
   // Extras
   // ---------------------------------------------------------------------------
 
-  LlmExtras? _buildExtras(_CheckedMod g) {
+  /// One mod as it is saved, in the answer format: each cluster's fields
+  /// together, and a cluster with nothing to say left out.
+  LlmMod _buildMod(_CheckedMod g, List<LlmDownload> downloads) {
     // A post can offer both a link to a full changelog page AND copied notes
     // for recent versions — keep whichever the post has. They are not exclusive.
-    final link = g.changelogLink;
     final entries = g.changelogEntries.isEmpty ? null : g.changelogEntries;
-    final changelog = (link != null || entries != null)
-        ? LlmChangelog(link: link, entries: entries)
+    final changelog = (g.changelogLink != null || entries != null)
+        ? LlmChangelog(url: g.changelogLink, entries: entries)
         : null;
+    final release = LlmRelease(version: g.version, changelog: changelog);
 
+    final saveCompat = LlmSaveCompat(
+      adding: g.saveCompatibility == null
+          ? null
+          : LlmSaveAnswer(quote: g.saveCompatibility!, answer: g.canAdd),
+      removing: g.removalCompatibility == null
+          ? null
+          : LlmSaveAnswer(quote: g.removalCompatibility!, answer: g.canRemove),
+      updateNotes: g.updateNotes.isEmpty ? null : g.updateNotes,
+    );
+    final requirements = LlmRequirements(
+      required: g.needs.isEmpty ? null : g.needs,
+      optional: g.optionalNeeds.isEmpty ? null : g.optionalNeeds,
+    );
+    final sourceCode = LlmSourceCode(url: g.sourceCode, license: g.license);
     final summary =
         (g.summary != null && !g.summary!.isEmpty) ? g.summary : null;
-
-    final extras = LlmExtras(
-      version: g.version,
-      changelog: changelog,
-      supportLinks: g.supportLinks.isEmpty ? null : g.supportLinks,
-      license: g.license,
-      sourceCode: g.sourceCode,
-      saveCompatibility: g.saveCompatibility,
-      updateNotes: g.updateNotes.isEmpty ? null : g.updateNotes,
-      removalCompatibility: g.removalCompatibility,
-      canAdd: g.canAdd,
-      canRemove: g.canRemove,
+    final description = LlmDescription(
+      startsWith: g.descriptionAnchors?.startsWith,
+      endsWith: g.descriptionAnchors?.endsWith,
       summary: summary,
-      needs: g.needs.isEmpty ? null : g.needs,
-      optionalNeeds: g.optionalNeeds.isEmpty ? null : g.optionalNeeds,
+    );
+
+    return LlmMod(
+      name: g.name,
+      role: g.role,
+      parentMod: g.requires,
+      types: g.isTool ? const [LlmModType.tool] : const [LlmModType.mod],
+      downloads: downloads,
+      // Absent when the post uses no other name, which is most posts.
+      nicknames: g.nicknames.isEmpty ? null : g.nicknames,
+      imageUrl: g.image,
+      release: release.isEmpty ? null : release,
+      saveCompat: saveCompat.isEmpty ? null : saveCompat,
+      requirements: requirements.isEmpty ? null : requirements,
       conflicts: g.conflicts.isEmpty ? null : g.conflicts,
       aiUse: g.aiUse,
+      sourceCode: sourceCode.isEmpty ? null : sourceCode,
+      supportLinks: g.supportLinks.isEmpty ? null : g.supportLinks,
+      description: description.isEmpty ? null : description,
     );
-    return extras.isEmpty ? null : extras;
   }
 
   // ---------------------------------------------------------------------------
@@ -2273,7 +2204,7 @@ class PostExtractor {
           source.label, answer, read, postUrls, postImages, postRepoUrls,
           truncated: response?.wasTruncated ?? false, postTitle: source.title);
       final mods = await _resolveMods(checked, ruleCandidates);
-      record['isMod'] = answer.isMod;
+      record['isRelease'] = answer.isMod;
       record['parsedGrounded'] = {
         'mods': mods.map((m) => m.toMap()).toList(),
       };
@@ -2291,15 +2222,15 @@ class PostExtractor {
             .map((m) => {
                   'name': m.name,
                   'role': m.role,
-                  if (m.isTool) 'isTool': true,
+                  if (m.isTool) 'types': [LlmModType.tool],
                   if (m.nicknames.isNotEmpty) 'nicknames': m.nicknames,
-                  if (m.requires != null) 'requires': m.requires,
+                  if (m.requires != null) 'parentMod': m.requires,
                   'downloads': m.downloads
                       .map((d) => {
-                            if (d.link != null) 'link': d.link,
+                            if (d.link != null) 'linkNumber': d.link,
                             if (d.url.isNotEmpty) 'url': d.url,
                             if (d.label.isNotEmpty) 'label': d.label,
-                            'kind': d.kind,
+                            'type': d.type,
                           })
                       .toList(),
                 })
@@ -2326,7 +2257,10 @@ class PostExtractor {
     await Directory(_dataPath).create(recursive: true);
     final json = const JsonEncoder.withIndent('  ').convert({
       'generatedAt': DateTime.now().toUtc().toIso8601String(),
-      'promptVersion': ExtractionPrompt.promptVersion,
+      'sharedVersion': LlmSharedVersion.forum,
+      'clusterVersions': {
+        for (final c in LlmCluster.values) c.id: c.version,
+      },
       'callCount': _testCallCount,
       'topics': _testReport,
     });
@@ -2378,7 +2312,7 @@ class _CheckedMod {
   final List<LlmConflict> conflicts;
 
   /// Where the author describes this mod, once found in one of the posts.
-  final LlmDescriptionAnchors? descriptionAnchors;
+  final _Anchors? descriptionAnchors;
 
   /// What the author says about AI use, once the quote is found in the post.
   /// It does not keep a mod on its own (see [isEmpty]).

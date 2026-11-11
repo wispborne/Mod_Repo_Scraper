@@ -233,6 +233,29 @@ Map<String, dynamic> bundleToNewFormat(Map<String, dynamic> bundle) {
   return _withMods(bundle, _toNewUnconditionally);
 }
 
+/// True when [bundle] carries the format marker, so its mods are in the new
+/// format.
+bool isNewFormatBundle(Map<String, dynamic> bundle) =>
+    _map(bundle['meta'])?['llmFormat'] != null;
+
+/// One `index` row of a bundle with no format marker, with its LLM mods in
+/// the new format. For reading one topic out of an old snapshot without
+/// converting all of it.
+Map<String, dynamic> indexRowToNewFormat(Map<String, dynamic> row) {
+  final llm = _map(row['llm']);
+  if (llm == null) return row;
+  return {
+    ...row,
+    'llm': {
+      ...llm,
+      'mods': [
+        for (final m in _list(llm['mods']))
+          if (m is Map) _toNewUnconditionally(_stringKeyed(m)) else m,
+      ],
+    },
+  };
+}
+
 /// [bundle] in the new format, written for old readers: every LLM mod back in
 /// the old format, and no `meta.llmFormat`.
 Map<String, dynamic> bundleToOldFormat(Map<String, dynamic> bundle) {
@@ -244,11 +267,31 @@ Map<String, dynamic> bundleToOldFormat(Map<String, dynamic> bundle) {
   return out;
 }
 
-/// Inside a bundle known to be old, every mod is old, even one with nothing
-/// that says so (a name, a role and no downloads).
+/// Keys only the new format has.
+const Set<String> _newOnlyKeys = {
+  'parentMod',
+  'types',
+  'imageUrl',
+  'release',
+  'saveCompat',
+  'requirements',
+  'sourceCode',
+  'description',
+};
+
+/// Inside a bundle with no format marker, a mod with nothing that says which
+/// format it is in (a name, a role and no downloads) is read as old. A mod
+/// with a key only the new format has is left as it is.
 Map<String, dynamic> _toNewUnconditionally(Map<String, dynamic> mod) {
   final converted = modToNewFormat(mod);
-  if (!identical(converted, mod) || mod.containsKey('types')) return converted;
+  if (!identical(converted, mod) || mod.keys.any(_newOnlyKeys.contains)) {
+    return converted;
+  }
+  final downloads = mod['downloads'];
+  if (downloads is List &&
+      downloads.any((d) => d is Map && d.containsKey('type'))) {
+    return converted;
+  }
   return modToNewFormat({...mod, 'extras': const <String, dynamic>{}});
 }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/llm_client.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/openai_client.dart';
@@ -54,19 +55,17 @@ void main() {
 
   test('the model and endpoint survive a save and a load', () {
     final entry = LlmStoreEntry(
-      fingerprint: 'f',
-      schemaVersion: LlmExtractionStore.schemaVersion,
-      promptVersion: 1,
-      mods: const [],
-      model: 'qwen3-27b',
-      endpoint: 'http://127.0.0.1:8080/v1/chat/completions',
+      postFingerprint: 'f',
+      sharedVersion: 1,
+      savedMods: const [],
+      clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version, model: 'qwen3-27b', endpoint: 'http://127.0.0.1:8080/v1/chat/completions')},
     );
 
     final back = LlmStoreEntry.fromJson(
         jsonDecode(jsonEncode(entry.toJson())) as Map<String, dynamic>);
 
-    expect(back.model, 'qwen3-27b');
-    expect(back.endpoint, 'http://127.0.0.1:8080/v1/chat/completions');
+    expect(back.latestRecord?.model, 'qwen3-27b');
+    expect(back.latestRecord?.endpoint, 'http://127.0.0.1:8080/v1/chat/completions');
     // Nothing about where the answer came from reaches the bundle.
     expect(back.toThreadData().toMap().keys, isNot(contains('model')));
   });

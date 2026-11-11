@@ -94,12 +94,11 @@ void main() {
         name: name,
         role: LlmModRole.main,
         downloads: [
-          LlmDownload(url: 'https://github.com/x/$file', kind: 'direct'),
+          LlmDownload(url: 'https://github.com/x/$file', type: 'direct'),
         ],
-        descriptionAnchors: startsWith == null || endsWith == null
-            ? null
-            : LlmDescriptionAnchors(startsWith: startsWith, endsWith: endsWith),
-        extras: LlmExtras(
+        description: LlmDescription(
+          startsWith: startsWith,
+          endsWith: endsWith,
           summary: LlmModSummary(paragraph: 'An AI paragraph about $name.'),
         ),
       );

@@ -1007,9 +1007,9 @@ describe('asking about one field', () => {
     // records made up for the purpose.
     const mods = [
       { id: 'open', name: 'Open Ships', sourceIsPublic: true, hasDirectDownload: true },
-      { id: 'closed', name: 'Closed Ships', hasDirectDownload: true, saveCompatible: true },
+      { id: 'closed', name: 'Closed Ships', hasDirectDownload: true, saveCompat: { adding: { answer: 'yes' } } },
       { id: 'unfinished', name: 'Unfinished Ships', isWorkInProgress: true, sourceIsPublic: true },
-      { id: 'manager', name: 'Mod Manager', isTool: true },
+      { id: 'manager', name: 'Mod Manager', types: ['tool'] },
     ];
     const found = (text) => searchMods(mods, text).map((mod) => mod.id).sort();
     assert.deepEqual(found('has:source'), ['open', 'unfinished']);

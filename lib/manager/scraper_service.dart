@@ -1094,10 +1094,10 @@ class ScraperService implements JobRunner {
       final posts = _oldestAnswerFirst<Object>(
           [...index, ...threads],
           (post) => post is QbModSummary
-              ? llmStore!.get(post.topicId)?.answeredAt
+              ? llmStore!.get(post.topicId)?.oldestAnswer
               : llmStore!
                   .getDiscord((post as DiscordThreadPost).threadId)
-                  ?.answeredAt);
+                  ?.oldestAnswer);
       var seen = 0;
       await _fewAtATime(posts, guardrails.llmMaxConcurrentCalls,
           () => cancel?.isCancelled ?? false, (post) async {

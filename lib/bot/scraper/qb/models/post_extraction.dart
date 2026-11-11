@@ -2,12 +2,36 @@ import 'package:dart_mappable/dart_mappable.dart';
 
 part 'post_extraction.mapper.dart';
 
-/// The short answer to one of the three save questions on [LlmExtras].
+// The LLM's answer about one source post, in the format the model writes, the
+// store saves and the details file publishes. Field names follow fixed rules:
+// the author's words copied exactly are `quote`; a longer passage is pointed
+// at by `startsWith` and `endsWith`; an address is `url` inside an object
+// named for the thing and `<thing>Url` on its own; the field that says which
+// sort an item is, is `type` (or `types` for a list), never `kind`; a yes/no
+// field starts with `is` or `uses`; a list has a plural name.
+//
+// `forum-data-bundle.json` keeps the old format; see `llm_format.dart`.
+
+/// The short answer to one of the save questions on [LlmSaveCompat].
 /// [depends] means the post's words are not a plain yes or no — "save
 /// compatible with versions 1.6.0 and higher", "safe to add, but some
 /// derelicts won't spawn" — so the reader has to read the words themselves.
 @MappableEnum()
 enum SaveAnswer { yes, no, depends }
+
+/// The author's words on adding the mod to a game in progress, or on taking
+/// it out of one, with the short answer read off them. There is never a short
+/// answer without its words.
+@MappableClass(ignoreNull: true)
+class LlmSaveAnswer with LlmSaveAnswerMappable {
+  /// The post's own words, copied word for word.
+  final String quote;
+
+  /// Yes, no or depends, read off [quote].
+  final SaveAnswer? answer;
+
+  LlmSaveAnswer({required this.quote, this.answer});
+}
 
 /// One thing the post says about updating: whether a game that already uses an
 /// older version of the mod survives moving to a newer one.
@@ -33,7 +57,28 @@ class LlmUpdateNote with LlmUpdateNoteMappable {
   LlmUpdateNote({this.version, required this.quote, this.answer});
 }
 
-/// The kind of conflict the author describes.
+/// What the post says about saves, as three separate questions. A mod can be
+/// safe to add to a running game and still break that game when it is
+/// updated, so one answer never stands in for another.
+/// - [adding]: whether the mod can be added to a game in progress.
+/// - [removing]: whether it can be taken out of one.
+/// - [updateNotes]: whether a game using an older version survives updating,
+///   one note per statement (see [LlmUpdateNote]).
+@MappableClass(ignoreNull: true)
+class LlmSaveCompat with LlmSaveCompatMappable {
+  final LlmSaveAnswer? adding;
+  final LlmSaveAnswer? removing;
+  final List<LlmUpdateNote>? updateNotes;
+
+  LlmSaveCompat({this.adding, this.removing, this.updateNotes});
+
+  bool get isEmpty =>
+      adding == null &&
+      removing == null &&
+      (updateNotes == null || updateNotes!.isEmpty);
+}
+
+/// The type of conflict the author describes.
 ///
 /// - [technical]: incompatible, because using both breaks something: a crash,
 ///   a game that will not start, broken saves, missing content, or a feature
@@ -46,7 +91,7 @@ class LlmUpdateNote with LlmUpdateNoteMappable {
 /// - [other]: the author is unsure, or the problem is not about playing the
 ///   game, such as how to install it.
 @MappableEnum()
-enum ConflictKind { technical, gameplay, withNotes, other }
+enum ConflictType { technical, gameplay, withNotes, other }
 
 /// A mod the author says conflicts with this one. It may crash, break, or
 /// only partly work when both are installed. Most posts name no conflicts.
@@ -59,10 +104,10 @@ class LlmConflict with LlmConflictMappable {
   /// ("may rarely crash in very large battles", "limited compatibility").
   final String quote;
 
-  /// Null when the answer has no kind or gives an unknown value.
-  final ConflictKind? kind;
+  /// Null when the answer has no type or gives an unknown value.
+  final ConflictType? type;
 
-  LlmConflict({required this.name, required this.quote, this.kind});
+  LlmConflict({required this.name, required this.quote, this.type});
 }
 
 /// Which part of a mod an AI tool was used for, as the author says.
@@ -93,7 +138,7 @@ enum AiUseHow { generated, edited, assisted }
 enum AiUseExtent { all, most, some }
 
 /// One use of an AI tool the author's statement names. [how], [extent] and
-/// [optional] are left out when the statement does not say; [optional] is
+/// [isOptional] are left out when the statement does not say; [isOptional] is
 /// written only when true.
 @MappableClass(ignoreNull: true)
 class LlmAiUseEntry with LlmAiUseEntryMappable {
@@ -103,9 +148,9 @@ class LlmAiUseEntry with LlmAiUseEntryMappable {
 
   /// True when the player can leave this part of the mod out, such as an
   /// optional portrait pack.
-  final bool? optional;
+  final bool? isOptional;
 
-  LlmAiUseEntry({required this.area, this.how, this.extent, this.optional});
+  LlmAiUseEntry({required this.area, this.how, this.extent, this.isOptional});
 }
 
 /// What the author says about using AI tools to make the mod.
@@ -113,7 +158,7 @@ class LlmAiUseEntry with LlmAiUseEntryMappable {
 /// Only the author's statement counts: nothing is guessed from the pictures or
 /// the writing. There are three cases, and they must never be confused:
 /// - No [LlmAiUse] at all: the post has not been read with a prompt that asks
-///   about AI use yet. Every answer read before the field existed is this.
+///   about AI use yet.
 /// - An [LlmAiUse] with [usesAi] null ([LlmAiUse.notStated], written `{}`):
 ///   the post was read for it and says nothing usable about AI use.
 /// - [usesAi] true or false: the author says AI was used, or says none was.
@@ -146,33 +191,46 @@ class LlmAiUse with LlmAiUseMappable {
   bool get isStated => usesAi != null;
 }
 
-/// A changelog the LLM found in a post. A post can have both: [link] is a URL
+/// A changelog the LLM found in a post. A post can have both: [url] is a link
 /// to the mod's changelog when the post offers one, and [entries] holds the
-/// changelog copied word-for-word (never summarized), split by version — keyed
-/// by the version string, valued by that version's notes. Either or both may be
-/// set. Each entry is checked against the post.
+/// author's notes (never summarized), split by version — keyed by the version
+/// string, valued by that version's notes. Either or both may be set. Each
+/// entry is checked against the post.
 @MappableClass(ignoreNull: true)
 class LlmChangelog with LlmChangelogMappable {
-  final String? link;
+  final String? url;
   final Map<String, String>? entries;
 
-  LlmChangelog({this.link, this.entries});
+  LlmChangelog({this.url, this.entries});
 
   /// True when there is no link and no entries.
   bool get isEmpty =>
-      (link == null || link!.isEmpty) && (entries == null || entries!.isEmpty);
+      (url == null || url!.isEmpty) && (entries == null || entries!.isEmpty);
+}
+
+/// The mod's own current [version] and its [changelog].
+@MappableClass(ignoreNull: true)
+class LlmRelease with LlmReleaseMappable {
+  final String? version;
+  final LlmChangelog? changelog;
+
+  LlmRelease({this.version, this.changelog});
+
+  bool get isEmpty =>
+      (version == null || version!.isEmpty) &&
+      (changelog == null || changelog!.isEmpty);
 }
 
 /// A place readers can support the mod's own author (Patreon, Ko-fi, PayPal,
 /// ...). [url] is the link exactly as it appeared in the post; [type] is what
-/// kind of page it is, worked out from the link's host — see
+/// sort of page it is, worked out from the link's host — see
 /// [SupportLinkType].
 ///
 /// [label] is a few words from the model saying what the link is ("Donate",
 /// "Author's Patreon"), for a host [type] has no name for. The post itself
 /// rarely says: a donation link is usually a picture button or a bare
 /// address, so naming it by its host would give "sc2mafia.com" or "bit.ly".
-/// Written only when there is one, so older entries read as they always did.
+/// Written only when there is one.
 @MappableClass(ignoreNull: true)
 class LlmSupportLink with LlmSupportLinkMappable {
   final String url;
@@ -189,7 +247,7 @@ class LlmSupportLink with LlmSupportLinkMappable {
       label: SupportLinkType.cleanLabel(label));
 }
 
-/// Names the kind of support page a URL points at, based on its host. Returns
+/// Names the type of support page a URL points at, based on its host. Returns
 /// [other] for any host we don't have a name for. The values are plain,
 /// lowercase words so the viewer and TriOS can match on them.
 class SupportLinkType {
@@ -281,132 +339,74 @@ class LlmModSummary with LlmModSummaryMappable {
       (paragraph == null || paragraph!.isEmpty);
 }
 
-/// The optional extras the LLM produces from a single post read: the mod's own
-/// version, a changelog, support links, the license, where the source code
-/// lives, what the post says about saves, and (only when the
-/// summaries option is on) a generated [summary]. Every copied field is filled
-/// only when the post actually states it; [summary] is written in the model's
-/// own words, so it is the one field not taken verbatim from the post.
-/// - [sourceCode]: a link to where the mod's code is kept (a GitHub, GitLab or
-///   Bitbucket repository, and the like). It is the repository's own page, not
-///   a link to a release file — taken from the post, and where the post only
-///   links a file inside the repository, cut back to the repository with the
-///   post's spelling kept. Null when the post links none.
-/// - [saveCompatibility]: the post's own words on whether the mod can be added to
-///   an ongoing game or needs a new one (e.g. "Save compatible", "Requires a new
-///   game"), copied word-for-word. Null when the post does not say. It is about
-///   **adding** the mod only. The name is older than the other two fields and is
-///   kept because TriOS reads it.
-/// - [updateNotes]: what the post says about updating — whether a game already
-///   using an older version of the mod survives moving to a newer one. A list,
-///   because the answer belongs to a release and a thread can carry notes about
-///   several (see [LlmUpdateNote]). A different question from adding: a mod can
-///   be safe to add and still break saves on update. Null when the post says
-///   nothing about it.
-/// - [removalCompatibility]: the post's own words on whether the mod can be
-///   taken out of a game in progress (e.g. "Cannot be removed from a save").
-///   Null when the post does not say.
-/// - [canAdd], [canRemove]: the short answer to adding and removing — yes, no,
-///   or depends — read off the words above. Each is set only when its words
-///   are; a short answer with nothing in the post behind it is dropped. Each
-///   update note carries its own.
-/// - [needs]: the other mods this one will not run without, by name, as the post
-///   writes them. Nearly every Starsector mod needs LazyLib, MagicLib,
-///   GraphicsLib or Nexerelin, and the post nearly always says so. Empty when
-///   the post names none.
-/// - [conflicts]: mods the author says conflict with this one. Each has a
-///   quote from the author (see [LlmConflict]). Null when the post names none.
-///   Most posts name none.
-/// - [aiUse]: what the author says about using AI tools to make the mod (see
-///   [LlmAiUse]). Null when the post says nothing about it.
+/// The other mods this one needs, by name, as the post writes them.
+/// - [required]: the mods it will not run without. Nearly every Starsector mod
+///   needs LazyLib, MagicLib, GraphicsLib or Nexerelin, and the post nearly
+///   always says so.
+/// - [optional]: mods the post calls optional or recommends with this one.
+///   Never a mod already in [required].
 @MappableClass(ignoreNull: true)
-class LlmExtras with LlmExtrasMappable {
-  final String? version;
-  final LlmChangelog? changelog;
-  final List<LlmSupportLink>? supportLinks;
+class LlmRequirements with LlmRequirementsMappable {
+  final List<String>? required;
+  final List<String>? optional;
+
+  LlmRequirements({this.required, this.optional});
+
+  bool get isEmpty =>
+      (required == null || required!.isEmpty) &&
+      (optional == null || optional!.isEmpty);
+}
+
+/// Where the mod's code is kept and the license the post states.
+/// - [url]: the repository's own page (GitHub, GitLab, Bitbucket and the
+///   like), not a release file — taken from the post, and where the post only
+///   links a file inside the repository, cut back to the repository with the
+///   post's spelling kept.
+/// - [license]: the license exactly as the post states it.
+@MappableClass(ignoreNull: true)
+class LlmSourceCode with LlmSourceCodeMappable {
+  final String? url;
   final String? license;
-  final String? sourceCode;
-  final String? saveCompatibility;
-  final List<LlmUpdateNote>? updateNotes;
-  final String? removalCompatibility;
-  final SaveAnswer? canAdd;
-  final SaveAnswer? canRemove;
+
+  LlmSourceCode({this.url, this.license});
+
+  bool get isEmpty =>
+      (url == null || url!.isEmpty) && (license == null || license!.isEmpty);
+}
+
+/// The mod's description.
+///
+/// [startsWith] and [endsWith] say where the author's own words about this mod
+/// sit in the post. The model never writes a description — it says where the
+/// author's already is, and the words are cut out of the post. Both ends have
+/// been found in the same post, in this order, or both are left out: that is
+/// what keeps a made-up description from ever reaching a page.
+///
+/// [summary] is the one thing written in the model's own words, and only when
+/// summaries are on.
+@MappableClass(ignoreNull: true)
+class LlmDescription with LlmDescriptionMappable {
+  final String? startsWith;
+  final String? endsWith;
   final LlmModSummary? summary;
 
-  /// The other mods this one will not run without, by name.
-  final List<String>? needs;
+  LlmDescription({this.startsWith, this.endsWith, this.summary});
 
-  /// Names of other mods the post calls optional or recommends with this one.
-  /// Excludes mods already in [needs].
-  final List<String>? optionalNeeds;
+  /// True when both ends of the author's description were found.
+  bool get hasAnchors =>
+      (startsWith?.trim().isNotEmpty ?? false) &&
+      (endsWith?.trim().isNotEmpty ?? false);
 
-  /// Mods the author says conflict with this one.
-  final List<LlmConflict>? conflicts;
-
-  /// What the author says about using AI tools to make the mod.
-  final LlmAiUse? aiUse;
-
-  LlmExtras({
-    this.version,
-    this.changelog,
-    this.supportLinks,
-    this.license,
-    this.sourceCode,
-    this.saveCompatibility,
-    this.updateNotes,
-    this.removalCompatibility,
-    this.canAdd,
-    this.canRemove,
-    this.summary,
-    this.needs,
-    this.optionalNeeds,
-    this.conflicts,
-    this.aiUse,
-  });
-
-  /// True when none of the extra fields were produced.
-  bool get isEmpty =>
-      (version == null || version!.isEmpty) &&
-      (changelog == null || changelog!.isEmpty) &&
-      (supportLinks == null || supportLinks!.isEmpty) &&
-      (license == null || license!.isEmpty) &&
-      (sourceCode == null || sourceCode!.isEmpty) &&
-      (saveCompatibility == null || saveCompatibility!.isEmpty) &&
-      (updateNotes == null || updateNotes!.isEmpty) &&
-      (removalCompatibility == null || removalCompatibility!.isEmpty) &&
-      (summary == null || summary!.isEmpty) &&
-      (needs == null || needs!.isEmpty) &&
-      (optionalNeeds == null || optionalNeeds!.isEmpty) &&
-      (conflicts == null || conflicts!.isEmpty) &&
-      aiUse == null;
+  bool get isEmpty => !hasAnchors && (summary == null || summary!.isEmpty);
 }
 
-/// Where in the author's post the description of one mod starts and ends.
-///
-/// The model never writes a description — it says where the author's own words
-/// are, and the words themselves are cut out of the post. Both ends must be
-/// found in the same post, in this order, or the whole thing is dropped: that is
-/// what keeps a made-up description from ever reaching a page.
-@MappableClass(ignoreNull: true)
-class LlmDescriptionAnchors with LlmDescriptionAnchorsMappable {
-  /// The first few words of the mod's description, copied from the post.
-  final String startsWith;
-
-  /// The last few words of that same stretch of text, copied from the post.
-  final String endsWith;
-
-  LlmDescriptionAnchors({this.startsWith = '', this.endsWith = ''});
-
-  bool get isEmpty => startsWith.trim().isEmpty || endsWith.trim().isEmpty;
-}
-
-/// What kind of link a download is. Plain, lowercase words so the viewer and
+/// What type of link a download is. Plain, lowercase words so the viewer and
 /// TriOS can match on them.
 /// - [direct]: a normal download of the mod's file.
 /// - [mirror]: the same file offered on another host.
 /// - [trios]: an "Install with TriOS" link.
-class LlmDownloadKind {
-  LlmDownloadKind._();
+class LlmDownloadType {
+  LlmDownloadType._();
 
   static const String direct = 'direct';
   static const String mirror = 'mirror';
@@ -414,14 +414,15 @@ class LlmDownloadKind {
 
   static const List<String> all = [direct, mirror, trios];
 
-  /// Returns [value] when it is a known kind, else [direct].
+  /// Returns [value] when it is a known type, else [direct].
   static String orDirect(String? value) =>
       all.contains(value) ? value! : direct;
 }
 
 /// How a mod on a thread relates to the others.
 /// - [main]: the thread's primary mod.
-/// - [addon]: an optional extra that needs another mod (see [LlmMod.requires]).
+/// - [addon]: an optional extra that needs another mod (see
+///   [LlmMod.parentMod]).
 /// - [separate]: an unrelated second mod that stands on its own.
 /// - [variant]: an alternative build of the main mod.
 class LlmModRole {
@@ -438,11 +439,31 @@ class LlmModRole {
   static String orMain(String? value) => all.contains(value) ? value! : main;
 }
 
+/// What an entry is: something loaded into the game ([mod]), a program run
+/// beside it such as a mod manager or an editor ([tool]), or both, when one
+/// download is both.
+class LlmModType {
+  LlmModType._();
+
+  static const String mod = 'mod';
+  static const String tool = 'tool';
+
+  static const List<String> all = [mod, tool];
+
+  /// [values] with unknown types and repeats taken out, in a fixed order, and
+  /// `["mod"]` when nothing is left.
+  static List<String> clean(Iterable<String> values) {
+    final kept = [for (final t in all) if (values.contains(t)) t];
+    return kept.isEmpty ? const [mod] : kept;
+  }
+}
+
 /// One download the LLM assigned to a mod. The LLM chooses the link and its
-/// [kind]; the download resolver then fills the rest, so the entry stands alone.
+/// [type]; the download resolver then fills the rest, so the entry stands
+/// alone.
 /// - [url]: the raw link exactly as it appeared in the post.
 /// - [label]: the link text copied word-for-word (empty when the post had none).
-/// - [kind]: [LlmDownloadKind] — direct, mirror, or trios.
+/// - [type]: [LlmDownloadType] — direct, mirror, or trios.
 /// - [resolvedDirectUrl], [sourceHost], [fileName], [confidence],
 ///   [requiresManualStep]: filled by the resolver, the same work the rules-based
 ///   download step does. [resolvedDirectUrl] is null when the resolver could not
@@ -451,7 +472,7 @@ class LlmModRole {
 class LlmDownload with LlmDownloadMappable {
   final String url;
   final String label;
-  final String kind;
+  final String type;
   final String? resolvedDirectUrl;
   final String sourceHost;
   final String? fileName;
@@ -461,7 +482,7 @@ class LlmDownload with LlmDownloadMappable {
   LlmDownload({
     this.url = '',
     this.label = '',
-    this.kind = LlmDownloadKind.direct,
+    this.type = LlmDownloadType.direct,
     this.resolvedDirectUrl,
     this.sourceHost = '',
     this.fileName,
@@ -472,65 +493,95 @@ class LlmDownload with LlmDownloadMappable {
 
 /// One mod the LLM found on a thread. A thread carries a list of these — one for
 /// a single-mod thread, more for a thread with several mods or a main mod plus
-/// add-ons. Each mod owns its own [downloads] and [extras].
-/// - [name]: the mod's name as stated in the post.
+/// add-ons. Each mod owns its own [downloads] and extracted info.
+///
+/// Its fields come in clusters, each read and saved on its own version (see
+/// `clusters.dart`): [name], [role], [parentMod], [types] and [downloads] are
+/// the `mods` cluster, and every other field is a cluster of its own or part
+/// of one. A cluster with nothing to say is left out.
 /// - [role]: [LlmModRole] — main, addon, separate, or variant.
-/// - [isTool]: true when this is a program run beside the game — a mod
-///   manager, a launcher, an editor — rather than something loaded into it.
-///   Absent otherwise, which includes every entry read before the field
-///   existed. A tool is still a `main` mod on its own thread; [role] is about
-///   the other mods on the thread and nothing else.
+/// - [parentMod]: the mod on this thread an add-on needs, else null.
+/// - [types]: [LlmModType]s — `mod`, `tool` or both. Null on a mod the model
+///   has not read for it; read as `["mod"]`.
 /// - [nicknames]: other names the post itself uses for this mod — a short form
 ///   such as "IndEvo" for "Industrial Evolution", or a name it used to go by.
 ///   Each one has been found in the author's own words, not only in a link
-///   address. Absent when the post uses none, which is most of them.
-/// - [requires]: the name of the mod an add-on needs, else null.
-/// - [downloads]: the mod's grouped downloads (see [LlmDownload]).
-/// - [image]: an image from the post that clearly belongs to THIS mod, stored as
-///   `ext:<url>` — the same form as the thread's `thumbnailPath`, so a consumer
-///   handles it the same way. Most useful when a post offers several mods or a
-///   main mod plus add-ons, so each one can show its own picture. Null when the
-///   post ties no image to this mod (a single-mod thread already has a
-///   thread-level thumbnail).
-/// - [extras]: version, changelog, support links, license, summary. Null when
-///   the LLM found none.
+///   address.
+/// - [imageUrl]: an image from the post that clearly belongs to THIS mod,
+///   stored as `ext:<url>` — the same form as the thread's `thumbnailPath`.
 @MappableClass(ignoreNull: true)
 class LlmMod with LlmModMappable {
   final String name;
   final String role;
-  final bool? isTool;
-  final List<String>? nicknames;
-  final String? requires;
+  final String? parentMod;
+  final List<String>? types;
   final List<LlmDownload> downloads;
-  final String? image;
-  final LlmExtras? extras;
+  final List<String>? nicknames;
+  final String? imageUrl;
+  final LlmRelease? release;
+  final LlmSaveCompat? saveCompat;
+  final LlmRequirements? requirements;
 
-  /// Where the author's own description of this mod sits in the post, when the
-  /// thread carries several mods and the author wrote about each separately.
-  /// Both ends have been found in one post, so the words between them are the
-  /// author's. Null on a thread about a single mod, and whenever the check
-  /// failed. See [LlmDescriptionAnchors].
-  final LlmDescriptionAnchors? descriptionAnchors;
+  /// Mods the author says conflict with this one.
+  final List<LlmConflict>? conflicts;
+
+  /// What the author says about using AI tools to make the mod.
+  final LlmAiUse? aiUse;
+  final LlmSourceCode? sourceCode;
+  final List<LlmSupportLink>? supportLinks;
+  final LlmDescription? description;
 
   LlmMod({
     this.name = '',
     this.role = LlmModRole.main,
-    this.isTool,
-    this.nicknames,
-    this.requires,
+    this.parentMod,
+    this.types,
     this.downloads = const [],
-    this.image,
-    this.extras,
-    this.descriptionAnchors,
+    this.nicknames,
+    this.imageUrl,
+    this.release,
+    this.saveCompat,
+    this.requirements,
+    this.conflicts,
+    this.aiUse,
+    this.sourceCode,
+    this.supportLinks,
+    this.description,
   });
 
-  /// True when this mod carries nothing worth publishing. An image alone does
-  /// not count: it decorates a mod, it does not make an otherwise-empty entry
+  /// [types], or `["mod"]` when the model has not said.
+  List<String> get typesOrMod => types ?? const [LlmModType.mod];
+
+  /// True when the entry is a program run beside the game.
+  bool get isTool => typesOrMod.contains(LlmModType.tool);
+
+  /// The mod's own current version, or null.
+  String? get version => release?.version;
+
+  /// The required mods, or an empty list.
+  List<String> get requiredMods => requirements?.required ?? const [];
+
+  /// The optional mods, or an empty list.
+  List<String> get optionalMods => requirements?.optional ?? const [];
+
+  /// The generated summary, or null.
+  LlmModSummary? get summary => description?.summary;
+
+  /// True when this mod carries nothing worth publishing. A picture, other
+  /// names, a place in the post and what the author says about AI do not
+  /// count: they describe a mod, they do not make an otherwise-empty entry
   /// worth keeping.
   bool get isEmpty =>
       name.isEmpty &&
       downloads.isEmpty &&
-      (extras == null || extras!.isEmpty);
+      (release == null || release!.isEmpty) &&
+      (saveCompat == null || saveCompat!.isEmpty) &&
+      (requirements == null || requirements!.isEmpty) &&
+      (conflicts == null || conflicts!.isEmpty) &&
+      (sourceCode == null || sourceCode!.isEmpty) &&
+      (supportLinks == null || supportLinks!.isEmpty) &&
+      (summary == null || summary!.isEmpty) &&
+      aiUse == null;
 }
 
 /// Everything the LLM produced for one thread: the [mods] it found, always a

@@ -19,7 +19,7 @@ void main() {
       PublicDownload(
         url: url,
         directUrl: directUrl,
-        kind: kind,
+        type: kind,
         label: label,
         needsAnotherStep: needsAnotherStep,
       );

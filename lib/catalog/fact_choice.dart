@@ -108,8 +108,9 @@ class FactOrigin {
 class ChosenFacts {
   final LlmMod facts;
 
-  /// By the [LlmMod] or [LlmExtras] field name (`name`, `downloads`,
-  /// `version`, `license`…). A field no answer filled has no entry.
+  /// By the field's name in the answer format, with a dot between an object
+  /// and its field (`name`, `downloads`, `release.version`,
+  /// `sourceCode.license`…). A field no answer filled has no entry.
   final Map<String, FactOrigin> sources;
 
   const ChosenFacts(this.facts, this.sources);
@@ -128,8 +129,9 @@ class ChosenFacts {
 /// version is the higher of all of them, by TriOS's comparison, because
 /// Discord often announces a release before the forum post is edited.
 ///
-/// The description anchors point into one post's words, so they are only ever
-/// taken from the post read first — they cannot be checked against another.
+/// The description's start and end point into one post's words, so they are
+/// only ever taken from the post read first — they cannot be checked against
+/// another.
 ///
 /// Null when there are no answers at all.
 LlmMod? chooseFacts(List<FactSource> sources) => chooseFactsWithSources(sources)?.facts;
@@ -140,15 +142,13 @@ ChosenFacts? chooseFactsWithSources(List<FactSource> sources) {
   if (sources.isEmpty) return null;
   final ordered = [...sources]..sort(_preferred);
   final first = ordered.first.mod;
-  final all = [for (final s in ordered) s.mod];
-  final withExtras = [for (final s in ordered) if (s.mod.extras != null) s];
   final origins = <String, FactOrigin>{};
 
   FactOrigin originOf(FactSource source) => FactOrigin.post(source._ref);
 
-  T? firstOf<T>(String field, T? Function(LlmExtras e) read, bool Function(T value) isSet) {
-    for (final s in withExtras) {
-      final value = read(s.mod.extras!);
+  T? firstOf<T>(String field, T? Function(LlmMod m) read, bool Function(T value) isSet) {
+    for (final s in ordered) {
+      final value = read(s.mod);
       if (value != null && isSet(value)) {
         origins[field] = originOf(s);
         return value;
@@ -158,55 +158,41 @@ ChosenFacts? chooseFactsWithSources(List<FactSource> sources) {
   }
 
   bool text(String? v) => v != null && v.trim().isNotEmpty;
-
-  // An answer and the words behind it travel together: a "no" from Discord
-  // must not sit under the forum's words.
-  FactSource? firstWhere(String field, bool Function(LlmExtras e) test) {
-    final found = withExtras.where((s) => test(s.mod.extras!)).firstOrNull;
-    if (found != null) origins[field] = originOf(found);
-    return found;
-  }
-
-  final adding = firstWhere('saveCompatibility', (e) => text(e.saveCompatibility) || e.canAdd != null)?.mod.extras ??
-      LlmExtras();
-  final removing =
-      firstWhere('removalCompatibility', (e) => text(e.removalCompatibility) || e.canRemove != null)?.mod.extras ??
-          LlmExtras();
+  bool listed<T>(List<T> l) => l.isNotEmpty;
 
   String? version;
-  for (final s in withExtras) {
-    final v = s.mod.extras!.version?.trim();
+  for (final s in ordered) {
+    final v = s.mod.release?.version?.trim();
     if (v == null || v.isEmpty) continue;
     if (version == null || compareVersions(v, version) > 0) {
       version = v;
-      origins['version'] = originOf(s);
+      origins['release.version'] = originOf(s);
     }
   }
+  final changelog = firstOf('release.changelog', (m) => m.release?.changelog, (c) => !c.isEmpty);
+  final release = LlmRelease(version: version, changelog: changelog);
 
-  final combined = LlmExtras(
-    version: version,
-    changelog: firstOf('changelog', (e) => e.changelog, (c) => !c.isEmpty),
-    supportLinks: firstOf('supportLinks', (e) => e.supportLinks, (l) => l.isNotEmpty),
-    license: firstOf('license', (e) => e.license, text),
-    sourceCode: firstOf('sourceCode', (e) => e.sourceCode, text),
-    saveCompatibility: adding.saveCompatibility,
-    canAdd: adding.canAdd,
-    updateNotes: firstOf('updateNotes', (e) => e.updateNotes, (l) => l.isNotEmpty),
-    removalCompatibility: removing.removalCompatibility,
-    canRemove: removing.canRemove,
-    summary: firstOf('summary', (e) => e.summary, (s) => !s.isEmpty),
-    needs: firstOf('needs', (e) => e.needs, (l) => l.isNotEmpty),
-    optionalNeeds: firstOf('optionalNeeds', (e) => e.optionalNeeds, (l) => l.isNotEmpty),
-    conflicts: firstOf('conflicts', (e) => e.conflicts, (l) => l.isNotEmpty),
-    // Taken whole from one answer. A forum "no AI" and a Discord "AI
-    // portraits" are two statements, and joining them would misquote both.
-    // A post that says nothing leaves the field to one that does; only when
-    // none says anything is the mod "not stated" rather than not read yet.
-    aiUse: firstOf('aiUse', (e) => e.aiUse, (a) => a.isStated) ?? firstOf('aiUse', (e) => e.aiUse, (_) => true),
+  // An answer and the words behind it travel together: a "no" from Discord
+  // must not sit under the forum's words.
+  final adding = firstOf('saveCompat.adding', (m) => m.saveCompat?.adding, (a) => text(a.quote));
+  final removing = firstOf('saveCompat.removing', (m) => m.saveCompat?.removing, (a) => text(a.quote));
+  final updateNotes = firstOf('saveCompat.updateNotes', (m) => m.saveCompat?.updateNotes, listed);
+  final saveCompat = LlmSaveCompat(adding: adding, removing: removing, updateNotes: updateNotes);
+
+  final requirements = LlmRequirements(
+    required: firstOf('requirements.required', (m) => m.requirements?.required, listed),
+    optional: firstOf('requirements.optional', (m) => m.requirements?.optional, listed),
   );
-  // An empty extras field has no source.
-  if (combined.saveCompatibility == null && combined.canAdd == null) origins.remove('saveCompatibility');
-  if (combined.removalCompatibility == null && combined.canRemove == null) origins.remove('removalCompatibility');
+  final sourceCode = LlmSourceCode(
+    url: firstOf('sourceCode.url', (m) => m.sourceCode?.url, text),
+    license: firstOf('sourceCode.license', (m) => m.sourceCode?.license, text),
+  );
+  final summary = firstOf('description.summary', (m) => m.description?.summary, (s) => !s.isEmpty);
+  final description = LlmDescription(
+    startsWith: first.description?.startsWith,
+    endsWith: first.description?.endsWith,
+    summary: summary,
+  );
 
   List<LlmDownload>? downloads;
   for (final kind in [SourceKind.forum, SourceKind.discord, SourceKind.nexus]) {
@@ -234,56 +220,56 @@ ChosenFacts? chooseFactsWithSources(List<FactSource> sources) {
 
   final firstSource = ordered.first;
   origins['name'] = originOf(firstSource);
-  if (first.descriptionAnchors != null) origins['descriptionAnchors'] = originOf(firstSource);
+  if (description.hasAnchors) origins['description'] = originOf(firstSource);
 
-  final tool = ordered.where((s) => s.mod.isTool == true).firstOrNull;
-  if (tool != null) {
-    origins['isTool'] = originOf(tool);
-  } else if (first.isTool != null) {
-    origins['isTool'] = originOf(firstSource);
-  }
-
-  final requiresFrom = ordered.where((s) => text(s.mod.requires)).firstOrNull;
-  if (requiresFrom != null) {
-    origins['requires'] = originOf(requiresFrom);
-  } else if (first.requires != null) {
-    origins['requires'] = originOf(firstSource);
-  }
-
-  final imageFrom = ordered.where((s) => text(s.mod.image)).firstOrNull;
-  if (imageFrom != null) origins['image'] = originOf(imageFrom);
-
-  final facts = first.copyWith(
-    isTool: all.any((m) => m.isTool == true) ? true : first.isTool,
-    nicknames: nicknames.isEmpty ? null : nicknames,
-    requires: requiresFrom?.mod.requires ?? first.requires,
-    downloads: downloads ?? const [],
-    image: imageFrom?.mod.image,
-    extras: combined.isEmpty ? null : combined,
-  );
-  if (facts.extras == null) {
-    for (final field in _extrasFields) {
-      origins.remove(field);
+  // An entry is a tool when any answer says so, and a mod when any answer
+  // says so or none has been read for it.
+  final tool = ordered.where((s) => s.mod.isTool).firstOrNull;
+  final read = ordered.where((s) => s.mod.types != null).toList();
+  List<String>? types;
+  if (read.isNotEmpty) {
+    types = LlmModType.clean([for (final s in read) ...s.mod.types!]);
+    if (tool != null && !read.any((s) => s.mod.types!.contains(LlmModType.mod))) {
+      types = const [LlmModType.tool];
     }
+    origins['types'] = originOf(tool ?? read.first);
   }
+
+  final parentFrom = ordered.where((s) => text(s.mod.parentMod)).firstOrNull;
+  if (parentFrom != null) {
+    origins['parentMod'] = originOf(parentFrom);
+  } else if (first.parentMod != null) {
+    origins['parentMod'] = originOf(firstSource);
+  }
+
+  final imageFrom = ordered.where((s) => text(s.mod.imageUrl)).firstOrNull;
+  if (imageFrom != null) origins['imageUrl'] = originOf(imageFrom);
+
+  // Taken whole from one answer. A forum "no AI" and a Discord "AI
+  // portraits" are two statements, and joining them would misquote both.
+  // A post that says nothing leaves the field to one that does; only when
+  // none says anything is the mod "not stated" rather than not read yet.
+  final aiUse = firstOf('aiUse', (m) => m.aiUse, (a) => a.isStated) ?? firstOf('aiUse', (m) => m.aiUse, (_) => true);
+
+  final facts = LlmMod(
+    name: first.name,
+    role: first.role,
+    parentMod: parentFrom?.mod.parentMod ?? first.parentMod,
+    types: types,
+    downloads: downloads ?? const [],
+    nicknames: nicknames.isEmpty ? null : nicknames,
+    imageUrl: imageFrom?.mod.imageUrl,
+    release: release.isEmpty ? null : release,
+    saveCompat: saveCompat.isEmpty ? null : saveCompat,
+    requirements: requirements.isEmpty ? null : requirements,
+    conflicts: firstOf('conflicts', (m) => m.conflicts, listed),
+    aiUse: aiUse,
+    sourceCode: sourceCode.isEmpty ? null : sourceCode,
+    supportLinks: firstOf('supportLinks', (m) => m.supportLinks, listed),
+    description: description.isEmpty ? null : description,
+  );
   return ChosenFacts(facts, Map.unmodifiable(origins));
 }
-
-const _extrasFields = [
-  'version',
-  'changelog',
-  'supportLinks',
-  'license',
-  'sourceCode',
-  'saveCompatibility',
-  'updateNotes',
-  'removalCompatibility',
-  'summary',
-  'needs',
-  'optionalNeeds',
-  'conflicts',
-  'aiUse',
-];
 
 /// Forum before Discord before Nexus; within one kind, the newer post first.
 int _preferred(FactSource a, FactSource b) {

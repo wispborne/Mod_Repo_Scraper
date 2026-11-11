@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/download_resolver.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/downloadable_probe_cache.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/post_extraction.dart';
@@ -135,8 +136,8 @@ void main() {
 }
 
 LlmStoreEntry entryFor(String name) => LlmStoreEntry(
-      fingerprint: 'fingerprint-$name',
-      schemaVersion: LlmExtractionStore.schemaVersion,
-      promptVersion: 1,
-      mods: [LlmMod(name: name, role: 'main', downloads: const [])],
-    );
+  postFingerprint: 'fingerprint-$name',
+  sharedVersion: 1,
+  savedMods: [LlmMod(name: name, role: 'main', downloads: const [])],
+  clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)},
+);

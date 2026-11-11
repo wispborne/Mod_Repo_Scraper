@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/bundle_publisher.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/download_resolver.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/json_data_store.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_summary.dart';
@@ -44,14 +45,12 @@ void main() {
     await llm.putKey(
       'discord:900',
       LlmStoreEntry(
-        fingerprint: 'x',
-        schemaVersion: LlmExtractionStore.schemaVersion,
-        promptVersion: 1,
-        model: 'some-model',
-        endpoint: 'http://localhost:8080/v1/chat/completions',
-        mods: [
+        postFingerprint: 'x',
+        sharedVersion: 1,
+        savedMods: [
           LlmMod(name: 'Fresh Mod', downloads: [LlmDownload(url: 'https://e/fresh.zip', confidence: 'high')]),
         ],
+        clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version, model: 'some-model', endpoint: 'http://localhost:8080/v1/chat/completions')},
       ),
     );
     await llm.flush();

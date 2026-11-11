@@ -206,6 +206,11 @@ class PublicSiteData {
   /// published.
   final Map<String, Map<String, FactOrigin>> factSources;
 
+  /// What each mod is, by mod id, as the LLM read it: `mod`, `tool` or both.
+  /// A mod the LLM has not read has no entry. `mods.json` leaves out a plain
+  /// mod's `["mod"]`; `mod-catalog-extras.json` publishes it.
+  final Map<String, List<String>> types;
+
   const PublicSiteData({
     required this.list,
     required this.details,
@@ -217,6 +222,7 @@ class PublicSiteData {
     this.requiredMods = const [],
     this.requirementNames = const {},
     this.factSources = const {},
+    this.types = const {},
   });
 }
 
@@ -443,6 +449,7 @@ class PublicDataBuilder {
     final listRecords = <PublicMod>[];
     final details = <String, PublicModDetail>{};
     final factSources = <String, Map<String, FactOrigin>>{};
+    final types = <String, List<String>>{};
 
     for (final entry in joined) {
       final mod = entry.mod;
@@ -459,6 +466,7 @@ class PublicDataBuilder {
       // Already read, if anything else on this thread has asked for it.
       final post = postsOf(topicId);
       final chosen = entry.facts;
+      if (chosen?.types case final read?) types[id] = read;
       final ownSection = _sectionAbout(chosen, post);
       // A Discord-only mod's add-ons are on its Discord thread's answer.
       final addonSource = thread ??
@@ -556,6 +564,7 @@ class PublicDataBuilder {
       requiredMods: _requiredMods(joined, listRecords),
       requirementNames: Map.of(requirements.seen),
       factSources: factSources,
+      types: types,
     );
   }
 
@@ -572,7 +581,7 @@ class PublicDataBuilder {
       List<_JoinedMod> joined, List<PublicMod> records) {
     final neededBy = <String, int>{};
     for (final record in records) {
-      for (final need in record.needs) {
+      for (final need in record.requirements?.requiredMods ?? const <PublicNeededMod>[]) {
         if (need.id case final id?) neededBy[id] = (neededBy[id] ?? 0) + 1;
       }
     }
@@ -704,7 +713,6 @@ class PublicDataBuilder {
   }) {
     final mod = entry.mod;
     final chosen = entry.facts;
-    final extras = chosen?.extras;
     final llm = entry.factSources;
     final out = <String, FactOrigin>{};
     final forum = entry.topicId == null
@@ -744,7 +752,7 @@ class PublicDataBuilder {
 
     final gameFromMerge = _namesAVersion(mod.gameVersionReq) && has(mod.gameVersionReq);
     put('gameVersion', gameFromMerge ? FactOrigin.merged : forum, has(record.gameVersion));
-    put('modVersion', has(extras?.version) ? llm['version'] : FactOrigin.merged, has(record.modVersion));
+    put('modVersion', has(chosen?.version) ? llm['release.version'] : FactOrigin.merged, has(record.modVersion));
 
     // The picture: the LLM's pick, the announcement's (the merge), or one of
     // the forum post's own (a rated or first screenshot, or the avatar).
@@ -753,8 +761,8 @@ class PublicDataBuilder {
     final announced = stripExternalPrefix(merged.isEmpty ? null : merged.first.url);
     final picture = shown == null
         ? null
-        : shown == stripExternalPrefix(chosen?.image)
-            ? llm['image']
+        : shown == stripExternalPrefix(chosen?.imageUrl)
+            ? llm['imageUrl']
             : shown == announced
                 ? FactOrigin.merged
                 : forum;
@@ -762,7 +770,7 @@ class PublicDataBuilder {
     put('announcementImageUrl', FactOrigin.merged, has(record.announcementImageUrl));
 
     // The summary under the name, in the order _listRecord tries them.
-    final section = llm['descriptionAnchors'] ?? forum;
+    final section = llm['description'] ?? forum;
     final FactOrigin? summary;
     if (summaryOfExcerpt(plainWordsOf(ownSection)) != null) {
       summary = section;
@@ -771,18 +779,18 @@ class PublicDataBuilder {
     } else if (summaryOfDiscordPost(discordPosts.firstTextFor(record.discordUrl)) != null) {
       summary = discord;
     } else {
-      summary = llm['summary'];
+      summary = llm['description.summary'];
     }
     put('summary', summary, has(record.summary));
-    put('aiSummary', llm['summary'], has(record.aiSummary));
+    put('aiSummary', llm['description.summary'], has(record.aiSummary));
 
     final FactOrigin? description = detail.descriptionIsForumPost
         ? (_isSharedThread(thread) ? section : forum)
         : detail.descriptionIsGenerated
-            ? llm['summary']
+            ? llm['description.summary']
             : FactOrigin.merged;
     put('description', description, has(detail.description));
-    put('aiDescription', llm['summary'], has(detail.aiDescription));
+    put('aiDescription', llm['description.summary'], has(detail.aiDescription));
 
     final FactOrigin downloads = (chosen?.downloads.isNotEmpty ?? false)
         ? (llm['downloads'] ?? FactOrigin.merged)
@@ -792,26 +800,22 @@ class PublicDataBuilder {
     put('downloads', downloads, has(detail.downloads));
     put('bestDownload', downloads, has(record.bestDownload));
 
-    put('changelog', llm['changelog'], has(detail.changelog));
-    put('changelogUrl', llm['changelog'], has(detail.changelogUrl));
-    put('license', llm['license'], has(detail.license));
-    put('sourceCodeUrl', llm['sourceCode'], has(detail.sourceCodeUrl));
+    put('changelog', llm['release.changelog'], has(detail.changelog));
+    put('changelogUrl', llm['release.changelog'], has(detail.changelogUrl));
+    put('license', llm['sourceCode.license'], has(detail.license));
+    put('sourceCodeUrl', llm['sourceCode.url'], has(detail.sourceCodeUrl));
     put('supportLinks', llm['supportLinks'], has(detail.supportLinks));
-    put('saveCompatibilityText', llm['saveCompatibility'], has(detail.saveCompatibilityText));
-    put('canAdd', llm['saveCompatibility'], has(detail.canAdd));
-    put('saveCompatible', llm['saveCompatibility'], has(record.saveCompatible));
-    put('updateCompatibilityText', llm['updateNotes'], has(detail.updateCompatibilityText));
-    put('canUpdate', llm['updateNotes'], has(detail.canUpdate));
-    put('removalCompatibilityText', llm['removalCompatibility'], has(detail.removalCompatibilityText));
-    put('canRemove', llm['removalCompatibility'], has(detail.canRemove));
-    put('needs', llm['needs'], has(record.needs));
-    put('optionalNeeds', llm['optionalNeeds'], has(detail.optionalNeeds));
+    put('saveCompat.adding', llm['saveCompat.adding'], detail.saveCompat?.adding != null);
+    put('saveCompat.latestUpdateNote', llm['saveCompat.updateNotes'], detail.saveCompat?.latestUpdateNote != null);
+    put('saveCompat.removing', llm['saveCompat.removing'], detail.saveCompat?.removing != null);
+    put('requirements.required', llm['requirements.required'], has(detail.requirements?.required));
+    put('requirements.optional', llm['requirements.optional'], has(detail.requirements?.optional));
     put('conflicts', llm['conflicts'], has(detail.conflicts));
     put('aiUse', llm['aiUse'], detail.aiUse != null);
     put('usesAi', llm['aiUse'], has(record.usesAi));
     put('aiUses', llm['aiUse'], has(record.aiUses));
     put('nicknames', llm['nicknames'], has(record.nicknames));
-    put('isTool', llm['isTool'], record.isTool == true);
+    put('types', llm['types'], has(record.types));
 
     final addonsFrom = thread != null ? forum : (addonSource != null ? discord : null);
     put('addons', addonsFrom, has(detail.addons));
@@ -944,11 +948,11 @@ class PublicDataBuilder {
     for (final release in threadReleases) {
       final owner = modsByTopic['${release.topicId}'];
       if (owner == null) continue;
-      final extras = owner.facts?.extras;
+      final facts = owner.facts;
       final currentVersion =
-          _firstNonEmpty([extras?.version, owner.mod.modVersion]);
+          _firstNonEmpty([facts?.version, owner.mod.modVersion]);
       final note = updateNoteFor(
-        extras?.updateNotes,
+        facts?.saveCompat?.updateNotes,
         version: release.newVersion,
         isCurrent: sameVersion(release.newVersion, currentVersion),
       );
@@ -960,8 +964,9 @@ class PublicDataBuilder {
             newVersion: release.newVersion,
             gameVersion: release.gameVersion,
             changelogNotes: release.changelogNotes,
-            updateCompatibilityText: note?.quote,
-            canUpdate: note?.answer,
+            updateNote: note == null
+                ? null
+                : PublicSaveAnswer(quote: note.quote, answer: note.answer),
           ));
     }
 
@@ -1167,7 +1172,6 @@ class PublicDataBuilder {
     required String shownName,
     required DiscordPostsFile discordPosts,
   }) {
-    final extras = chosen?.extras;
     final downloads = _downloadsFor(mod, chosen, threadDownloads);
     final isTool = chosen?.isTool == true;
 
@@ -1177,7 +1181,7 @@ class PublicDataBuilder {
         usableSummary(mod.summary) ??
         summaryOfDiscordPost(
             discordPosts.firstTextFor(discordUrl));
-    final generatedSummary = usableSummary(extras?.summary?.sentence);
+    final generatedSummary = usableSummary(chosen?.summary?.sentence);
     final pictures = _picturesFor(
       mod,
       chosen,
@@ -1198,13 +1202,16 @@ class PublicDataBuilder {
       onModIndex: thread != null && thread.inModIndex && !thread.isArchivedModIndex ? true : null,
       gameVersion: _firstNonEmpty(
           [mod.gameVersionReq, thread?.gameVersion].where(_namesAVersion).toList()),
-      modVersion: _firstNonEmpty([extras?.version, mod.modVersion]),
+      modVersion: _firstNonEmpty([chosen?.version, mod.modVersion]),
       imageUrl: pictures.shown,
       announcementImageUrl: pictures.announcement,
       summary: copiedSummary ?? generatedSummary,
       summaryIsGenerated: copiedSummary == null && generatedSummary != null,
       aiSummary: generatedSummary,
-      saveCompatible: _canAddToSave(extras),
+      saveCompat: switch (_addAnswer(chosen)) {
+        final answer? => PublicSaveCompat(adding: PublicSaveAnswer(answer: answer)),
+        null => null,
+      },
       hasDirectDownload: downloads.any((d) => d.directUrl != null),
       bestDownload: _buttonDownload(bestDownloadOf(downloads)),
       plainDownload: _buttonDownload(plainDownloadOf(downloads)),
@@ -1212,18 +1219,24 @@ class PublicDataBuilder {
       forumUrl: _firstNonEmpty([mod.getUrls()[ModUrlType.Forum]]),
       discordUrl: _firstNonEmpty([mod.getUrls()[ModUrlType.Discord]]),
       nexusUrl: _firstNonEmpty([mod.getUrls()[ModUrlType.NexusMods]]),
-      sourceIsPublic: _firstNonEmpty([extras?.sourceCode]) != null,
+      sourceIsPublic: _firstNonEmpty([chosen?.sourceCode?.url]) != null,
       isWorkInProgress: thread?.isWip ?? false,
-      isTool: isTool ? true : null,
+      // Left out for a plain mod, which is most of them, to keep the file
+      // small.
+      types: _typesFor(chosen),
       nicknames: _nicknamesFor(chosen, [mod.name, shownName]),
-      usesAi: extras?.aiUse?.usesAi,
-      aiUses: _aiUsesFor(extras?.aiUse),
+      usesAi: chosen?.aiUse?.usesAi,
+      aiUses: _aiUsesFor(chosen?.aiUse),
       lastReleaseDate: releases.isEmpty ? null : _lastReleaseDate(releases),
       addedOn: _addedOn(mod, thread, postDate, id,
           threadNeverRead: topicId != null && !threadWasRead),
       threadLastPostOn: lastPost == null ? null : writeDay(lastPost),
       editedOn: _editedOn(forumEdits, discordPosts.threadFor(discordUrl)),
-      needs: _neededMods(extras?.needs, id, requirements, RequirementUseKind.needs),
+      requirements: switch (_neededMods(chosen?.requiredMods, id, requirements, RequirementUseKind.needs)) {
+        final List<PublicNeededMod> required when required.isNotEmpty =>
+          PublicRequirements(required: required),
+        _ => null,
+      },
       partOfThreadTitle: partOfThreadTitle,
     );
   }
@@ -1295,12 +1308,12 @@ class PublicDataBuilder {
   /// in one of the posts. Try each post because the extractor only promised
   /// the words are in one of them.
   static String? _sectionAbout(LlmMod? chosen, _ReadPost post) {
-    final anchors = chosen?.descriptionAnchors;
-    if (anchors == null || anchors.isEmpty) return null;
+    final anchors = chosen?.description;
+    if (anchors == null || !anchors.hasAnchors) return null;
 
     for (final html in post.postsHtml) {
       final section =
-          sliceDescriptionHtml(html, anchors.startsWith, anchors.endsWith);
+          sliceDescriptionHtml(html, anchors.startsWith!, anchors.endsWith!);
       if (section != null) return section;
     }
     return null;
@@ -1365,8 +1378,6 @@ class PublicDataBuilder {
     required QbModSummary? addonSource,
     required RequirementResolver requirements,
   }) {
-    final extras = chosen?.extras;
-
     // A post about four mods is not any one of their descriptions. It is why
     // Useful.Tithes' page opened with three other mods' text, and it is just as
     // wrong for the mods on that thread the merge did know about — so the post
@@ -1387,16 +1398,32 @@ class PublicDataBuilder {
     final copiedDescription = usablePost?.words ??
         plainWordsOf(descriptionSection) ??
         mergedDescription;
-    final generatedDescription = _firstNonEmpty([extras?.summary?.paragraph]);
+    final generatedDescription = _firstNonEmpty([chosen?.summary?.paragraph]);
     final isGenerated =
         copiedDescription == null && generatedDescription != null;
 
-    final addingWords = _firstNonEmpty([extras?.saveCompatibility]);
-    final removingWords = _firstNonEmpty([extras?.removalCompatibility]);
+    final saves = chosen?.saveCompat;
+    final addingWords = _firstNonEmpty([saves?.adding?.quote]);
+    final removingWords = _firstNonEmpty([saves?.removing?.quote]);
+    // Only the note that speaks for the version this page is about. A note
+    // about an older release stays in the bundle and off the page.
     final updateNote = updateNoteFor(
-      extras?.updateNotes,
+      saves?.updateNotes,
       version: listing.modVersion,
       isCurrent: true,
+    );
+    // Each short answer only rides with its words, so the page never shows a
+    // yes or no it cannot back up with what the author said.
+    final saveCompat = PublicSaveCompat(
+      adding: addingWords == null
+          ? null
+          : PublicSaveAnswer(quote: addingWords, answer: _addAnswer(chosen)),
+      removing: removingWords == null
+          ? null
+          : PublicSaveAnswer(quote: removingWords, answer: saves?.removing?.answer),
+      latestUpdateNote: updateNote == null
+          ? null
+          : PublicSaveAnswer(quote: updateNote.quote, answer: updateNote.answer),
     );
 
     return PublicModDetail(
@@ -1409,28 +1436,19 @@ class PublicDataBuilder {
       descriptionIsGenerated: isGenerated,
       descriptionIsForumPost: fromForum,
       aiDescription: generatedDescription,
-      saveCompatibilityText: addingWords,
-      // Only the note that speaks for the version this page is about. A note
-      // about an older release stays in the bundle and off the page.
-      updateCompatibilityText: updateNote?.quote,
-      removalCompatibilityText: removingWords,
-      // Each short answer only rides with its words, so the page never shows a
-      // yes or no it cannot back up with what the author said.
-      canAdd: addingWords == null ? null : _addAnswer(extras),
-      canUpdate: updateNote?.answer,
-      canRemove: removingWords == null ? null : extras?.canRemove,
-      aiUse: extras?.aiUse,
+      saveCompat: saveCompat.isEmpty ? null : saveCompat,
+      aiUse: chosen?.aiUse,
       rawCategories: _shelvesFor(mod),
       gallery: _galleryFor(mod, detail, post.pictureSizes),
       downloads: _downloadsFor(mod, chosen, threadDownloads),
-      changelog: extras?.changelog?.entries ?? const {},
-      changelogUrl: _firstNonEmpty([extras?.changelog?.link]),
-      license: _firstNonEmpty([extras?.license]),
-      sourceCodeUrl: _firstNonEmpty([extras?.sourceCode]),
+      changelog: chosen?.release?.changelog?.entries ?? const {},
+      changelogUrl: _firstNonEmpty([chosen?.release?.changelog?.url]),
+      license: _firstNonEmpty([chosen?.sourceCode?.license]),
+      sourceCodeUrl: _firstNonEmpty([chosen?.sourceCode?.url]),
       // A thread or a form is never a place to support anybody. The extractor
       // drops them now; this also clears them out of answers read before it
       // did.
-      supportLinks: (extras?.supportLinks ?? const [])
+      supportLinks: (chosen?.supportLinks ?? const [])
           .where((l) => !SupportLinkType.isNeverSupport(l.url))
           .map((l) =>
               PublicSupportLink(url: l.url, type: l.type, label: l.label))
@@ -1443,8 +1461,10 @@ class PublicDataBuilder {
       // Filled once every mod has a record — see [_fillSameNameMods].
       sameNameMods: const [],
       addons: _addonsFor(chosen, addonSource),
-      optionalNeeds: _optionalMods(extras?.optionalNeeds, listing, requirements),
-      conflicts: _conflictsFor(extras?.conflicts, listing.id, requirements),
+      requirements: _requirementsFor(
+          listing.requirements?.required,
+          _optionalMods(chosen?.optionalMods, listing, requirements)),
+      conflicts: _conflictsFor(chosen?.conflicts, listing.id, requirements),
       partOfThreadTitle: listing.partOfThreadTitle,
     );
   }
@@ -1458,10 +1478,30 @@ class PublicDataBuilder {
   ) =>
       _withoutRequired(
           _neededMods(names, listing.id, requirements, RequirementUseKind.optional),
-          listing.needs);
+          listing.requirements?.requiredMods ?? const []);
+
+  /// Both lists as one object, or null when both are empty.
+  static PublicRequirements? _requirementsFor(
+    List<PublicNeededMod>? required,
+    List<PublicNeededMod>? optional,
+  ) {
+    final both = PublicRequirements(
+      required: required == null || required.isEmpty ? null : required,
+      optional: optional == null || optional.isEmpty ? null : optional,
+    );
+    return both.isEmpty ? null : both;
+  }
+
+  /// What the entry is, for `mods.json`: left out when it is a plain mod, and
+  /// when the LLM has not read it.
+  static List<String>? _typesFor(LlmMod? chosen) {
+    final types = chosen?.types;
+    if (types == null) return null;
+    return types.length == 1 && types.single == LlmModType.mod ? null : types;
+  }
 
   /// Matches conflict names to our mods using the same rules as requirements.
-  /// Sorts by kind in [ConflictKind]'s order, with unknown kinds last. Ties
+  /// Sorts by type in [ConflictType]'s order, with unknown types last. Ties
   /// keep the post's order.
   /// Returns null when there are no conflicts.
   static List<PublicConflict>? _conflictsFor(
@@ -1482,18 +1522,18 @@ class PublicDataBuilder {
           name: mod.name,
           id: mod.id,
           quote: conflict.quote,
-          kind: conflict.kind,
+          type: conflict.type,
         ));
       }
     }
-    _sortByKind(kept);
+    _sortByType(kept);
     return kept.isEmpty ? null : kept;
   }
 
-  /// Sorts conflicts in [ConflictKind]'s order, with no kind last.
-  /// Conflicts of the same kind keep their order.
-  static void _sortByKind(List<PublicConflict> conflicts) {
-    int rank(PublicConflict c) => c.kind?.index ?? ConflictKind.values.length;
+  /// Sorts conflicts in [ConflictType]'s order, with no type last.
+  /// Conflicts of the same type keep their order.
+  static void _sortByType(List<PublicConflict> conflicts) {
+    int rank(PublicConflict c) => c.type?.index ?? ConflictType.values.length;
     mergeSort(conflicts, compare: (a, b) => rank(a).compareTo(rank(b)));
   }
 
@@ -1517,14 +1557,14 @@ class PublicDataBuilder {
         final target = conflict.id;
         if (conflict.fromOtherMod == true || target == null || target == id) continue;
         if (!details.containsKey(target)) continue;
-        if (conflict.kind == ConflictKind.withNotes || conflict.kind == ConflictKind.other) {
+        if (conflict.type == ConflictType.withNotes || conflict.type == ConflictType.other) {
           continue;
         }
         added.putIfAbsent(target, () => []).add(PublicConflict(
               name: source.displayName ?? source.name,
               id: id,
               quote: conflict.quote,
-              kind: conflict.kind,
+              type: conflict.type,
               fromOtherMod: true,
             ));
       }
@@ -1537,7 +1577,7 @@ class PublicDataBuilder {
         for (final conflict in theirs)
           if (named.add(conflict.id)) conflict,
       ];
-      _sortByKind(combined);
+      _sortByType(combined);
       details[target] = details[target]!.copyWith(conflicts: combined);
     }
   }
@@ -1575,18 +1615,24 @@ class PublicDataBuilder {
     List<PublicMod> records,
     Map<String, PublicModDetail> details,
   ) {
-    final ownNeeds = {for (final record in records) record.id: record.needs};
+    final ownNeeds = {
+      for (final record in records)
+        record.id: record.requirements?.requiredMods ?? const <PublicNeededMod>[],
+    };
     for (var i = 0; i < records.length; i++) {
       final record = records[i];
-      final needs = _indirectNeeds(record.id, record.needs, ownNeeds);
-      if (needs.length == record.needs.length) continue;
+      final own = ownNeeds[record.id]!;
+      final needs = _indirectNeeds(record.id, own, ownNeeds);
+      if (needs.length == own.length) continue;
 
-      final widened = record.copyWith(needs: needs);
+      final widened =
+          record.copyWith(requirements: PublicRequirements(required: needs));
       records[i] = widened;
       final detail = details[record.id]!;
       details[record.id] = detail.copyWith(
         listing: widened,
-        optionalNeeds: _withoutRequired(detail.optionalNeeds, needs),
+        requirements: _requirementsFor(needs,
+            _withoutRequired(detail.requirements?.optional, needs)),
       );
     }
   }
@@ -1654,7 +1700,7 @@ class PublicDataBuilder {
     ];
     bool belongsHere(LlmMod addon) {
       if (mainNames.length < 2) return true;
-      final requires = addon.requires?.trim();
+      final requires = addon.parentMod?.trim();
       if (requires == null || requires.isEmpty) return true;
       // Named a mod on this thread: it is that mod's add-on and nobody else's.
       final named = mainNames.any((name) => modNamesMatch(name, requires));
@@ -1676,7 +1722,7 @@ class PublicDataBuilder {
               role: m.role == LlmModRole.variant
                   ? PublicAddonRole.variant
                   : PublicAddonRole.addon,
-              requires: _firstNonEmpty([m.requires]),
+              parentMod: _firstNonEmpty([m.parentMod]),
               downloads:
                   sortedDownloads(m.downloads.map(_fromLlmDownload).toList()),
             ))
@@ -1717,7 +1763,7 @@ class PublicDataBuilder {
     if (best == null) return null;
     return PublicBestDownload(
       url: best.directUrl ?? best.url,
-      kind: best.kind,
+      type: best.type,
       // A TriOS link is never counted as needing another step: opening it is
       // the whole point of it. See `download_order.dart`.
       needsAnotherStep: !goesStraightToAFile(best),
@@ -1728,7 +1774,7 @@ class PublicDataBuilder {
         url: d.url,
         directUrl: _firstNonEmpty([d.resolvedDirectUrl]),
         fileName: _firstNonEmpty([d.fileName]),
-        kind: d.kind,
+        type: d.type,
         label: d.label,
         host: _firstNonEmpty([d.sourceHost]),
         needsAnotherStep: d.requiresManualStep,
@@ -1739,7 +1785,7 @@ class PublicDataBuilder {
         url: d.originalUrl,
         directUrl: _firstNonEmpty([d.resolvedDirectUrl]),
         fileName: _firstNonEmpty([d.fileName]),
-        kind: LlmDownloadKind.direct,
+        type: LlmDownloadType.direct,
         label: d.linkText,
         host: _firstNonEmpty([d.sourceHost]),
         needsAnotherStep: d.requiresManualStep,
@@ -1852,7 +1898,7 @@ class PublicDataBuilder {
         if (stripExternalPrefix(image.originalUrl) case final url?) url,
     ];
     final rated = sharedThread ? null : _bestRatedPicture(inPost);
-    final picked = allowed(stripExternalPrefix(chosen?.image));
+    final picked = allowed(stripExternalPrefix(chosen?.imageUrl));
     final pickedFromPost = picked != null && inPost.contains(picked) ? picked : null;
     final firstInPost = sharedThread
         ? null
@@ -1964,11 +2010,11 @@ class PublicDataBuilder {
           area: use.area,
           how: use.how,
           extent: use.extent == AiUseExtent.all ? AiUseExtent.all : null,
-          optional: use.optional,
+          isOptional: use.isOptional,
         ),
     ]
         .where((use) => seen.add('${use.area.name}/${use.how?.name}/'
-            '${use.extent?.name}/${use.optional}'))
+            '${use.extent?.name}/${use.isOptional}'))
         .toList()
       ..sort((a, b) {
         final byArea = a.area.name.compareTo(b.area.name);
@@ -2083,23 +2129,13 @@ class PublicDataBuilder {
     return url;
   }
 
-  /// Whether the mod can be added to a running game, for the badge and the
-  /// browse filter. The LLM's short answer decides it where there is one; a
-  /// "depends" gives no badge, since the badge cannot carry the condition and
-  /// the words are on the mod's page. Answers read before the short answer
-  /// existed fall back to reading the words.
-  static bool? _canAddToSave(LlmExtras? extras) => switch (extras?.canAdd) {
-        SaveAnswer.yes => true,
-        SaveAnswer.no => false,
-        SaveAnswer.depends => null,
-        null => readSaveCompatibility(extras?.saveCompatibility),
-      };
-
-  /// The short answer on adding, for the mod's own page. Unlike the badge, a
-  /// "depends" is kept, since the page shows the words beside it.
-  static SaveAnswer? _addAnswer(LlmExtras? extras) =>
-      extras?.canAdd ??
-      switch (readSaveCompatibility(extras?.saveCompatibility)) {
+  /// The short answer on adding the mod to a running game. The LLM's answer
+  /// decides it where there is one. Answers read before the short answer
+  /// existed fall back to reading the words. "Depends" is kept: the site
+  /// shows no badge for it, and the page shows the words beside it.
+  static SaveAnswer? _addAnswer(LlmMod? chosen) =>
+      chosen?.saveCompat?.adding?.answer ??
+      switch (readSaveCompatibility(chosen?.saveCompat?.adding?.quote)) {
         true => SaveAnswer.yes,
         false => SaveAnswer.no,
         null => null,

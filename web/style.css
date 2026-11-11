@@ -202,6 +202,7 @@ details[open] > summary > .fold-arrow .icon { transform: rotate(90deg); }
 .change-arrow > .icon,
 .ph-arrow > .icon,
 .link-button > .icon,
+.pp-mark > .icon,
 .button:is(.aa-small, .dn-small, .md-small, .td-small) > .icon { transform: translateY(1px); }
 .search-input {
   flex: 1; min-width: 0; border: 0; background: none; outline: none;

@@ -88,7 +88,7 @@ Future<void> main(List<String> args) async {
 
     final ForumDataBundle bundle;
     try {
-      bundle = ForumDataBundleMapper.fromMap(raw);
+      bundle = bundleFromMap(raw);
     } catch (e) {
       timber.w(message: () => 'Could not read ${snapshot.id} as a bundle: $e');
       continue;

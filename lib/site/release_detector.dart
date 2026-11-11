@@ -68,7 +68,7 @@ class ReleaseDetector {
 
   ThreadRelease? _advanceThread(QbModSummary thread, String day) {
     final mod = _mainMod(thread);
-    final rawVersion = mod?.extras?.version;
+    final rawVersion = mod?.version;
 
     // The game's version is not the mod's, however confidently it is offered.
     if (VersionText.isGameVersion(rawVersion,
@@ -151,7 +151,7 @@ class ReleaseDetector {
   /// spells its versions its own way, so the entries are matched on the cleaned
   /// spelling rather than character by character.
   String? _notesFor(LlmMod? mod, String version) {
-    final entries = mod?.extras?.changelog?.entries;
+    final entries = mod?.release?.changelog?.entries;
     if (entries == null || entries.isEmpty) return null;
 
     final exact = entries[version];

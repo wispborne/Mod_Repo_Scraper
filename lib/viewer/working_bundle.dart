@@ -6,6 +6,7 @@ import '../bot/scraper/qb/html_processor.dart';
 import '../bot/scraper/qb/llm/extraction_store.dart';
 import '../bot/scraper/qb/mod_thread_filter.dart';
 import '../bot/scraper/qb/models/assumed_download.dart';
+import '../bot/scraper/qb/models/llm_format.dart';
 import '../bot/scraper/qb/models/mod_detail.dart';
 import '../bot/scraper/qb/models/mod_summary.dart';
 import '../catalog/takedowns.dart';
@@ -108,7 +109,7 @@ class WorkingBundle {
     for (final entry in (data.llmCache ?? const <int, LlmStoreEntry>{}).entries) {
       if (!held.topicIds.contains(entry.key)) continue;
       if (entry.value.toThreadData().isEmpty) continue;
-      final answered = entry.value.answeredAt;
+      final answered = entry.value.latestRecord?.answeredAt;
       if (answered == null || answered.isBefore(held.savedAt)) return true;
     }
     return false;
@@ -127,7 +128,7 @@ class WorkingBundle {
       if (takenDown.contains(summary.topicId)) continue;
       final entry = llm[summary.topicId];
       if (!keepThreadInBundle(
-          title: summary.title, llmSaidMod: entry?.isMod, inModIndex: summary.inModIndex)) {
+          title: summary.title, llmSaidMod: entry?.isRelease, inModIndex: summary.inModIndex)) {
         continue;
       }
       final thread = entry?.toThreadData();
@@ -159,6 +160,8 @@ class WorkingBundle {
       'index': [for (final s in kept) s.toMap()],
       'details': details,
       'assumedDownloads': downloads,
+      // Built from the saved answers, which are in the nested format.
+      'meta': {'llmFormat': llmFormatVersion},
     };
   }
 

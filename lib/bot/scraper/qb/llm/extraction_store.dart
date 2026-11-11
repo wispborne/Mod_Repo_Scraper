@@ -6,102 +6,249 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:synchronized/synchronized.dart';
 
+import '../../../../catalog/source_post.dart';
 import '../download_resolver.dart';
+import '../models/llm_format.dart';
 import '../models/post_extraction.dart';
 import '../plain_spaces.dart';
+import 'clusters.dart';
+import 'cross_cluster_checks.dart';
 import 'guessed_release_file.dart';
 import 'llm_client.dart';
 
-/// One finished per-thread LLM result: the list of mods found on the thread,
-/// plus the hash used to tell whether a re-run is needed.
-class LlmStoreEntry {
-  final String fingerprint;
-  final int schemaVersion;
-  final int promptVersion;
-  final List<LlmMod> mods;
+/// When one cluster of a post was read, by which version of its rules, and
+/// through which model and endpoint. Shown in the viewer only — never
+/// published.
+class LlmClusterRecord {
+  /// The cluster's version when it was read. 0 for an answer converted from
+  /// the old format, which makes it out of date.
+  final int version;
 
-  /// The model's call on whether this thread is a downloadable mod release.
-  /// Defaults to true, so an entry saved before this field existed is never
-  /// treated as a non-mod. See [LlmThreadData.isMod].
-  final bool isMod;
-
-  /// Token counts and speeds from the call that produced this entry, when the
-  /// endpoint reported them (llama.cpp does). Null for entries saved before
-  /// stats were recorded, or when the answer came from cache.
-  final LlmCallStats? stats;
-
-  /// The model that wrote this entry, and the endpoint it was asked through.
-  /// Shown in the viewer only — never published. Null for entries saved before
-  /// these were recorded.
+  /// When the model gave this answer, in UTC. Null for answers saved before
+  /// this was recorded.
+  final DateTime? answeredAt;
   final String? model;
   final String? endpoint;
 
-  /// When the model gave this answer, in UTC. Kept when the answer is moved to
-  /// a new fingerprint. Used to read the oldest answers first when every post
-  /// is read again. Null for answers saved before this was recorded. Never
-  /// published.
-  final DateTime? answeredAt;
+  /// For `description` only: whether summaries were asked for. Switching
+  /// summaries on or off reads `description` again and nothing else.
+  final bool? usesSummaries;
 
-  LlmStoreEntry({
-    required this.fingerprint,
-    required this.schemaVersion,
-    required this.promptVersion,
-    required this.mods,
-    this.isMod = true,
-    this.stats,
+  const LlmClusterRecord({
+    required this.version,
+    this.answeredAt,
     this.model,
     this.endpoint,
-    this.answeredAt,
+    this.usesSummaries,
   });
 
-  /// The thread's LLM data as it sits on the bundle's `index` item — just the
-  /// `mods` list. Drops the caching metadata (fingerprint/versions) and the
-  /// internal `isMod` call, which is only used to decide keep/drop and is not
-  /// published.
-  LlmThreadData toThreadData() => LlmThreadData(mods: mods);
-
   Map<String, dynamic> toJson() => {
-        'fingerprint': fingerprint,
-        'schemaVersion': schemaVersion,
-        'promptVersion': promptVersion,
-        'isMod': isMod,
-        'mods': mods.map((m) => m.toMap()).toList(),
-        if (stats != null && !stats!.isEmpty) 'stats': stats!.toJson(),
-        if (model != null) 'model': model,
-        if (endpoint != null) 'endpoint': endpoint,
+        'version': version,
         if (answeredAt != null)
           'answeredAt': answeredAt!.toUtc().toIso8601String(),
+        if (model != null) 'model': model,
+        if (endpoint != null) 'endpoint': endpoint,
+        if (usesSummaries != null) 'usesSummaries': usesSummaries,
       };
 
+  factory LlmClusterRecord.fromJson(Map<String, dynamic> json) =>
+      LlmClusterRecord(
+        version: json['version'] as int? ?? 0,
+        answeredAt: _readTime(json['answeredAt']),
+        model: json['model'] as String?,
+        endpoint: json['endpoint'] as String?,
+        usesSummaries: json['usesSummaries'] as bool?,
+      );
+
+  /// Whether this answer was made before [cutOff]. An answer with no time
+  /// counts as older than any cut-off.
+  bool answeredBefore(DateTime cutOff) =>
+      answeredAt == null || answeredAt!.isBefore(cutOff);
+}
+
+/// One finished per-post LLM result: the mods found on it, and what is needed
+/// to tell which of its clusters must be read again.
+class LlmStoreEntry {
+  /// A hash of the user message sent to the model. A post whose fingerprint
+  /// changed is read again in full.
+  final String postFingerprint;
+
+  /// The shared prompt version it was read with
+  /// ([LlmSharedVersion.forKind]).
+  final int sharedVersion;
+
+  /// The model's call on whether this post is a downloadable mod release.
+  /// Defaults to true, so an entry is never wrongly treated as a non-mod.
+  final bool isRelease;
+
+  /// One record per cluster that has been read for this post. A cluster with
+  /// no record has not been read yet.
+  final Map<LlmCluster, LlmClusterRecord> clusters;
+
+  /// The mods as saved: every item that passed its own cluster's checks.
+  /// Readers use [mods], which applies the checks between clusters.
+  final List<LlmMod> savedMods;
+
+  /// Token counts and speeds from the latest call for this post, when the
+  /// endpoint reported them (llama.cpp does).
+  final LlmCallStats? stats;
+
+  LlmStoreEntry({
+    required this.postFingerprint,
+    required this.sharedVersion,
+    required this.savedMods,
+    this.isRelease = true,
+    this.clusters = const {},
+    this.stats,
+  });
+
+  /// The mods as every reader sees them: [savedMods] after the checks that
+  /// compare one cluster with another ([checkedAcrossClusters]).
+  late final List<LlmMod> mods = checkedModsAcrossClusters(savedMods);
+
+  /// The thread's LLM data as it sits on the bundle's `index` item — just the
+  /// checked `mods` list.
+  LlmThreadData toThreadData() => LlmThreadData(mods: mods);
+
+  /// The time of the oldest answer among this post's clusters, or null when
+  /// any cluster has no time. "Run LLM: All" reads the oldest first.
+  DateTime? get oldestAnswer {
+    if (clusters.isEmpty) return null;
+    DateTime? oldest;
+    for (final r in clusters.values) {
+      final t = r.answeredAt;
+      if (t == null) return null;
+      if (oldest == null || t.isBefore(oldest)) oldest = t;
+    }
+    return oldest;
+  }
+
+  /// The newest record, for showing which model and endpoint last read this
+  /// post.
+  LlmClusterRecord? get latestRecord {
+    LlmClusterRecord? latest;
+    for (final r in clusters.values) {
+      if (latest == null) {
+        latest = r;
+      } else if (r.answeredAt != null &&
+          (latest.answeredAt == null || r.answeredAt!.isAfter(latest.answeredAt!))) {
+        latest = r;
+      }
+    }
+    return latest;
+  }
+
+  /// Whether any cluster of this post was answered before [cutOff], or has no
+  /// time.
+  bool answeredBefore(DateTime cutOff) =>
+      clusters.length < LlmCluster.values.length ||
+      clusters.values.any((r) => r.answeredBefore(cutOff));
+
+  LlmStoreEntry copyWith({
+    List<LlmMod>? savedMods,
+    Map<LlmCluster, LlmClusterRecord>? clusters,
+  }) =>
+      LlmStoreEntry(
+        postFingerprint: postFingerprint,
+        sharedVersion: sharedVersion,
+        savedMods: savedMods ?? this.savedMods,
+        isRelease: isRelease,
+        clusters: clusters ?? this.clusters,
+        stats: stats,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'schemaVersion': LlmExtractionStore.schemaVersion,
+        'postFingerprint': postFingerprint,
+        'sharedVersion': sharedVersion,
+        'isRelease': isRelease,
+        'clusters': {
+          for (final c in LlmCluster.values)
+            if (clusters[c] case final record?) c.id: record.toJson(),
+        },
+        'mods': savedMods.map((m) => m.toMap()).toList(),
+        if (stats != null && !stats!.isEmpty) 'stats': stats!.toJson(),
+      };
+
+  /// Reads a saved entry in the current format.
   factory LlmStoreEntry.fromJson(Map<String, dynamic> json) => LlmStoreEntry(
-        fingerprint: json['fingerprint'] as String,
-        schemaVersion: json['schemaVersion'] as int? ?? 0,
-        promptVersion: json['promptVersion'] as int? ?? 0,
-        // Absent in entries saved before this field: default to true so they
-        // are never mistaken for non-mod threads.
-        isMod: json['isMod'] as bool? ?? true,
+        postFingerprint: json['postFingerprint'] as String? ?? '',
+        sharedVersion: json['sharedVersion'] as int? ?? 0,
+        isRelease: json['isRelease'] as bool? ?? true,
+        clusters: {
+          for (final e
+              in ((json['clusters'] as Map<String, dynamic>?) ?? const {})
+                  .entries)
+            if (LlmCluster.byId(e.key) case final cluster?)
+              cluster:
+                  LlmClusterRecord.fromJson(e.value as Map<String, dynamic>),
+        },
         // Answers saved before this rule still give an add-on the main mod's
         // file where both link one GitHub releases page.
-        mods: withoutFilesGuessedForAnotherMod(
+        savedMods: withoutFilesGuessedForAnotherMod(
             (json['mods'] as List<dynamic>? ?? [])
                 .map((e) => LlmModMapper.fromMap(e as Map<String, dynamic>))
                 .toList()),
         stats: json['stats'] is Map<String, dynamic>
             ? LlmCallStats.fromJson(json['stats'] as Map<String, dynamic>)
             : null,
-        model: json['model'] as String?,
-        endpoint: json['endpoint'] as String?,
-        answeredAt: _readTime(json['answeredAt']),
       );
 
-  /// Parses a saved time. Returns null if it is missing or invalid.
-  static DateTime? _readTime(Object? value) =>
-      value is String ? DateTime.tryParse(value)?.toUtc() : null;
+  /// Reads a saved entry in either format. An entry in the old format (schema
+  /// 6) is converted ([modToNewFormat]) and given a record for every cluster
+  /// at version 0, with its old time, model and endpoint, so every cluster is
+  /// out of date and the post is read in full once. Its fingerprint was worked
+  /// out the old way and never matches a new one.
+  factory LlmStoreEntry.fromSaved(Map<String, dynamic> json) {
+    final schema = json['schemaVersion'] as int? ?? 0;
+    if (schema >= LlmExtractionStore.schemaVersion) {
+      return LlmStoreEntry.fromJson(json);
+    }
+    final record = LlmClusterRecord(
+      version: 0,
+      answeredAt: _readTime(json['answeredAt']),
+      model: json['model'] as String?,
+      endpoint: json['endpoint'] as String?,
+    );
+    return LlmStoreEntry.fromJson({
+      'postFingerprint': json['fingerprint'] as String? ?? '',
+      'sharedVersion': 0,
+      'isRelease': json['isMod'] as bool? ?? true,
+      'clusters': {
+        for (final c in LlmCluster.values) c.id: record.toJson(),
+      },
+      'mods': [
+        for (final m in (json['mods'] as List<dynamic>? ?? const []))
+          modToNewFormat(m as Map<String, dynamic>),
+      ],
+      if (json['stats'] != null) 'stats': json['stats'],
+    });
+  }
+}
 
-  /// Whether this answer was made before [cutOff]. An answer with no time
-  /// counts as older than any cut-off.
-  bool answeredBefore(DateTime cutOff) =>
-      answeredAt == null || answeredAt!.isBefore(cutOff);
+/// Parses a saved time. Returns null if it is missing or invalid.
+DateTime? _readTime(Object? value) =>
+    value is String ? DateTime.tryParse(value)?.toUtc() : null;
+
+/// Which clusters of a post are out of date, and whether the others apply.
+class StaleClusters {
+  /// The clusters to read again. Empty when the saved answer is up to date.
+  final Set<LlmCluster> clusters;
+
+  /// True when the saved answer has no mods, so every cluster but `mods`
+  /// does not apply to the post.
+  final bool noMods;
+
+  /// How many entries the saved answer has, or null when there is no saved
+  /// answer the post can still use (none at all, or the post changed).
+  final int? savedCount;
+
+  const StaleClusters(this.clusters, {this.noMods = false, this.savedCount});
+
+  bool get isEmpty => clusters.isEmpty;
+
+  /// True when every cluster has to be read.
+  bool get isAll => clusters.length == LlmCluster.values.length;
 }
 
 /// The file that stores all LLM results, doubles as a cache, and lets
@@ -112,8 +259,14 @@ class LlmStoreEntry {
 /// write happens at a time, and saves happen as the run goes so a crash does
 /// not lose everything.
 class LlmExtractionStore {
-  static const int schemaVersion = 6;
+  /// 7: the nested answer format, with a record per cluster. Entries saved
+  /// at 6 are converted as they are loaded.
+  static const int schemaVersion = 7;
   static const String _filename = 'llm-extraction-cache.json';
+
+  /// Where the file in the old format is copied before it is first saved in
+  /// the new one, so it can be put back.
+  static const String oldFormatCopyName = 'llm-extraction-cache.v6.json';
 
   final String _dataPath;
   final Logger _log;
@@ -134,6 +287,10 @@ class LlmExtractionStore {
   int _dirtySinceFlush = 0;
   DateTime? _lastFlush;
 
+  /// True when the file on disk is in the old format, so it is copied to
+  /// [oldFormatCopyName] before the first save.
+  bool _oldFormatOnDisk = false;
+
   LlmExtractionStore(
     this._dataPath, {
     Logger? logger,
@@ -145,7 +302,7 @@ class LlmExtractionStore {
 
   File get _file => File(p.join(_dataPath, _filename));
 
-  /// Loads existing entries, skipping any saved with a different format version.
+  /// Loads existing entries. Entries in the old format are converted.
   Future<void> load() async {
     final file = _file;
     if (!file.existsSync()) return;
@@ -153,25 +310,31 @@ class LlmExtractionStore {
       final map = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       _entries.clear();
       _discordEntries.clear();
+      var converted = 0;
       for (final entry in map.entries) {
         final topicId = int.tryParse(entry.key);
         final threadId = entry.key.startsWith(discordKeyPrefix)
             ? entry.key.substring(discordKeyPrefix.length)
             : null;
         if (topicId == null && threadId == null) continue;
-        // Older saved answers still have the post's `&nbsp;` in them.
-        final stored = LlmStoreEntry.fromJson(
-            withoutNonBreakingSpacesInside(entry.value)
-                as Map<String, dynamic>);
-        if (stored.schemaVersion != schemaVersion) continue;
+        // Older saved answers still have the post's `&nbsp;` in them. They
+        // are cleaned first, then converted, and the release-file rule runs
+        // on the result.
+        final json = withoutNonBreakingSpacesInside(entry.value)
+            as Map<String, dynamic>;
+        if ((json['schemaVersion'] as int? ?? 0) < schemaVersion) converted++;
+        final stored = LlmStoreEntry.fromSaved(json);
         if (topicId != null) {
           _entries[topicId] = stored;
         } else {
           _discordEntries[threadId!] = stored;
         }
       }
+      _oldFormatOnDisk = converted > 0;
       _log.info('Loaded LLM extraction store with ${_entries.length} forum '
-          'and ${_discordEntries.length} Discord entries');
+          'and ${_discordEntries.length} Discord entries'
+          '${converted > 0 ? ' ($converted converted from the old format; '
+              'each will be read again in full)' : ''}');
     } catch (e) {
       _log.warning('Failed to load LLM extraction store: $e');
     }
@@ -179,16 +342,6 @@ class LlmExtractionStore {
 
   /// Returns the stored entry for [topicId], or null if absent.
   LlmStoreEntry? get(int topicId) => _entries[topicId];
-
-  /// Returns true when a matching entry already exists, meaning we can skip the
-  /// LLM call.
-  bool isFresh(int topicId, String fingerprint, int promptVersion) {
-    final e = _entries[topicId];
-    return e != null &&
-        e.fingerprint == fingerprint &&
-        e.schemaVersion == schemaVersion &&
-        e.promptVersion == promptVersion;
-  }
 
   /// The stored entry for a store key: a bare topic id or
   /// `discord:<thread id>`. Null if absent or the key is neither.
@@ -204,16 +357,45 @@ class LlmExtractionStore {
   /// A Discord thread's stored entry, or null.
   LlmStoreEntry? getDiscord(String threadId) => _discordEntries[threadId];
 
-  /// [isFresh] for a store key.
-  bool isFreshKey(String key, String fingerprint, int promptVersion) {
+  /// Which clusters of the post saved under [key] are out of date.
+  ///
+  /// Every cluster is, when there is no saved answer, the post's
+  /// [fingerprint] or the shared version changed. Otherwise a cluster is out
+  /// of date when it has never been read, its version changed, it was read
+  /// before [rereadBefore] (or has no time), or — for `description` — the
+  /// summaries switch differs from [generateSummaries]. On a post whose saved
+  /// answer has no mods, every cluster but `mods` does not apply and is never
+  /// out of date.
+  StaleClusters staleClusters(
+    String key, {
+    required String fingerprint,
+    required SourceKind kind,
+    required bool generateSummaries,
+    DateTime? rereadBefore,
+  }) {
     final e = getKey(key);
-    return e != null &&
-        e.fingerprint == fingerprint &&
-        e.schemaVersion == schemaVersion &&
-        e.promptVersion == promptVersion;
+    if (e == null ||
+        e.postFingerprint != fingerprint ||
+        e.sharedVersion != LlmSharedVersion.forKind(kind)) {
+      return StaleClusters(LlmCluster.all);
+    }
+    final noMods = e.savedMods.isEmpty;
+    final stale = <LlmCluster>{};
+    for (final cluster in LlmCluster.values) {
+      if (noMods && cluster != LlmCluster.mods) continue;
+      final r = e.clusters[cluster];
+      if (r == null ||
+          r.version != cluster.version ||
+          (rereadBefore != null && r.answeredBefore(rereadBefore)) ||
+          (cluster == LlmCluster.description &&
+              (r.usesSummaries ?? false) != generateSummaries)) {
+        stale.add(cluster);
+      }
+    }
+    return StaleClusters(stale, noMods: noMods, savedCount: e.savedMods.length);
   }
 
-  /// [put] for a store key.
+  /// Saves [entry] under a store key: a bare topic id or `discord:<thread id>`.
   Future<void> putKey(String key, LlmStoreEntry entry) async {
     final topicId = int.tryParse(key);
     if (topicId != null) return put(topicId, entry);
@@ -224,45 +406,12 @@ class LlmExtractionStore {
     await _markDirty();
   }
 
-  /// Files an answer saved under [oldFingerprint] under [newFingerprint]
-  /// instead, when nothing else about it is out of date. Returns whether it
-  /// did. Lets the way a fingerprint is worked out change without paying for
-  /// every answer again, provided the input is still what was read.
-  Future<bool> moveFingerprint(
-    String key, {
-    required String oldFingerprint,
-    required String newFingerprint,
-    required int promptVersion,
-  }) async {
-    final e = getKey(key);
-    if (e == null ||
-        e.fingerprint != oldFingerprint ||
-        e.schemaVersion != schemaVersion ||
-        e.promptVersion != promptVersion) {
-      return false;
-    }
-    await putKey(
-        key,
-        LlmStoreEntry(
-          fingerprint: newFingerprint,
-          schemaVersion: e.schemaVersion,
-          promptVersion: e.promptVersion,
-          mods: e.mods,
-          isMod: e.isMod,
-          stats: e.stats,
-          model: e.model,
-          endpoint: e.endpoint,
-          answeredAt: e.answeredAt,
-        ));
-    return true;
-  }
-
   /// Gives each mod its own file where a mod and its add-on link one GitHub
   /// releases page ([withoutFilesGuessedForAnotherMod]), for answers saved
   /// before the release's archives were recorded. [forumCandidates] and
   /// [discordCandidates] are the download resolver's saved results for a
   /// post. Returns how many answers changed; they are saved before it returns.
-  /// No post is read again.
+  /// No post is read again, and every cluster record stays as it was.
   Future<int> useReleaseFiles({
     required List<DownloadCandidate>? Function(int topicId) forumCandidates,
     required List<DownloadCandidate>? Function(String threadId)
@@ -271,19 +420,10 @@ class LlmExtractionStore {
     LlmStoreEntry? fixed(LlmStoreEntry e, List<DownloadCandidate>? candidates) {
       final files = releaseFilesOf(candidates ?? const []);
       if (files.isEmpty) return null;
-      final mods = withoutFilesGuessedForAnotherMod(e.mods, releaseFiles: files);
-      if (identical(mods, e.mods)) return null;
-      return LlmStoreEntry(
-        fingerprint: e.fingerprint,
-        schemaVersion: e.schemaVersion,
-        promptVersion: e.promptVersion,
-        mods: mods,
-        isMod: e.isMod,
-        stats: e.stats,
-        model: e.model,
-        endpoint: e.endpoint,
-        answeredAt: e.answeredAt,
-      );
+      final mods =
+          withoutFilesGuessedForAnotherMod(e.savedMods, releaseFiles: files);
+      if (identical(mods, e.savedMods)) return null;
+      return e.copyWith(savedMods: mods);
     }
 
     var changed = 0;
@@ -357,6 +497,15 @@ class LlmExtractionStore {
       };
       final json = const JsonEncoder.withIndent('  ').convert(snapshot);
       await Directory(_dataPath).create(recursive: true);
+      if (_oldFormatOnDisk) {
+        final copy = File(p.join(_dataPath, oldFormatCopyName));
+        if (!copy.existsSync() && _file.existsSync()) {
+          await _file.copy(copy.path);
+          _log.info('Copied the LLM results in the old format to '
+              '${copy.path} before saving them in the new format.');
+        }
+        _oldFormatOnDisk = false;
+      }
       await _file.writeAsString(json);
       _dirtySinceFlush -= inSnapshot;
       _lastFlush = DateTime.now();
@@ -399,18 +548,9 @@ class LlmExtractionStore {
         return kept.isEmpty ? base : '$base?${kept.join('&')}';
       });
 
-  /// A fingerprint of the exact input, field list, and prompt version. Changing
-  /// any of these re-runs the topic.
-  static String computeFingerprint({
-    required String userPrompt,
-    required int promptVersion,
-    required List<String> fieldSet,
-  }) {
-    final canonical = [
-      'v$promptVersion',
-      'fields:${(fieldSet.toList()..sort()).join(',')}',
-      userPrompt,
-    ].join(' ');
-    return sha256.convert(utf8.encode(canonical)).toString();
-  }
+  /// A fingerprint of the user message sent to the model, and nothing else.
+  /// Versions are compared on their own (see [staleClusters]), so raising
+  /// one cluster's version does not make another out of date.
+  static String computeFingerprint(String userPrompt) =>
+      sha256.convert(utf8.encode(userPrompt)).toString();
 }

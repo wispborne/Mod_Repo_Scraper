@@ -186,8 +186,8 @@ String _bodyText(PublicMod mod, PublicModDetail detail, String name) {
   if (links.isNotEmpty) out.write('<p>${links.join(' · ')}</p>');
 
   for (final (heading, mods) in [
-    ('Requires', mod.needs),
-    ('Optional', detail.optionalNeeds ?? const <PublicNeededMod>[]),
+    ('Requires', mod.requirements?.requiredMods ?? const <PublicNeededMod>[]),
+    ('Optional', detail.requirements?.optionalMods ?? const <PublicNeededMod>[]),
   ]) {
     if (mods.isEmpty) continue;
     out.write('<h2>$heading</h2><ul>');
@@ -220,14 +220,14 @@ String _bodyText(PublicMod mod, PublicModDetail detail, String name) {
       final name = conflict.id == null
           ? words
           : '<a href="mods/${Uri.encodeComponent(conflict.id!)}/">$words</a>';
-      final kind = switch (conflict.kind) {
-        ConflictKind.technical => ' (incompatible, technical)',
-        ConflictKind.gameplay => ' (incompatible, gameplay)',
-        ConflictKind.withNotes => ' (compatible, with notes)',
-        ConflictKind.other => ' (other)',
+      final type = switch (conflict.type) {
+        ConflictType.technical => ' (incompatible, technical)',
+        ConflictType.gameplay => ' (incompatible, gameplay)',
+        ConflictType.withNotes => ' (compatible, with notes)',
+        ConflictType.other => ' (other)',
         null => '',
       };
-      out.write('<li>$name$kind: “${_escape(conflict.quote)}”</li>');
+      out.write('<li>$name$type: “${_escape(conflict.quote)}”</li>');
     }
 
     final own = [for (final c in conflicts) if (c.fromOtherMod != true) c];
@@ -264,7 +264,7 @@ String _bodyText(PublicMod mod, PublicModDetail detail, String name) {
 
 /// The words for the mod's first download, matching what its button says.
 String _downloadWords(PublicBestDownload download) {
-  if (download.kind == 'trios') return 'Install with TriOS';
+  if (download.type == 'trios') return 'Install with TriOS';
   return download.needsAnotherStep ? 'Download page' : 'Download';
 }
 

@@ -26,7 +26,9 @@ class CatalogExtras with CatalogExtrasMappable {
   /// have no entry.
   final Map<String, CatalogExtrasMod> mods;
 
-  static const int currentSchemaVersion = 1;
+  /// 2: `requirements`, `types`, `saveCompat`, each release's `updateNote`,
+  /// a conflict's `type` and an AI use's `isOptional`.
+  static const int currentSchemaVersion = 2;
 
   CatalogExtras({
     this.schemaVersion = currentSchemaVersion,
@@ -66,21 +68,17 @@ class CatalogExtrasMod with CatalogExtrasModMappable {
   /// Newest first.
   final List<ModRelease>? releases;
 
-  final List<PublicNeededMod>? needs;
-  final List<PublicNeededMod>? optionalNeeds;
+  /// `required` and `optional`, each entry with `via` and `oneOf` when set.
+  final PublicRequirements? requirements;
 
   /// Mods the author says conflict with this one.
   final List<PublicConflict>? conflicts;
 
-  final bool? isTool;
-  final bool? saveCompatible;
+  /// `mod`, `tool` or both. Left out when the LLM has not read the mod.
+  final List<String>? types;
 
-  final SaveAnswer? canAdd;
-  final SaveAnswer? canUpdate;
-  final SaveAnswer? canRemove;
-  final String? saveCompatibilityText;
-  final String? updateCompatibilityText;
-  final String? removalCompatibilityText;
+  /// `adding`, `removing` and `latestUpdateNote`, each `{quote, answer}`.
+  final PublicSaveCompat? saveCompat;
 
   /// Left out when the LLM has not checked the post. Empty when it checked
   /// the post and found no statement about AI use.
@@ -99,17 +97,10 @@ class CatalogExtrasMod with CatalogExtrasModMappable {
     this.editedOn,
     this.lastReleaseDate,
     this.releases,
-    this.needs,
-    this.optionalNeeds,
+    this.requirements,
     this.conflicts,
-    this.isTool,
-    this.saveCompatible,
-    this.canAdd,
-    this.canUpdate,
-    this.canRemove,
-    this.saveCompatibilityText,
-    this.updateCompatibilityText,
-    this.removalCompatibilityText,
+    this.types,
+    this.saveCompat,
     this.aiUse,
     this.sameNameMods,
     this.gallery,

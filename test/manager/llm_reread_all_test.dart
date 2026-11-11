@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/json_data_store.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/llm_client.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
@@ -91,19 +92,26 @@ void main() {
 
   Map<String, dynamic> llmCache() => jsonDecode(cacheFile().readAsStringSync()) as Map<String, dynamic>;
 
-  /// Sets each saved answer's time, or removes it when null.
+  /// Sets the time on every cluster of each saved answer, or removes it when
+  /// null.
   void setAnswerTimes(Map<String, DateTime?> times) {
     final cache = llmCache();
     for (final MapEntry(:key, :value) in times.entries) {
       final entry = cache[key] as Map<String, dynamic>;
-      if (value == null) {
-        entry.remove('answeredAt');
-      } else {
-        entry['answeredAt'] = value.toIso8601String();
+      for (final record in (entry['clusters'] as Map).values) {
+        if (value == null) {
+          (record as Map).remove('answeredAt');
+        } else {
+          (record as Map)['answeredAt'] = value.toIso8601String();
+        }
       }
     }
     cacheFile().writeAsStringSync(jsonEncode(cache));
   }
+
+  /// The time saved on one cluster of a saved answer.
+  String? answeredAt(String key, [String cluster = 'mods']) =>
+      (((llmCache()[key] as Map)['clusters'] as Map)[cluster] as Map?)?['answeredAt'] as String?;
 
   const allPosts = ['123', '456', 'discord:900', 'discord:901'];
 
@@ -113,7 +121,7 @@ void main() {
     final after = DateTime.now().toUtc().add(const Duration(seconds: 1));
 
     for (final key in allPosts) {
-      final saved = (llmCache()[key] as Map<String, dynamic>)['answeredAt'] as String?;
+      final saved = answeredAt(key);
       expect(saved, isNotNull, reason: key);
       final when = DateTime.parse(saved!);
       expect(when.isUtc, isTrue);
@@ -124,50 +132,53 @@ void main() {
   group('the answer time on a saved answer', () {
     Map<String, dynamic> oldEntry() => {
           'fingerprint': 'abc',
-          'schemaVersion': LlmExtractionStore.schemaVersion,
+          'schemaVersion': 6,
           'promptVersion': 7,
           'isMod': true,
           'mods': [],
         };
 
-    test('an answer saved before the field existed reads with no time, and writes none', () {
-      final entry = LlmStoreEntry.fromJson(oldEntry());
-      expect(entry.answeredAt, isNull);
-      expect(entry.fingerprint, 'abc');
-      expect(entry.toJson().containsKey('answeredAt'), isFalse);
+    test('an answer saved in the old format with no time reads with no time, and writes none', () {
+      final entry = LlmStoreEntry.fromSaved(oldEntry());
+      expect(entry.oldestAnswer, isNull);
+      expect(entry.postFingerprint, 'abc');
+      final clusters = entry.toJson()['clusters'] as Map;
+      expect(clusters.values.every((r) => !(r as Map).containsKey('answeredAt')), isTrue);
       expect(entry.answeredBefore(DateTime.utc(1970)), isTrue, reason: 'no time counts as the oldest');
     });
 
-    test('a time is written in UTC and read back', () {
-      final entry = LlmStoreEntry.fromJson({...oldEntry(), 'answeredAt': '2026-03-04T05:06:07.000Z'});
-      expect(entry.answeredAt, DateTime.utc(2026, 3, 4, 5, 6, 7));
-      expect(entry.toJson()['answeredAt'], '2026-03-04T05:06:07.000Z');
-      expect(entry.answeredBefore(DateTime.utc(2026, 3, 4, 5, 6, 8)), isTrue);
-      expect(entry.answeredBefore(DateTime.utc(2026, 3, 4, 5, 6, 7)), isFalse);
+    test("an old answer's time goes on every cluster", () {
+      final entry = LlmStoreEntry.fromSaved({...oldEntry(), 'answeredAt': '2026-03-04T05:06:07.000Z'});
+      expect(entry.oldestAnswer, DateTime.utc(2026, 3, 4, 5, 6, 7));
+      expect(entry.clusters.length, LlmCluster.values.length);
+      expect(entry.clusters.values.every((r) => r.version == 0), isTrue,
+          reason: 'every cluster of a converted answer is out of date');
     });
 
-    test('an old cache file loads as before', () async {
+    test('a time is written in UTC and read back', () {
+      final entry = LlmStoreEntry(
+        postFingerprint: 'abc',
+        sharedVersion: 1,
+        savedMods: const [],
+        clusters: {
+          for (final c in LlmCluster.values)
+            c: LlmClusterRecord(version: c.version, answeredAt: DateTime.utc(2026, 3, 4, 5, 6, 7)),
+        },
+      );
+      final json = entry.toJson();
+      expect(((json['clusters'] as Map)['mods'] as Map)['answeredAt'], '2026-03-04T05:06:07.000Z');
+      final back = LlmStoreEntry.fromSaved(json);
+      expect(back.oldestAnswer, DateTime.utc(2026, 3, 4, 5, 6, 7));
+      expect(back.answeredBefore(DateTime.utc(2026, 3, 4, 5, 6, 8)), isTrue);
+      expect(back.answeredBefore(DateTime.utc(2026, 3, 4, 5, 6, 7)), isFalse);
+    });
+
+    test('an old cache file loads, converted', () async {
       cacheFile().writeAsStringSync(jsonEncode({'123': oldEntry(), 'discord:900': oldEntry()}));
       final store = LlmExtractionStore(dir.path);
       await store.load();
-      expect(store.get(123)?.answeredAt, isNull);
-      expect(store.getDiscord('900')?.fingerprint, 'abc');
-    });
-
-    test('a moved answer keeps its time', () async {
-      final store = LlmExtractionStore(dir.path);
-      await store.putKey(
-          '123',
-          LlmStoreEntry(
-            fingerprint: 'old',
-            schemaVersion: LlmExtractionStore.schemaVersion,
-            promptVersion: 7,
-            mods: const [],
-            answeredAt: DateTime.utc(2025, 5, 5),
-          ));
-      expect(await store.moveFingerprint('123', oldFingerprint: 'old', newFingerprint: 'new', promptVersion: 7),
-          isTrue);
-      expect(store.get(123)?.answeredAt, DateTime.utc(2025, 5, 5));
+      expect(store.get(123)?.oldestAnswer, isNull);
+      expect(store.getDiscord('900')?.postFingerprint, 'abc');
     });
   });
 
@@ -180,7 +191,7 @@ void main() {
     await service(llm).runJob(JobRequest.llmCoveragePass(), reporter: RecordingRunReporter());
 
     expect(llm.prompts, hasLength(4));
-    expect(llmCache()['123'], isNot(contains('answeredAt')), reason: 'nothing was read, so nothing changed');
+    expect(answeredAt('123'), isNull, reason: 'nothing was read, so nothing changed');
   });
 
   test('All, under the call limit: every saved post is read once', () async {

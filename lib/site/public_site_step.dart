@@ -293,7 +293,7 @@ class PublicSiteStep {
     final file = File(p.join(outputPath, BundlePublisher.detailsFileName));
     if (!file.existsSync()) return null;
     try {
-      return ForumDataBundleMapper.fromJson(file.readAsStringSync());
+      return bundleFromJson(file.readAsStringSync());
     } catch (e) {
       _log.warning('Could not read ${file.path}, so the website was built '
           'without the forum data: $e');

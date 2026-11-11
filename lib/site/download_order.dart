@@ -71,14 +71,14 @@ bool goesStraightToAFile(PublicDownload download) =>
 
 /// True when this is a TriOS link, which installs the mod and everything it
 /// needs.
-bool isTriosLink(PublicDownload download) => download.kind == 'trios';
+bool isTriosLink(PublicDownload download) => download.type == 'trios';
 
 /// Where a download sits in the order. Lower comes first.
 int _rankOf(PublicDownload download) {
   if (isTriosLink(download)) return 0;
   final needsAnotherStep =
       download.needsAnotherStep && !_isUnfollowedShortLink(download) ? 2 : 0;
-  final isMirror = download.kind == 'mirror' ? 1 : 0;
+  final isMirror = download.type == 'mirror' ? 1 : 0;
   // 1, 2: straight to a file, download then mirror.
   // 3, 4: needs another step, download then mirror.
   return 1 + needsAnotherStep + isMirror;

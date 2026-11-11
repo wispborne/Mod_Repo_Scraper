@@ -186,9 +186,9 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = CatalogExtrasModMapper._());
       ModReleaseMapper.ensureInitialized();
-      PublicNeededModMapper.ensureInitialized();
+      PublicRequirementsMapper.ensureInitialized();
       PublicConflictMapper.ensureInitialized();
-      SaveAnswerMapper.ensureInitialized();
+      PublicSaveCompatMapper.ensureInitialized();
       LlmAiUseMapper.ensureInitialized();
       PublicSameNameModMapper.ensureInitialized();
       PublicImageMapper.ensureInitialized();
@@ -255,64 +255,25 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
     _$releases,
     opt: true,
   );
-  static List<PublicNeededMod>? _$needs(CatalogExtrasMod v) => v.needs;
-  static const Field<CatalogExtrasMod, List<PublicNeededMod>> _f$needs = Field(
-    'needs',
-    _$needs,
-    opt: true,
-  );
-  static List<PublicNeededMod>? _$optionalNeeds(CatalogExtrasMod v) =>
-      v.optionalNeeds;
-  static const Field<CatalogExtrasMod, List<PublicNeededMod>> _f$optionalNeeds =
-      Field('optionalNeeds', _$optionalNeeds, opt: true);
+  static PublicRequirements? _$requirements(CatalogExtrasMod v) =>
+      v.requirements;
+  static const Field<CatalogExtrasMod, PublicRequirements> _f$requirements =
+      Field('requirements', _$requirements, opt: true);
   static List<PublicConflict>? _$conflicts(CatalogExtrasMod v) => v.conflicts;
   static const Field<CatalogExtrasMod, List<PublicConflict>> _f$conflicts =
       Field('conflicts', _$conflicts, opt: true);
-  static bool? _$isTool(CatalogExtrasMod v) => v.isTool;
-  static const Field<CatalogExtrasMod, bool> _f$isTool = Field(
-    'isTool',
-    _$isTool,
+  static List<String>? _$types(CatalogExtrasMod v) => v.types;
+  static const Field<CatalogExtrasMod, List<String>> _f$types = Field(
+    'types',
+    _$types,
     opt: true,
   );
-  static bool? _$saveCompatible(CatalogExtrasMod v) => v.saveCompatible;
-  static const Field<CatalogExtrasMod, bool> _f$saveCompatible = Field(
-    'saveCompatible',
-    _$saveCompatible,
+  static PublicSaveCompat? _$saveCompat(CatalogExtrasMod v) => v.saveCompat;
+  static const Field<CatalogExtrasMod, PublicSaveCompat> _f$saveCompat = Field(
+    'saveCompat',
+    _$saveCompat,
     opt: true,
   );
-  static SaveAnswer? _$canAdd(CatalogExtrasMod v) => v.canAdd;
-  static const Field<CatalogExtrasMod, SaveAnswer> _f$canAdd = Field(
-    'canAdd',
-    _$canAdd,
-    opt: true,
-  );
-  static SaveAnswer? _$canUpdate(CatalogExtrasMod v) => v.canUpdate;
-  static const Field<CatalogExtrasMod, SaveAnswer> _f$canUpdate = Field(
-    'canUpdate',
-    _$canUpdate,
-    opt: true,
-  );
-  static SaveAnswer? _$canRemove(CatalogExtrasMod v) => v.canRemove;
-  static const Field<CatalogExtrasMod, SaveAnswer> _f$canRemove = Field(
-    'canRemove',
-    _$canRemove,
-    opt: true,
-  );
-  static String? _$saveCompatibilityText(CatalogExtrasMod v) =>
-      v.saveCompatibilityText;
-  static const Field<CatalogExtrasMod, String> _f$saveCompatibilityText = Field(
-    'saveCompatibilityText',
-    _$saveCompatibilityText,
-    opt: true,
-  );
-  static String? _$updateCompatibilityText(CatalogExtrasMod v) =>
-      v.updateCompatibilityText;
-  static const Field<CatalogExtrasMod, String> _f$updateCompatibilityText =
-      Field('updateCompatibilityText', _$updateCompatibilityText, opt: true);
-  static String? _$removalCompatibilityText(CatalogExtrasMod v) =>
-      v.removalCompatibilityText;
-  static const Field<CatalogExtrasMod, String> _f$removalCompatibilityText =
-      Field('removalCompatibilityText', _$removalCompatibilityText, opt: true);
   static LlmAiUse? _$aiUse(CatalogExtrasMod v) => v.aiUse;
   static const Field<CatalogExtrasMod, LlmAiUse> _f$aiUse = Field(
     'aiUse',
@@ -341,17 +302,10 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
     #editedOn: _f$editedOn,
     #lastReleaseDate: _f$lastReleaseDate,
     #releases: _f$releases,
-    #needs: _f$needs,
-    #optionalNeeds: _f$optionalNeeds,
+    #requirements: _f$requirements,
     #conflicts: _f$conflicts,
-    #isTool: _f$isTool,
-    #saveCompatible: _f$saveCompatible,
-    #canAdd: _f$canAdd,
-    #canUpdate: _f$canUpdate,
-    #canRemove: _f$canRemove,
-    #saveCompatibilityText: _f$saveCompatibilityText,
-    #updateCompatibilityText: _f$updateCompatibilityText,
-    #removalCompatibilityText: _f$removalCompatibilityText,
+    #types: _f$types,
+    #saveCompat: _f$saveCompat,
     #aiUse: _f$aiUse,
     #sameNameMods: _f$sameNameMods,
     #gallery: _f$gallery,
@@ -370,17 +324,10 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
       editedOn: data.dec(_f$editedOn),
       lastReleaseDate: data.dec(_f$lastReleaseDate),
       releases: data.dec(_f$releases),
-      needs: data.dec(_f$needs),
-      optionalNeeds: data.dec(_f$optionalNeeds),
+      requirements: data.dec(_f$requirements),
       conflicts: data.dec(_f$conflicts),
-      isTool: data.dec(_f$isTool),
-      saveCompatible: data.dec(_f$saveCompatible),
-      canAdd: data.dec(_f$canAdd),
-      canUpdate: data.dec(_f$canUpdate),
-      canRemove: data.dec(_f$canRemove),
-      saveCompatibilityText: data.dec(_f$saveCompatibilityText),
-      updateCompatibilityText: data.dec(_f$updateCompatibilityText),
-      removalCompatibilityText: data.dec(_f$removalCompatibilityText),
+      types: data.dec(_f$types),
+      saveCompat: data.dec(_f$saveCompat),
       aiUse: data.dec(_f$aiUse),
       sameNameMods: data.dec(_f$sameNameMods),
       gallery: data.dec(_f$gallery),
@@ -461,24 +408,17 @@ abstract class CatalogExtrasModCopyWith<$R, $In extends CatalogExtrasMod, $Out>
   get otherAuthorNames;
   ListCopyWith<$R, ModRelease, ModReleaseCopyWith<$R, ModRelease, ModRelease>>?
   get releases;
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >?
-  get needs;
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >?
-  get optionalNeeds;
+  PublicRequirementsCopyWith<$R, PublicRequirements, PublicRequirements>?
+  get requirements;
   ListCopyWith<
     $R,
     PublicConflict,
     PublicConflictCopyWith<$R, PublicConflict, PublicConflict>
   >?
   get conflicts;
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get types;
+  PublicSaveCompatCopyWith<$R, PublicSaveCompat, PublicSaveCompat>?
+  get saveCompat;
   LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse;
   ListCopyWith<
     $R,
@@ -502,17 +442,10 @@ abstract class CatalogExtrasModCopyWith<$R, $In extends CatalogExtrasMod, $Out>
     String? editedOn,
     DateTime? lastReleaseDate,
     List<ModRelease>? releases,
-    List<PublicNeededMod>? needs,
-    List<PublicNeededMod>? optionalNeeds,
+    PublicRequirements? requirements,
     List<PublicConflict>? conflicts,
-    bool? isTool,
-    bool? saveCompatible,
-    SaveAnswer? canAdd,
-    SaveAnswer? canUpdate,
-    SaveAnswer? canRemove,
-    String? saveCompatibilityText,
-    String? updateCompatibilityText,
-    String? removalCompatibilityText,
+    List<String>? types,
+    PublicSaveCompat? saveCompat,
     LlmAiUse? aiUse,
     List<PublicSameNameMod>? sameNameMods,
     List<PublicImage>? gallery,
@@ -572,31 +505,9 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
         )
       : null;
   @override
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >?
-  get needs => $value.needs != null
-      ? ListCopyWith(
-          $value.needs!,
-          (v, t) => v.copyWith.$chain(t),
-          (v) => call(needs: v),
-        )
-      : null;
-  @override
-  ListCopyWith<
-    $R,
-    PublicNeededMod,
-    PublicNeededModCopyWith<$R, PublicNeededMod, PublicNeededMod>
-  >?
-  get optionalNeeds => $value.optionalNeeds != null
-      ? ListCopyWith(
-          $value.optionalNeeds!,
-          (v, t) => v.copyWith.$chain(t),
-          (v) => call(optionalNeeds: v),
-        )
-      : null;
+  PublicRequirementsCopyWith<$R, PublicRequirements, PublicRequirements>?
+  get requirements =>
+      $value.requirements?.copyWith.$chain((v) => call(requirements: v));
   @override
   ListCopyWith<
     $R,
@@ -610,6 +521,19 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
           (v) => call(conflicts: v),
         )
       : null;
+  @override
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>? get types =>
+      $value.types != null
+      ? ListCopyWith(
+          $value.types!,
+          (v, t) => ObjectCopyWith(v, $identity, t),
+          (v) => call(types: v),
+        )
+      : null;
+  @override
+  PublicSaveCompatCopyWith<$R, PublicSaveCompat, PublicSaveCompat>?
+  get saveCompat =>
+      $value.saveCompat?.copyWith.$chain((v) => call(saveCompat: v));
   @override
   LlmAiUseCopyWith<$R, LlmAiUse, LlmAiUse>? get aiUse =>
       $value.aiUse?.copyWith.$chain((v) => call(aiUse: v));
@@ -650,17 +574,10 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
     Object? editedOn = $none,
     Object? lastReleaseDate = $none,
     Object? releases = $none,
-    Object? needs = $none,
-    Object? optionalNeeds = $none,
+    Object? requirements = $none,
     Object? conflicts = $none,
-    Object? isTool = $none,
-    Object? saveCompatible = $none,
-    Object? canAdd = $none,
-    Object? canUpdate = $none,
-    Object? canRemove = $none,
-    Object? saveCompatibilityText = $none,
-    Object? updateCompatibilityText = $none,
-    Object? removalCompatibilityText = $none,
+    Object? types = $none,
+    Object? saveCompat = $none,
     Object? aiUse = $none,
     Object? sameNameMods = $none,
     Object? gallery = $none,
@@ -675,20 +592,10 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
       if (editedOn != $none) #editedOn: editedOn,
       if (lastReleaseDate != $none) #lastReleaseDate: lastReleaseDate,
       if (releases != $none) #releases: releases,
-      if (needs != $none) #needs: needs,
-      if (optionalNeeds != $none) #optionalNeeds: optionalNeeds,
+      if (requirements != $none) #requirements: requirements,
       if (conflicts != $none) #conflicts: conflicts,
-      if (isTool != $none) #isTool: isTool,
-      if (saveCompatible != $none) #saveCompatible: saveCompatible,
-      if (canAdd != $none) #canAdd: canAdd,
-      if (canUpdate != $none) #canUpdate: canUpdate,
-      if (canRemove != $none) #canRemove: canRemove,
-      if (saveCompatibilityText != $none)
-        #saveCompatibilityText: saveCompatibilityText,
-      if (updateCompatibilityText != $none)
-        #updateCompatibilityText: updateCompatibilityText,
-      if (removalCompatibilityText != $none)
-        #removalCompatibilityText: removalCompatibilityText,
+      if (types != $none) #types: types,
+      if (saveCompat != $none) #saveCompat: saveCompat,
       if (aiUse != $none) #aiUse: aiUse,
       if (sameNameMods != $none) #sameNameMods: sameNameMods,
       if (gallery != $none) #gallery: gallery,
@@ -705,26 +612,10 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
     editedOn: data.get(#editedOn, or: $value.editedOn),
     lastReleaseDate: data.get(#lastReleaseDate, or: $value.lastReleaseDate),
     releases: data.get(#releases, or: $value.releases),
-    needs: data.get(#needs, or: $value.needs),
-    optionalNeeds: data.get(#optionalNeeds, or: $value.optionalNeeds),
+    requirements: data.get(#requirements, or: $value.requirements),
     conflicts: data.get(#conflicts, or: $value.conflicts),
-    isTool: data.get(#isTool, or: $value.isTool),
-    saveCompatible: data.get(#saveCompatible, or: $value.saveCompatible),
-    canAdd: data.get(#canAdd, or: $value.canAdd),
-    canUpdate: data.get(#canUpdate, or: $value.canUpdate),
-    canRemove: data.get(#canRemove, or: $value.canRemove),
-    saveCompatibilityText: data.get(
-      #saveCompatibilityText,
-      or: $value.saveCompatibilityText,
-    ),
-    updateCompatibilityText: data.get(
-      #updateCompatibilityText,
-      or: $value.updateCompatibilityText,
-    ),
-    removalCompatibilityText: data.get(
-      #removalCompatibilityText,
-      or: $value.removalCompatibilityText,
-    ),
+    types: data.get(#types, or: $value.types),
+    saveCompat: data.get(#saveCompat, or: $value.saveCompat),
     aiUse: data.get(#aiUse, or: $value.aiUse),
     sameNameMods: data.get(#sameNameMods, or: $value.sameNameMods),
     gallery: data.get(#gallery, or: $value.gallery),

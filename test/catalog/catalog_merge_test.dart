@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mod_repo_scraper/bot/scraper/qb/json_data_store.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_summary.dart';
@@ -46,15 +47,15 @@ Future<void> _writeQbStore(String dir, {required bool llmOn}) async {
   ));
 
   final llm = LlmExtractionStore(dir, flushEveryN: 1000);
-  await llm.put(3, LlmStoreEntry(fingerprint: 'x', schemaVersion: LlmExtractionStore.schemaVersion, promptVersion: 1, mods: const [], isMod: false));
+  await llm.put(3, LlmStoreEntry(postFingerprint: 'x', sharedVersion: 1, savedMods: const [], isRelease: false, clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)}));
   if (llmOn) {
     await llm.put(
       hartley.topicId,
       LlmStoreEntry(
-        fingerprint: 'x',
-        schemaVersion: LlmExtractionStore.schemaVersion,
-        promptVersion: 1,
-        mods: [for (final m in fixture['llmMods'] as List) LlmModMapper.fromMap(m as Map<String, dynamic>)],
+        postFingerprint: 'x',
+        sharedVersion: 1,
+        savedMods: [for (final m in fixture['llmMods'] as List) LlmModMapper.fromMap(m as Map<String, dynamic>)],
+        clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)},
       ),
     );
   }

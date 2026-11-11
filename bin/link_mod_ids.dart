@@ -45,7 +45,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   final bundleFile = File(p.join(outputsPath, 'forum-data-bundle.json'));
-  final bundle = bundleFile.existsSync() ? ForumDataBundleMapper.fromJson(bundleFile.readAsStringSync()) : null;
+  final bundle = bundleFile.existsSync() ? bundleFromJson(bundleFile.readAsStringSync()) : null;
   if (bundle == null) {
     stdout.writeln('No forum-data-bundle.json in $outputsPath. Mods on shared topics will be '
         'linked to the topic only, without the LLM name that tells them apart.');

@@ -250,14 +250,10 @@ void main() {
             thread(topicId: 36143, llmMods: [
               LlmMod(
                 name: 'Extra Systems Reloaded',
-                descriptionAnchors: LlmDescriptionAnchors(
-                    startsWith: opening, endsWith: ending),
-                extras: LlmExtras(
-                  summary: LlmModSummary(
+                description: LlmDescription(startsWith: opening, endsWith: ending, summary: LlmModSummary(
                     sentence: aiSentence,
                     paragraph: aiParagraph,
-                  ),
-                ),
+                  )),
               ),
             ]),
           ],
@@ -284,7 +280,7 @@ void main() {
 
     for (final anchors in [
       null,
-      LlmDescriptionAnchors(
+      (
         startsWith: 'Words nobody wrote here',
         endsWith: 'Another invented ending',
       ),
@@ -299,8 +295,9 @@ void main() {
               thread(llmMods: [
                 LlmMod(
                   name: 'Nexerelin',
-                  descriptionAnchors: anchors,
-                  extras: LlmExtras(
+                  description: LlmDescription(
+                    startsWith: anchors?.startsWith,
+                    endsWith: anchors?.endsWith,
                     summary: LlmModSummary(
                       sentence: 'Adds diplomacy.',
                       paragraph: 'Adds diplomacy and invasions.',
@@ -404,7 +401,7 @@ void main() {
           mods: [forumMod()],
           bundle: bundleOf(index: [
             thread(llmMods: [
-              LlmMod(name: 'Nexerelin', extras: LlmExtras(aiUse: aiUse)),
+              LlmMod(name: 'Nexerelin', aiUse: aiUse),
             ]),
           ]),
         );
@@ -420,7 +417,7 @@ void main() {
             area: AiUseArea.portraits,
             how: AiUseHow.generated,
             extent: AiUseExtent.some,
-            optional: true,
+            isOptional: true,
           ),
           LlmAiUseEntry(area: AiUseArea.code, how: AiUseHow.assisted),
           LlmAiUseEntry(
@@ -439,7 +436,7 @@ void main() {
         {'area': 'code', 'how': 'assisted'},
         {'area': 'music', 'how': 'generated', 'extent': 'all'},
         {'area': 'portraits', 'how': 'edited'},
-        {'area': 'portraits', 'how': 'generated', 'optional': true},
+        {'area': 'portraits', 'how': 'generated', 'isOptional': true},
       ], reason: 'the filter reads how and optional, and the amount only when '
           'AI did all of that part');
       expect(data.details.values.single.aiUse, aiUse,
@@ -486,12 +483,12 @@ void main() {
           forumMod(name: 'MOSS').copyWith(categories: ['Faction Mods']),
         ],
         bundle: bundleOf(index: [
-          thread(llmMods: [LlmMod(name: 'MOSS', isTool: true)]),
+          thread(llmMods: [LlmMod(name: 'MOSS', types: [LlmModType.tool])]),
         ]),
       );
 
       final mod = data.list.mods.single;
-      expect(mod.isTool, isTrue);
+      expect(mod.types, [LlmModType.tool]);
       expect(mod.categories, ['Factions', 'Utilities'],
           reason: 'the sources filed it elsewhere; it is added to Utilities '
               'beside the mod managers the forum shelves there, and keeps '
@@ -507,10 +504,10 @@ void main() {
       );
 
       final mod = data.list.mods.single;
-      expect(mod.isTool, isNull);
-      expect(mod.toMap().containsKey('isTool'), isFalse,
-          reason: 'mods.json is fetched whole, so a field every mod would '
-              'carry as false is not written');
+      expect(mod.types, isNull);
+      expect(mod.toMap().containsKey('types'), isFalse,
+          reason: 'mods.json is fetched whole, so a field nearly every mod '
+              'would carry as ["mod"] is not written');
       expect(mod.categories, ['Factions']);
     });
   });
@@ -593,14 +590,14 @@ void main() {
           thread(topicId: 2, title: 'Addon Mod', llmMods: [
             LlmMod(
               name: 'Addon Mod',
-              extras: LlmExtras(needs: ['Sea of Stars']),
+              requirements: LlmRequirements(required: ['Sea of Stars']),
             ),
           ]),
         ]),
       );
       final addon = data.details.values
           .firstWhere((d) => d.listing.name == 'Addon Mod');
-      expect(addon.listing.needs.map((n) => n.name), contains('Sea of Stars'));
+      expect(addon.listing.requirements?.requiredMods.map((n) => n.name), contains('Sea of Stars'));
     });
   });
 
@@ -919,7 +916,7 @@ void main() {
       ],
       bundle: bundleOf(index: [
         thread(
-            llmMods: [LlmMod(name: 'Nexerelin', image: 'ext:https://x/l.png')]),
+            llmMods: [LlmMod(name: 'Nexerelin', imageUrl: 'ext:https://x/l.png')]),
       ], details: {
         '9175': postOf('<p>Look</p>', avatarPath: 'avatars/histidine.png'),
       }),
@@ -934,7 +931,7 @@ void main() {
       mods: [forumMod()],
       bundle: bundleOf(index: [
         thread(
-            llmMods: [LlmMod(name: 'Nexerelin', image: 'ext:https://x/l.png')]),
+            llmMods: [LlmMod(name: 'Nexerelin', imageUrl: 'ext:https://x/l.png')]),
       ], details: {
         '9175': postOf('<p>Look</p>', avatarPath: 'avatars/histidine.png'),
       }),
@@ -989,7 +986,7 @@ void main() {
       final data = buildFrom(
         mods: [announced()],
         bundle: bundleOf(index: [
-          thread(llmMods: [LlmMod(name: 'Nexerelin', image: 'ext:https://i.imgur.com/second.png')]),
+          thread(llmMods: [LlmMod(name: 'Nexerelin', imageUrl: 'ext:https://i.imgur.com/second.png')]),
         ], details: {
           '9175': postOf('<p>Look</p>', images: postPictures),
         }),
@@ -1001,7 +998,7 @@ void main() {
       final data = buildFrom(
         mods: [announced()],
         bundle: bundleOf(index: [
-          thread(llmMods: [LlmMod(name: 'Nexerelin', image: 'ext:$discordIcon')]),
+          thread(llmMods: [LlmMod(name: 'Nexerelin', imageUrl: 'ext:$discordIcon')]),
         ], details: {
           '9175': postOf('<p>Look</p>', images: postPictures),
         }),
@@ -1089,7 +1086,7 @@ void main() {
       final data = buildFrom(
         mods: [forumMod()],
         bundle: bundleOf(index: [
-          thread(llmMods: [LlmMod(name: 'Nexerelin', image: 'ext:$banner')]),
+          thread(llmMods: [LlmMod(name: 'Nexerelin', imageUrl: 'ext:$banner')]),
         ], details: {
           '9175': postOf('<p>Look</p>', images: postPictures),
         }),
@@ -1120,7 +1117,7 @@ void main() {
       final data = buildFrom(
         mods: [announced()],
         bundle: bundleOf(index: [
-          thread(llmMods: [LlmMod(name: 'Nexerelin', image: 'ext:$banner')]),
+          thread(llmMods: [LlmMod(name: 'Nexerelin', imageUrl: 'ext:$banner')]),
         ], details: {
           '9175': postOf('<p>Look</p>', images: postPictures, avatarPath: 'avatars/histidine.png'),
         }),
@@ -1151,9 +1148,7 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(
-              summary: LlmModSummary(sentence: 'Adds diplomacy and invasions.'),
-            ),
+            description: LlmDescription(summary: LlmModSummary(sentence: 'Adds diplomacy and invasions.')),
           ),
         ]),
       ]),
@@ -1174,17 +1169,17 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(needs: const ['LazyLib', 'Kadur Remnant']),
+            requirements: LlmRequirements(required: const ['LazyLib', 'Kadur Remnant']),
           ),
         ]),
       ]),
     );
 
     final nexerelin = data.list.mods.firstWhere((m) => m.id == 'nexerelin');
-    expect(nexerelin.needs.map((n) => n.name), ['LazyLib', 'Kadur Remnant']);
-    expect(nexerelin.needs.first.id, 'lazylib',
+    expect(nexerelin.requirements!.requiredMods.map((n) => n.name), ['LazyLib', 'Kadur Remnant']);
+    expect(nexerelin.requirements!.requiredMods.first.id, 'lazylib',
         reason: 'a mod we have a page for becomes a link');
-    expect(nexerelin.needs.last.id, isNull,
+    expect(nexerelin.requirements!.requiredMods.last.id, isNull,
         reason: 'a mod we do not publish is still worth naming');
   });
 
@@ -1195,13 +1190,13 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(needs: const ['Nexerelin', 'LazyLib']),
+            requirements: LlmRequirements(required: const ['Nexerelin', 'LazyLib']),
           ),
         ]),
       ]),
     );
 
-    expect(data.list.mods.single.needs.map((n) => n.name), ['LazyLib']);
+    expect(data.list.mods.single.requirements?.requiredMods.map((n) => n.name), ['LazyLib']);
   });
 
   test('a mod named twice is only needed once', () {
@@ -1214,13 +1209,13 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(needs: const ['LazyLib', 'lazylib v3.0']),
+            requirements: LlmRequirements(required: const ['LazyLib', 'lazylib v3.0']),
           ),
         ]),
       ]),
     );
 
-    expect(data.list.mods.firstWhere((m) => m.id == 'nexerelin').needs,
+    expect(data.list.mods.firstWhere((m) => m.id == 'nexerelin').requirements?.requiredMods,
         hasLength(1));
   });
 
@@ -1236,7 +1231,7 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(needs: const ['Lazy Lib', 'IndEvo', 'Kadur']),
+            requirements: LlmRequirements(required: const ['Lazy Lib', 'IndEvo', 'Kadur']),
           ),
         ]),
         thread(
@@ -1250,9 +1245,9 @@ void main() {
     );
 
     final nexerelin = data.list.mods.firstWhere((m) => m.id == 'nexerelin');
-    expect(nexerelin.needs.map((n) => n.id),
+    expect(nexerelin.requirements!.requiredMods.map((n) => n.id),
         ['lazylib', 'industrial-evolution', null]);
-    expect(nexerelin.needs.first.name, 'LazyLib',
+    expect(nexerelin.requirements!.requiredMods.first.name, 'LazyLib',
         reason: 'the site calls a mod it has by its own name');
     expect(data.unmatchedNeeds.values.map((n) => n.written), ['Kadur']);
   });
@@ -1268,19 +1263,16 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(
-              needs: const ['LazyLib'],
-              optionalNeeds: const ['Graphics Lib', 'lazylib', 'Kadur Remnant'],
-            ),
+            requirements: LlmRequirements(required: const ['LazyLib'], optional: const ['Graphics Lib', 'lazylib', 'Kadur Remnant']),
           ),
         ]),
       ]),
     );
 
     final page = data.details['nexerelin']!;
-    expect(page.optionalNeeds!.map((n) => (n.name, n.id)),
+    expect(page.requirements?.optional!.map((n) => (n.name, n.id)),
         [('GraphicsLib', 'graphicslib'), ('Kadur Remnant', null)]);
-    expect(page.listing.needs.map((n) => n.id), ['lazylib']);
+    expect(page.listing.requirements?.requiredMods.map((n) => n.id), ['lazylib']);
     expect(jsonEncode(data.list.mods.firstWhere((m) => m.id == 'nexerelin').toMap()),
         isNot(contains('optional')),
         reason: 'mods.json lists only what a mod cannot run without');
@@ -1311,20 +1303,18 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(
-              needs: const ['Magiclib/lazylib', 'Armaa OR strikecraft standalone'],
-              conflicts: [
+            requirements: LlmRequirements(required: const ['Magiclib/lazylib', 'Armaa OR strikecraft standalone']),
+            conflicts: [
                 LlmConflict(
                     name: 'ORIGINAL OR EXPANDED UNSC MOD', quote: 'Not compatible with the UNSC mods.'),
               ],
-            ),
           ),
         ]),
       ]),
     );
 
     final nexerelin = data.details['nexerelin']!;
-    expect(nexerelin.listing.needs.map((n) => (n.id, n.oneOf)), [
+    expect(nexerelin.listing.requirements?.requiredMods.map((n) => (n.id, n.oneOf)), [
       ('magiclib', null),
       ('lazylib', null),
       ('arma-armatura', 1),
@@ -1348,29 +1338,29 @@ void main() {
         thread(topicId: 33870, title: 'Fast Rendering', llmMods: [
           LlmMod(
             name: 'Fast Rendering',
-            extras: LlmExtras(conflicts: [
+            conflicts: [
               LlmConflict(
                   name: 'Particle Engine',
                   quote: 'Particle Engine may rarely crash in very large battles.',
-                  kind: ConflictKind.withNotes),
+                  type: ConflictType.withNotes),
               LlmConflict(name: 'BoxUtil', quote: 'BoxUtil versions 1.6.0 and later'),
               LlmConflict(name: 'Fast Rendering', quote: 'Fast Rendering'),
               LlmConflict(
                   name: 'Epta',
                   quote: 'Epta crashes the game.',
-                  kind: ConflictKind.technical),
-            ]),
+                  type: ConflictType.technical),
+            ],
           ),
         ]),
       ]),
     );
 
     final page = data.details['fast-rendering']!;
-    expect(page.conflicts!.map((c) => (c.name, c.id, c.quote, c.kind)), [
-      ('Epta', null, 'Epta crashes the game.', ConflictKind.technical),
+    expect(page.conflicts!.map((c) => (c.name, c.id, c.quote, c.type)), [
+      ('Epta', null, 'Epta crashes the game.', ConflictType.technical),
       ('Particle Engine', 'particle-engine',
           'Particle Engine may rarely crash in very large battles.',
-          ConflictKind.withNotes),
+          ConflictType.withNotes),
       ('BoxUtil', null, 'BoxUtil versions 1.6.0 and later', null),
     ], reason: 'a mod never conflicts with itself, and incompatible mods come first');
     expect(jsonEncode(data.list.mods.firstWhere((m) => m.id == 'fast-rendering').toMap()),
@@ -1390,11 +1380,11 @@ void main() {
         thread(topicId: 33870, title: 'Fast Rendering', llmMods: [
           LlmMod(
             name: 'Fast Rendering',
-            extras: LlmExtras(conflicts: [
+            conflicts: [
               LlmConflict(
                   name: 'Particle Engine',
                   quote: 'Particle Engine may rarely crash in very large battles.'),
-            ]),
+            ],
           ),
         ]),
       ]),
@@ -1423,31 +1413,31 @@ void main() {
         thread(topicId: 1, title: 'Strikecraft Standalone', llmMods: [
           LlmMod(
             name: 'Strikecraft Standalone',
-            extras: LlmExtras(conflicts: [
+            conflicts: [
               LlmConflict(
                   name: 'Arma Armatura',
                   quote: 'Do NOT run this mod alongside Arma Armatura.',
-                  kind: ConflictKind.technical),
+                  type: ConflictType.technical),
               LlmConflict(
                   name: 'Particle Engine',
                   quote: 'Particle Engine may rarely crash.',
-                  kind: ConflictKind.withNotes),
+                  type: ConflictType.withNotes),
               LlmConflict(
                   name: 'Epta',
                   quote: 'Epta and this add the same fighters.',
-                  kind: ConflictKind.gameplay),
-            ]),
+                  type: ConflictType.gameplay),
+            ],
           ),
         ]),
         thread(topicId: 4, title: 'Epta', llmMods: [
           LlmMod(
             name: 'Epta',
-            extras: LlmExtras(conflicts: [
+            conflicts: [
               LlmConflict(
                   name: 'Strikecraft Standalone',
                   quote: 'Use Epta or Strikecraft Standalone, not both.',
-                  kind: ConflictKind.gameplay),
-            ]),
+                  type: ConflictType.gameplay),
+            ],
           ),
         ]),
       ]),
@@ -1455,10 +1445,10 @@ void main() {
 
     expect(
         data.details['arma-armatura']!.conflicts!
-            .map((c) => (c.name, c.id, c.quote, c.kind, c.fromOtherMod)),
+            .map((c) => (c.name, c.id, c.quote, c.type, c.fromOtherMod)),
         [
           ('Strikecraft Standalone', 'strikecraft-standalone',
-              'Do NOT run this mod alongside Arma Armatura.', ConflictKind.technical, true),
+              'Do NOT run this mod alongside Arma Armatura.', ConflictType.technical, true),
         ],
         reason: "Strikecraft's post names the conflict. Arma Armatura's post does not.");
     expect(data.details['particle-engine']!.conflicts, isNull,
@@ -1489,41 +1479,38 @@ void main() {
         thread(topicId: 1, title: 'Ship Pack', llmMods: [
           LlmMod(
             name: 'Ship Pack',
-            extras: LlmExtras(
-              needs: const ['MagicLib'],
-              optionalNeeds: const ['LazyLib', 'Kadur Remnant'],
-            ),
+            requirements: LlmRequirements(required: const ['MagicLib'], optional: const ['LazyLib', 'Kadur Remnant']),
           ),
         ]),
         thread(topicId: 2, title: 'MagicLib', llmMods: [
-          LlmMod(name: 'MagicLib', extras: LlmExtras(needs: const ['LazyLib', 'Some Old Lib'])),
+          LlmMod(name: 'MagicLib', requirements: LlmRequirements(required: const ['LazyLib', 'Some Old Lib'])),
         ]),
         // A loop back to MagicLib, and back to the mod itself, ends.
         thread(topicId: 3, title: 'LazyLib', llmMods: [
-          LlmMod(name: 'LazyLib', extras: LlmExtras(needs: const ['GraphicsLib', 'MagicLib'])),
+          LlmMod(name: 'LazyLib', requirements: LlmRequirements(required: const ['GraphicsLib', 'MagicLib'])),
         ]),
         thread(topicId: 4, title: 'GraphicsLib', llmMods: [
-          LlmMod(name: 'GraphicsLib', extras: LlmExtras(needs: const ['Ship Pack'])),
+          LlmMod(name: 'GraphicsLib', requirements: LlmRequirements(required: const ['Ship Pack'])),
         ]),
       ]),
     );
 
     final page = data.details['ship-pack']!;
-    expect(page.listing.needs.map((n) => (n.name, n.id, n.via)), [
+    expect(page.listing.requirements?.requiredMods.map((n) => (n.name, n.id, n.via)), [
       ('MagicLib', 'magiclib', null),
       ('LazyLib', 'lazylib', 'MagicLib'),
       ('Some Old Lib', null, 'MagicLib'),
       ('GraphicsLib', 'graphicslib', 'LazyLib'),
     ]);
-    expect(data.list.mods.firstWhere((m) => m.id == 'ship-pack').needs,
+    expect(data.list.mods.firstWhere((m) => m.id == 'ship-pack').requirements?.requiredMods,
         hasLength(4), reason: 'mods.json carries the same list');
-    expect(page.optionalNeeds!.map((n) => n.name), ['Kadur Remnant'],
+    expect(page.requirements?.optional!.map((n) => n.name), ['Kadur Remnant'],
         reason: 'a mod is never both required and optional');
 
     final magicLib = data.details['magiclib']!.listing;
-    expect(magicLib.needs.map((n) => n.name),
+    expect(magicLib.requirements!.requiredMods.map((n) => n.name),
         ['LazyLib', 'Some Old Lib', 'GraphicsLib', 'Ship Pack']);
-    expect(magicLib.needs.map((n) => n.id), isNot(contains('magiclib')),
+    expect(magicLib.requirements!.requiredMods.map((n) => n.id), isNot(contains('magiclib')),
         reason: 'a mod never needs itself');
   });
 
@@ -1539,7 +1526,7 @@ void main() {
             topicId: topic,
             title: 'Mod $topic',
             llmMods: [
-              LlmMod(name: 'Mod $topic', extras: LlmExtras(needs: const ['LazyLib'])),
+              LlmMod(name: 'Mod $topic', requirements: LlmRequirements(required: const ['LazyLib'])),
             ],
           ),
       ]),
@@ -1591,17 +1578,17 @@ void main() {
             downloads: [
               LlmDownload(
                 url: 'https://www.mediafire.com/file/abc/Nexerelin.zip',
-                kind: LlmDownloadKind.mirror,
+                type: LlmDownloadType.mirror,
                 requiresManualStep: true,
               ),
               LlmDownload(
                 url: 'https://github.com/x/y/releases/download/v1/z.zip',
                 resolvedDirectUrl: 'https://cdn.example.com/z.zip',
-                kind: LlmDownloadKind.direct,
+                type: LlmDownloadType.direct,
               ),
               LlmDownload(
                 url: 'https://trilink.wispborne.com/open.html?mod=%7B%7D',
-                kind: LlmDownloadKind.trios,
+                type: LlmDownloadType.trios,
                 requiresManualStep: true,
               ),
             ],
@@ -1611,18 +1598,18 @@ void main() {
     );
 
     final mod = data.list.mods.single;
-    expect(mod.bestDownload?.kind, 'trios',
+    expect(mod.bestDownload?.type, 'trios',
         reason:
             'a TriOS link installs what the mod needs as well, so it leads');
     expect(mod.bestDownload?.needsAnotherStep, isFalse,
         reason: 'opening a TriOS link is the step, so it never counts as one');
     expect(mod.plainDownload?.url, 'https://cdn.example.com/z.zip',
         reason: 'a reader who does not use TriOS gets the best plain file');
-    expect(mod.plainDownload?.kind, 'direct');
+    expect(mod.plainDownload?.type, 'direct');
     expect(mod.downloadCount, 3);
 
     expect(
-      data.details['nexerelin']!.downloads.map((d) => d.kind),
+      data.details['nexerelin']!.downloads.map((d) => d.type),
       ['trios', 'direct', 'mirror'],
       reason: 'the page for the mod lists them best first as well',
     );
@@ -1640,7 +1627,7 @@ void main() {
               LlmDownload(
                 url: 'https://github.com/x/y/releases/tag/v1',
                 resolvedDirectUrl: 'https://cdn.example.com/z.zip',
-                kind: LlmDownloadKind.direct,
+                type: LlmDownloadType.direct,
               ),
             ],
           ),
@@ -1664,7 +1651,7 @@ void main() {
             downloads: [
               LlmDownload(
                 url: 'https://www.mediafire.com/file/abc/Nexerelin.zip',
-                kind: LlmDownloadKind.direct,
+                type: LlmDownloadType.direct,
                 requiresManualStep: true,
               ),
             ],
@@ -1769,12 +1756,8 @@ void main() {
                 sourceHost: 'GitHub',
               ),
             ],
-            extras: LlmExtras(
-              version: '0.12.2',
-              license: 'CC BY-NC-SA 4.0',
-              sourceCode: 'https://github.com/Histidine91/Nexerelin',
-              saveCompatibility: 'Requires a new game.',
-              updateNotes: [
+            release: LlmRelease(version: '0.12.2', changelog: LlmChangelog(entries: {'0.12.2': 'Fixed a crash.'})),
+            saveCompat: LlmSaveCompat(adding: LlmSaveAnswer(quote: 'Requires a new game.'), removing: LlmSaveAnswer(quote: 'Cannot be removed.', answer: SaveAnswer.no), updateNotes: [
                 // About an old release: stays off the page.
                 LlmUpdateNote(
                     version: '0.11.0',
@@ -1785,11 +1768,8 @@ void main() {
                     version: 'v0.12.2',
                     quote: 'Not save compatible with 0.11.',
                     answer: SaveAnswer.no),
-              ],
-              removalCompatibility: 'Cannot be removed.',
-              canRemove: SaveAnswer.no,
-              changelog: LlmChangelog(entries: {'0.12.2': 'Fixed a crash.'}),
-            ),
+              ]),
+            sourceCode: LlmSourceCode(url: 'https://github.com/Histidine91/Nexerelin', license: 'CC BY-NC-SA 4.0'),
           ),
         ]),
       ]),
@@ -1801,20 +1781,22 @@ void main() {
     expect(mod.gameVersion, '0.98a');
     expect(mod.hasDirectDownload, isTrue);
     expect(mod.sourceIsPublic, isTrue);
-    expect(mod.saveCompatible, isFalse);
+    expect(mod.saveCompat?.adding?.answer, SaveAnswer.no);
+    expect(mod.saveCompat?.adding?.quote, isNull,
+        reason: 'mods.json carries only the short answer');
 
     final detail = data.details['nexerelin']!;
     expect(detail.license, 'CC BY-NC-SA 4.0');
     expect(detail.changelog, {'0.12.2': 'Fixed a crash.'});
-    expect(detail.saveCompatibilityText, 'Requires a new game.');
+    expect(detail.saveCompat?.adding?.quote, 'Requires a new game.');
     // Only the note for the version the mod is on now; the one about 0.11.0
     // stays off the page.
-    expect(detail.updateCompatibilityText, 'Not save compatible with 0.11.');
-    expect(detail.removalCompatibilityText, 'Cannot be removed.');
+    expect(detail.saveCompat?.latestUpdateNote?.quote, 'Not save compatible with 0.11.');
+    expect(detail.saveCompat?.removing?.quote, 'Cannot be removed.');
     // No short answer on adding was read, so it comes from the words.
-    expect(detail.canAdd, SaveAnswer.no);
-    expect(detail.canUpdate, SaveAnswer.no);
-    expect(detail.canRemove, SaveAnswer.no);
+    expect(detail.saveCompat?.adding?.answer, SaveAnswer.no);
+    expect(detail.saveCompat?.latestUpdateNote?.answer, SaveAnswer.no);
+    expect(detail.saveCompat?.removing?.answer, SaveAnswer.no);
     expect(detail.downloads.single.fileName, 'z.zip');
   });
 
@@ -1833,7 +1815,7 @@ void main() {
     final mod = data.list.mods.single;
     expect(mod.id, 'quality-captains');
     expect(mod.modVersion, isNull);
-    expect(mod.saveCompatible, isNull);
+    expect(mod.saveCompat?.adding?.answer, isNull);
 
     final detail = data.details['quality-captains']!;
     expect(detail.forumUrl, isNull);
@@ -1852,12 +1834,12 @@ void main() {
             llmMods: [
               LlmMod(
                 name: 'Industrial.Evolution',
-                extras: LlmExtras(version: '3.5.2'),
+                release: LlmRelease(version: '3.5.2'),
               ),
               LlmMod(
                 name: 'IndEvo Vanilla Structures',
                 role: LlmModRole.addon,
-                requires: 'Industrial.Evolution',
+                parentMod: 'Industrial.Evolution',
                 downloads: [LlmDownload(url: 'https://example.com/addon.zip')],
               ),
               LlmMod(
@@ -1872,7 +1854,7 @@ void main() {
     expect(detail.listing.modVersion, '3.5.2');
     expect(detail.addons, hasLength(1));
     expect(detail.addons.single.name, 'IndEvo Vanilla Structures');
-    expect(detail.addons.single.requires, 'Industrial.Evolution');
+    expect(detail.addons.single.parentMod, 'Industrial.Evolution');
   });
 
   group('a thread that is several mods at once', () {
@@ -1885,9 +1867,7 @@ void main() {
           LlmMod(
             name: 'Useful.Tithes',
             downloads: [LlmDownload(url: 'https://example.com/tithes.zip')],
-            extras: LlmExtras(
-              summary: LlmModSummary(paragraph: 'Pather tithes do something.'),
-            ),
+            description: LlmDescription(summary: LlmModSummary(paragraph: 'Pather tithes do something.')),
           ),
           LlmMod(
             name: 'Big Pilum Energy',
@@ -1896,9 +1876,7 @@ void main() {
           LlmMod(
             name: 'Lost.Sector',
             downloads: [LlmDownload(url: 'https://example.com/lost.zip')],
-            extras: LlmExtras(
-              summary: LlmModSummary(paragraph: 'Derelict stations to clear.'),
-            ),
+            description: LlmDescription(summary: LlmModSummary(paragraph: 'Derelict stations to clear.')),
           ),
           LlmMod(
             name: 'Disco.Balls',
@@ -2092,7 +2070,7 @@ void main() {
               LlmMod(
                 name: 'Tithes Extra Icons',
                 role: LlmModRole.addon,
-                requires: 'Useful.Tithes',
+                parentMod: 'Useful.Tithes',
                 downloads: [LlmDownload(url: 'https://example.com/icons.zip')],
               ),
             ]),
@@ -2372,7 +2350,7 @@ void main() {
               LlmMod(
                 name: 'Kwin Extra Portraits',
                 role: LlmModRole.addon,
-                requires: 'Kwin',
+                parentMod: 'Kwin',
                 downloads: [LlmDownload(url: 'https://example.com/extra.zip')],
               ),
               LlmMod(
@@ -2572,7 +2550,7 @@ void main() {
             LlmMod(
               name: 'Red - the Oculian Armada',
               downloads: [LlmDownload(url: 'https://example.com/red.zip')],
-              extras: LlmExtras(version: '0.10.2'),
+              release: LlmRelease(version: '0.10.2'),
             ),
           ],
         ),
@@ -2629,11 +2607,9 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(
-              summary: LlmModSummary(
+            description: LlmDescription(summary: LlmModSummary(
                   sentence: 'A campaign overhaul.',
-                  paragraph: 'It adds diplomacy and invasions.'),
-            ),
+                  paragraph: 'It adds diplomacy and invasions.')),
           ),
         ]),
       ]),
@@ -2663,11 +2639,9 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(
-              summary: LlmModSummary(
+            description: LlmDescription(summary: LlmModSummary(
                   sentence: 'A campaign overhaul.',
-                  paragraph: 'It adds diplomacy and invasions.'),
-            ),
+                  paragraph: 'It adds diplomacy and invasions.')),
           ),
         ]),
       ]),
@@ -2755,7 +2729,8 @@ void main() {
         thread(llmMods: [
           LlmMod(
             name: 'Nexerelin',
-            extras: LlmExtras(version: '0.12.2', updateNotes: [
+            release: LlmRelease(version: '0.12.2'),
+            saveCompat: LlmSaveCompat(updateNotes: [
               LlmUpdateNote(
                   version: 'v0.12.1',
                   quote: 'Minor patch v0.12.1 is out. It is save-compatible.',
@@ -2778,17 +2753,17 @@ void main() {
       for (final r in data.details['nexerelin']!.releases) r.newVersion: r,
     };
     // A note written for this release.
-    expect(byVersion['0.12.1']!.updateCompatibilityText,
+    expect(byVersion['0.12.1']!.updateNote?.quote,
         'Minor patch v0.12.1 is out. It is save-compatible.');
-    expect(byVersion['0.12.1']!.canUpdate, SaveAnswer.yes);
+    expect(byVersion['0.12.1']!.updateNote?.answer, SaveAnswer.yes);
     // The version the mod is on now takes the note tied to no release.
-    expect(byVersion['0.12.2']!.updateCompatibilityText,
+    expect(byVersion['0.12.2']!.updateNote?.quote,
         'Not save compatible with versions before 0.12.');
-    expect(byVersion['0.12.2']!.canUpdate, SaveAnswer.depends);
+    expect(byVersion['0.12.2']!.updateNote?.answer, SaveAnswer.depends);
     // An older release with no note of its own gets nothing — the note tied to
     // no release describes the mod as it is now, not as it was then.
-    expect(byVersion['0.12.0']!.updateCompatibilityText, isNull);
-    expect(byVersion['0.12.0']!.canUpdate, isNull);
+    expect(byVersion['0.12.0']!.updateNote?.quote, isNull);
+    expect(byVersion['0.12.0']!.updateNote?.answer, isNull);
   });
 
   test('the feed reads newest first and drops releases with no mod behind them',
@@ -2823,7 +2798,7 @@ void main() {
       mods: [forumMod()],
       bundle: bundleOf(index: [
         thread(llmMods: [
-          LlmMod(name: 'Nexerelin', image: 'ext:https://example.com/shot.png'),
+          LlmMod(name: 'Nexerelin', imageUrl: 'ext:https://example.com/shot.png'),
         ]),
       ]),
     );
@@ -2835,7 +2810,7 @@ void main() {
       mods: [forumMod()],
       bundle: bundleOf(index: [
         thread(llmMods: [
-          LlmMod(name: 'Nexerelin', image: 'images/9175/thumb.png'),
+          LlmMod(name: 'Nexerelin', imageUrl: 'images/9175/thumb.png'),
         ]),
       ]),
     );
@@ -2857,11 +2832,15 @@ void main() {
   });
 
   test('the short answer about adding decides the badge', () {
-    PublicMod listingWith(LlmExtras extras) => buildFrom(
+    PublicMod listingWith(String quote, [SaveAnswer? answer]) => buildFrom(
           mods: [forumMod()],
           bundle: bundleOf(index: [
             thread(llmMods: [
-              LlmMod(name: 'Nexerelin', extras: extras),
+              LlmMod(
+                name: 'Nexerelin',
+                saveCompat: LlmSaveCompat(
+                    adding: LlmSaveAnswer(quote: quote, answer: answer)),
+              ),
             ]),
           ]),
         )
@@ -2870,28 +2849,26 @@ void main() {
         .single;
 
     // The words alone would read as "needs a new game"; the short answer wins.
+    // "Depends" is kept; the site shows no badge for it.
     expect(
-        listingWith(LlmExtras(
-                saveCompatibility: 'Requires a new game to see the new '
+        listingWith(
+                'Requires a new game to see the new '
                     'systems, otherwise save compatible',
-                canAdd: SaveAnswer.depends))
-            .saveCompatible,
-        isNull);
+                SaveAnswer.depends)
+            .saveCompat?.adding?.answer,
+        SaveAnswer.depends);
+    expect(listingWith('Safe to add', SaveAnswer.yes).saveCompat?.adding?.answer,
+        SaveAnswer.yes);
     expect(
-        listingWith(LlmExtras(
-                saveCompatibility: 'Safe to add', canAdd: SaveAnswer.yes))
-            .saveCompatible,
-        isTrue);
-    expect(
-        listingWith(LlmExtras(
-                saveCompatibility: 'Needs a fresh start', canAdd: SaveAnswer.no))
-            .saveCompatible,
-        isFalse);
+        listingWith('Needs a fresh start', SaveAnswer.no)
+            .saveCompat?.adding?.answer,
+        SaveAnswer.no);
     // An answer read before the short answer existed still reads its words.
-    expect(
-        listingWith(LlmExtras(saveCompatibility: 'Requires a new game'))
-            .saveCompatible,
-        isFalse);
+    expect(listingWith('Requires a new game').saveCompat?.adding?.answer,
+        SaveAnswer.no);
+    // Only the short answer goes in mods.json; the words are on the mod's page.
+    expect(listingWith('Safe to add', SaveAnswer.yes).saveCompat?.adding?.quote,
+        isNull);
   });
 
   test('words about updating say nothing about adding a mod', () {
@@ -2914,7 +2891,7 @@ void main() {
     // These check nothing of it is left anywhere the site publishes.
     final bundle = bundleOf(index: [
       thread(llmMods: [
-        LlmMod(name: 'Nexerelin', extras: LlmExtras(needs: const ['LazyLib'])),
+        LlmMod(name: 'Nexerelin', requirements: LlmRequirements(required: const ['LazyLib'])),
       ]),
       thread(topicId: 5444, title: '[0.98a] LazyLib 3.0', author: 'LazyWizard'),
       thread(topicId: 5445, title: '[0.98a] LazyLib 2.0', author: 'Somebody'),
@@ -2951,8 +2928,8 @@ void main() {
       expect(data.movedIds, isEmpty, reason: 'no old address leads to it');
 
       final nexerelin = data.list.mods.firstWhere((m) => m.id == 'nexerelin');
-      expect(nexerelin.needs.map((n) => n.name), ['LazyLib']);
-      expect(nexerelin.needs.single.id, isNot(takenDown), reason: 'named as plain text or pointed elsewhere');
+      expect(nexerelin.requirements!.requiredMods.map((n) => n.name), ['LazyLib']);
+      expect(nexerelin.requirements!.requiredMods.single.id, isNot(takenDown), reason: 'named as plain text or pointed elsewhere');
 
       expect(data.details[other]!.sameNameMods.map((m) => m.id), isNot(contains(takenDown)));
       expect(data.feed.releases.map((r) => r.modId), ['nexerelin']);
@@ -3147,23 +3124,16 @@ void main() {
             llmMods: [
               LlmMod(
                 name: 'A Rather Long Starsector Mod Name Number $i',
-                image: 'https://cdn.discordapp.com/attachments/1090000000/'
-                    '10900000$i/a-rather-long-screenshot-name-$i.png',
                 downloads: [
                   LlmDownload(
                     url: '$trilink$i',
-                    kind: LlmDownloadKind.trios,
+                    type: LlmDownloadType.trios,
                     requiresManualStep: true,
                   ),
                 ],
-                extras: LlmExtras(
-                  summary: LlmModSummary(
-                    sentence: 'The sentence an AI wrote about this mod, at '
-                        'about the length these run to. Every mod carries one '
-                        'beside its own summary, since the reader can ask for '
-                        'either. Mod number $i.',
-                  ),
-                  aiUse: i % 10 != 0 ? null : LlmAiUse(
+                imageUrl: 'https://cdn.discordapp.com/attachments/1090000000/'
+                    '10900000$i/a-rather-long-screenshot-name-$i.png',
+                aiUse: i % 10 != 0 ? null : LlmAiUse(
                     quote: 'Portraits, music and code were made with AI.',
                     usesAi: true,
                     uses: [
@@ -3172,7 +3142,12 @@ void main() {
                       LlmAiUseEntry(area: AiUseArea.code),
                     ],
                   ),
-                ),
+                description: LlmDescription(summary: LlmModSummary(
+                    sentence: 'The sentence an AI wrote about this mod, at '
+                        'about the length these run to. Every mod carries one '
+                        'beside its own summary, since the reader can ask for '
+                        'either. Mod number $i.',
+                  )),
               ),
             ],
           ),
@@ -3226,14 +3201,13 @@ void main() {
             thread(llmMods: [
               LlmMod(
                 name: 'Nexerelin',
-                extras: LlmExtras(
-                  needs: const ['LazyLib'],
-                  aiUse: LlmAiUse(
+                types: const [LlmModType.mod],
+                requirements: LlmRequirements(required: const ['LazyLib']),
+                aiUse: LlmAiUse(
                     quote: 'Portraits were made with AI.',
                     usesAi: true,
                     uses: [LlmAiUseEntry(area: AiUseArea.portraits, how: AiUseHow.generated)],
                   ),
-                ),
               ),
             ]),
           ],
@@ -3259,10 +3233,15 @@ void main() {
       expect(site['releases'], isNotEmpty);
       expect(site['gallery'], isNotEmpty);
       expect(site['aiUse'], isNotNull);
-      expect((site['listing'] as Map)['needs'], isNotEmpty);
+      expect(((site['listing'] as Map)['requirements'] as Map)['required'], isNotEmpty);
       expect(record['releases'], site['releases']);
       expect(record['gallery'], site['gallery']);
-      expect(record['needs'], (site['listing'] as Map)['needs']);
+      expect(record['requirements'], site['requirements']);
+      expect(record['types'], ['mod'],
+          reason: 'the extras file says what a read mod is, even a plain mod');
+      for (final old in ['needs', 'optionalNeeds', 'isTool', 'saveCompatible', 'canAdd', 'canRemove']) {
+        expect(record.containsKey(old), isFalse, reason: old);
+      }
       expect(record['aiUse'], site['aiUse']);
       // Discord's developer terms do not allow sharing message text.
       expect(site.containsKey('discordPostHtml'), isFalse);
@@ -3276,7 +3255,7 @@ void main() {
       final data = buildFrom(
         mods: [forumMod(), forumMod(name: 'Second Mod', topicId: 100)],
         bundle: bundleOf(index: [
-          thread(llmMods: [LlmMod(name: 'Nexerelin', extras: LlmExtras(aiUse: LlmAiUse.notStated()))]),
+          thread(llmMods: [LlmMod(name: 'Nexerelin', aiUse: LlmAiUse.notStated())]),
           thread(topicId: 100, title: '[0.98a] Second Mod'),
         ]),
       );
@@ -3323,13 +3302,13 @@ void main() {
           thread(title: 'Nexerelin', llmMods: [
             LlmMod(
               name: 'Nexerelin',
-              extras: LlmExtras(summary: LlmModSummary(sentence: 'An AI sentence.')),
+              description: LlmDescription(summary: LlmModSummary(sentence: 'An AI sentence.')),
             ),
           ]),
           thread(topicId: 5444, title: 'LazyLib', llmMods: [
             LlmMod(
               name: 'LazyLib',
-              extras: LlmExtras(summary: LlmModSummary(sentence: 'Another AI sentence.')),
+              description: LlmDescription(summary: LlmModSummary(sentence: 'Another AI sentence.')),
             ),
           ]),
         ]),
@@ -3361,17 +3340,17 @@ void main() {
         editedOn: '2026-08-14',
         lastReleaseDate: DateTime.utc(2026, 8, 14),
         releases: [ModRelease(modId: 'nexerelin', modName: 'Nexerelin', seenOn: '2026-08-14', newVersion: '0.12.2')],
-        needs: [PublicNeededMod(name: 'LazyLib', id: 'lazylib')],
-        optionalNeeds: [PublicNeededMod(name: 'Combat Chatter')],
+        requirements: PublicRequirements(
+          required: [PublicNeededMod(name: 'LazyLib', id: 'lazylib')],
+          optional: [PublicNeededMod(name: 'Combat Chatter')],
+        ),
         conflicts: [PublicConflict(name: 'Particle Engine', quote: 'Particle Engine may rarely crash.')],
-        isTool: true,
-        saveCompatible: true,
-        canAdd: SaveAnswer.yes,
-        canUpdate: SaveAnswer.no,
-        canRemove: SaveAnswer.depends,
-        saveCompatibilityText: 'Safe to add.',
-        updateCompatibilityText: 'Breaks saves.',
-        removalCompatibilityText: 'Depends.',
+        types: const ['tool'],
+        saveCompat: PublicSaveCompat(
+          adding: PublicSaveAnswer(quote: 'Safe to add.', answer: SaveAnswer.yes),
+          removing: PublicSaveAnswer(quote: 'Depends.', answer: SaveAnswer.depends),
+          latestUpdateNote: PublicSaveAnswer(quote: 'Breaks saves.', answer: SaveAnswer.no),
+        ),
         aiUse: LlmAiUse.notStated(),
         sameNameMods: [PublicSameNameMod(title: 'Nexerelin (old)')],
         gallery: [PublicImage(url: 'https://example.com/shot.png')],
@@ -3387,21 +3366,17 @@ void main() {
         'editedOn',
         'lastReleaseDate',
         'releases',
-        'needs',
-        'optionalNeeds',
+        'requirements',
         'conflicts',
-        'isTool',
-        'saveCompatible',
-        'canAdd',
-        'canUpdate',
-        'canRemove',
-        'saveCompatibilityText',
-        'updateCompatibilityText',
-        'removalCompatibilityText',
+        'types',
+        'saveCompat',
         'aiUse',
         'sameNameMods',
         'gallery',
       });
+      expect((record['requirements'] as Map).keys.toSet(), {'required', 'optional'});
+      expect((record['saveCompat'] as Map).keys.toSet(), {'adding', 'removing', 'latestUpdateNote'});
+      expect(CatalogExtras.currentSchemaVersion, 2);
       expect(CatalogExtras(generatedAt: DateTime.utc(2026)).toMap().keys.toSet(),
           {'schemaVersion', 'generatedAt', 'mods'});
     });
@@ -3442,7 +3417,7 @@ void main() {
                   confidence: 'high',
                 ),
               ],
-              extras: LlmExtras(version: '0.12.2'),
+              release: LlmRelease(version: '0.12.2'),
             ),
           ]),
         ],

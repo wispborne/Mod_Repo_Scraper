@@ -8,6 +8,7 @@ import '../bot/scraper/qb/download_resolver.dart';
 import '../bot/scraper/qb/llm/extraction_store.dart';
 import '../bot/scraper/qb/llm/picture_caption_store.dart';
 import '../bot/scraper/qb/llm/post_guide_store.dart';
+import '../bot/scraper/qb/models/llm_format.dart';
 import '../bot/scraper/qb/models/mod_detail.dart';
 import '../bot/scraper/qb/models/mod_summary.dart';
 import '../catalog/discord_posts.dart';
@@ -140,7 +141,7 @@ class DataAccess {
       for (final e in map.entries) {
         final id = int.tryParse(e.key);
         if (id == null) continue;
-        out[id] = LlmStoreEntry.fromJson(e.value as Map<String, dynamic>);
+        out[id] = LlmStoreEntry.fromSaved(e.value as Map<String, dynamic>);
       }
       return out;
     },
@@ -155,7 +156,7 @@ class DataAccess {
       for (final e in (jsonDecode(s) as Map<String, dynamic>).entries)
         if (e.key.startsWith('discord:'))
           e.key.substring('discord:'.length):
-              LlmStoreEntry.fromJson(e.value as Map<String, dynamic>),
+              LlmStoreEntry.fromSaved(e.value as Map<String, dynamic>),
     },
   );
 
@@ -460,8 +461,11 @@ class DataAccess {
   String? bundleRunBefore(String id) => bundleSnapshots.idBefore(id);
 
   /// One saved bundle, or null when there is no such run or it can't be read.
+  /// A snapshot saved before the nested LLM answer format is read in that
+  /// format ([bundleToNewFormat]), so a comparison across the switch shows
+  /// only real changes.
   Map<String, dynamic>? bundleRun(String id) =>
-      _held('bundle:$id', () => bundleSnapshots.readRaw(id));
+      _held('bundle:$id', () => _inNewFormat(bundleSnapshots.readRaw(id)));
 
   /// Builds a snapshot-shaped comparison of working data. Null without a mods
   /// index. See [WorkingBundle] for publication restrictions.
@@ -475,7 +479,10 @@ class DataAccess {
   /// Bypasses the two-snapshot cache so a history scan does not evict the pair
   /// used by the comparison page.
   Map<String, dynamic>? bundleRunUncached(String id) =>
-      bundleSnapshots.readRaw(id);
+      _inNewFormat(bundleSnapshots.readRaw(id));
+
+  static Map<String, dynamic>? _inNewFormat(Map<String, dynamic>? snapshot) =>
+      snapshot == null ? null : bundleToNewFormat(snapshot);
 
   Map<String, dynamic>? _held(
       String key, Map<String, dynamic>? Function() read) {

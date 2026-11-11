@@ -80,6 +80,12 @@ class BundleMetaMapper extends ClassMapperBase<BundleMeta> {
     _$errors,
     opt: true,
   );
+  static int? _$llmFormat(BundleMeta v) => v.llmFormat;
+  static const Field<BundleMeta, int> _f$llmFormat = Field(
+    'llmFormat',
+    _$llmFormat,
+    opt: true,
+  );
 
   @override
   final MappableFields<BundleMeta> fields = const {
@@ -92,6 +98,7 @@ class BundleMetaMapper extends ClassMapperBase<BundleMeta> {
     #modsScraped: _f$modsScraped,
     #imagesDownloaded: _f$imagesDownloaded,
     #errors: _f$errors,
+    #llmFormat: _f$llmFormat,
   };
   @override
   final bool ignoreNull = true;
@@ -107,6 +114,7 @@ class BundleMetaMapper extends ClassMapperBase<BundleMeta> {
       modsScraped: data.dec(_f$modsScraped),
       imagesDownloaded: data.dec(_f$imagesDownloaded),
       errors: data.dec(_f$errors),
+      llmFormat: data.dec(_f$llmFormat),
     );
   }
 
@@ -180,6 +188,7 @@ abstract class BundleMetaCopyWith<$R, $In extends BundleMeta, $Out>
     int? modsScraped,
     int? imagesDownloaded,
     int? errors,
+    int? llmFormat,
   });
   BundleMetaCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -203,6 +212,7 @@ class _BundleMetaCopyWithImpl<$R, $Out>
     Object? modsScraped = $none,
     Object? imagesDownloaded = $none,
     Object? errors = $none,
+    Object? llmFormat = $none,
   }) => $apply(
     FieldCopyWithData({
       if (generatedAt != null) #generatedAt: generatedAt,
@@ -217,6 +227,7 @@ class _BundleMetaCopyWithImpl<$R, $Out>
       if (modsScraped != $none) #modsScraped: modsScraped,
       if (imagesDownloaded != $none) #imagesDownloaded: imagesDownloaded,
       if (errors != $none) #errors: errors,
+      if (llmFormat != $none) #llmFormat: llmFormat,
     }),
   );
   @override
@@ -239,6 +250,7 @@ class _BundleMetaCopyWithImpl<$R, $Out>
     modsScraped: data.get(#modsScraped, or: $value.modsScraped),
     imagesDownloaded: data.get(#imagesDownloaded, or: $value.imagesDownloaded),
     errors: data.get(#errors, or: $value.errors),
+    llmFormat: data.get(#llmFormat, or: $value.llmFormat),
   );
 
   @override

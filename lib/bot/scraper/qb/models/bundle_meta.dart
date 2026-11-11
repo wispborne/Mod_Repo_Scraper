@@ -14,6 +14,11 @@ class BundleMeta with BundleMetaMappable {
   final int? imagesDownloaded;
   final int? errors;
 
+  /// The format of the LLM mods in the bundle: 2 (`llmFormatVersion`) for the
+  /// nested format. A bundle without it is in the old format, and its mods
+  /// are converted when read (`bundleToNewFormat`).
+  final int? llmFormat;
+
   BundleMeta({
     required this.generatedAt,
     this.totalMods = 0,
@@ -24,5 +29,6 @@ class BundleMeta with BundleMetaMappable {
     this.modsScraped,
     this.imagesDownloaded,
     this.errors,
+    this.llmFormat,
   });
 }

@@ -162,7 +162,7 @@ class ModReleaseMapper extends ClassMapperBase<ModRelease> {
   static ModReleaseMapper ensureInitialized() {
     if (_instance == null) {
       MapperContainer.globals.use(_instance = ModReleaseMapper._());
-      SaveAnswerMapper.ensureInitialized();
+      PublicSaveAnswerMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -202,17 +202,10 @@ class ModReleaseMapper extends ClassMapperBase<ModRelease> {
     _$changelogNotes,
     opt: true,
   );
-  static String? _$updateCompatibilityText(ModRelease v) =>
-      v.updateCompatibilityText;
-  static const Field<ModRelease, String> _f$updateCompatibilityText = Field(
-    'updateCompatibilityText',
-    _$updateCompatibilityText,
-    opt: true,
-  );
-  static SaveAnswer? _$canUpdate(ModRelease v) => v.canUpdate;
-  static const Field<ModRelease, SaveAnswer> _f$canUpdate = Field(
-    'canUpdate',
-    _$canUpdate,
+  static PublicSaveAnswer? _$updateNote(ModRelease v) => v.updateNote;
+  static const Field<ModRelease, PublicSaveAnswer> _f$updateNote = Field(
+    'updateNote',
+    _$updateNote,
     opt: true,
   );
 
@@ -225,8 +218,7 @@ class ModReleaseMapper extends ClassMapperBase<ModRelease> {
     #newVersion: _f$newVersion,
     #gameVersion: _f$gameVersion,
     #changelogNotes: _f$changelogNotes,
-    #updateCompatibilityText: _f$updateCompatibilityText,
-    #canUpdate: _f$canUpdate,
+    #updateNote: _f$updateNote,
   };
   @override
   final bool ignoreNull = true;
@@ -240,8 +232,7 @@ class ModReleaseMapper extends ClassMapperBase<ModRelease> {
       newVersion: data.dec(_f$newVersion),
       gameVersion: data.dec(_f$gameVersion),
       changelogNotes: data.dec(_f$changelogNotes),
-      updateCompatibilityText: data.dec(_f$updateCompatibilityText),
-      canUpdate: data.dec(_f$canUpdate),
+      updateNote: data.dec(_f$updateNote),
     );
   }
 
@@ -305,6 +296,8 @@ extension ModReleaseValueCopy<$R, $Out>
 
 abstract class ModReleaseCopyWith<$R, $In extends ModRelease, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>?
+  get updateNote;
   $R call({
     String? modId,
     String? modName,
@@ -313,8 +306,7 @@ abstract class ModReleaseCopyWith<$R, $In extends ModRelease, $Out>
     String? newVersion,
     String? gameVersion,
     String? changelogNotes,
-    String? updateCompatibilityText,
-    SaveAnswer? canUpdate,
+    PublicSaveAnswer? updateNote,
   });
   ModReleaseCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -328,6 +320,10 @@ class _ModReleaseCopyWithImpl<$R, $Out>
   late final ClassMapperBase<ModRelease> $mapper =
       ModReleaseMapper.ensureInitialized();
   @override
+  PublicSaveAnswerCopyWith<$R, PublicSaveAnswer, PublicSaveAnswer>?
+  get updateNote =>
+      $value.updateNote?.copyWith.$chain((v) => call(updateNote: v));
+  @override
   $R call({
     String? modId,
     String? modName,
@@ -336,8 +332,7 @@ class _ModReleaseCopyWithImpl<$R, $Out>
     String? newVersion,
     Object? gameVersion = $none,
     Object? changelogNotes = $none,
-    Object? updateCompatibilityText = $none,
-    Object? canUpdate = $none,
+    Object? updateNote = $none,
   }) => $apply(
     FieldCopyWithData({
       if (modId != null) #modId: modId,
@@ -347,9 +342,7 @@ class _ModReleaseCopyWithImpl<$R, $Out>
       if (newVersion != null) #newVersion: newVersion,
       if (gameVersion != $none) #gameVersion: gameVersion,
       if (changelogNotes != $none) #changelogNotes: changelogNotes,
-      if (updateCompatibilityText != $none)
-        #updateCompatibilityText: updateCompatibilityText,
-      if (canUpdate != $none) #canUpdate: canUpdate,
+      if (updateNote != $none) #updateNote: updateNote,
     }),
   );
   @override
@@ -361,11 +354,7 @@ class _ModReleaseCopyWithImpl<$R, $Out>
     newVersion: data.get(#newVersion, or: $value.newVersion),
     gameVersion: data.get(#gameVersion, or: $value.gameVersion),
     changelogNotes: data.get(#changelogNotes, or: $value.changelogNotes),
-    updateCompatibilityText: data.get(
-      #updateCompatibilityText,
-      or: $value.updateCompatibilityText,
-    ),
-    canUpdate: data.get(#canUpdate, or: $value.canUpdate),
+    updateNote: data.get(#updateNote, or: $value.updateNote),
   );
 
   @override

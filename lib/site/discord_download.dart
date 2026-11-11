@@ -95,7 +95,7 @@ PublicDownload _asDownload(String url) {
     url: url,
     directUrl: straightToAFile ? url : null,
     fileName: fileName,
-    kind: LlmDownloadKind.direct,
+    type: LlmDownloadType.direct,
     host: host.isEmpty ? null : host,
     needsAnotherStep: !straightToAFile,
   );

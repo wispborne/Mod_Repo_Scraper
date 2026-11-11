@@ -1,3 +1,4 @@
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/post_guide_check.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/post_guide_store.dart';
@@ -9,14 +10,14 @@ import 'package:test/test.dart';
 /// kinds of assets made with it.
 void main() {
   LlmStoreEntry answer(List<LlmAiUse?> aiUses) => LlmStoreEntry(
-        fingerprint: 'f',
-        schemaVersion: 1,
-        promptVersion: 1,
-        mods: [
+    postFingerprint: 'f',
+    sharedVersion: 1,
+    savedMods: [
           for (final aiUse in aiUses)
-            LlmMod(name: 'A Mod', extras: aiUse == null ? null : LlmExtras(aiUse: aiUse)),
+            LlmMod(name: 'A Mod', aiUse: aiUse),
         ],
-      );
+    clusters: {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)},
+  );
 
   LlmAiUse used({List<String>? tools, List<AiUseArea> areas = const []}) => LlmAiUse(
         usesAi: true,

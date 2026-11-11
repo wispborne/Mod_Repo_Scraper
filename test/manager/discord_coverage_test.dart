@@ -4,9 +4,9 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/json_data_store.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/llm_client.dart';
-import 'package:mod_repo_scraper/bot/scraper/qb/llm/prompt.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_summary.dart';
 import 'package:mod_repo_scraper/catalog/discord_posts.dart';
@@ -112,7 +112,7 @@ void main() {
 
     expect(llmCache().keys, containsAll(['123', '456', 'discord:900', 'discord:901']));
     final entry = llmCache()['discord:900'] as Map<String, dynamic>;
-    expect(entry['promptVersion'], ExtractionPrompt.discordPromptVersion);
+    expect(entry['sharedVersion'], LlmSharedVersion.discord);
     expect((entry['mods'] as List).single['name'], 'Fresh Mod');
 
     final discordPrompt = llm.prompts.firstWhere((prompt) => prompt.contains('Discord announcement thread'));
@@ -263,31 +263,5 @@ void main() {
       const text = 'https://example.com/a.zip?ex=1&is=2 and https://cdn.discordapp.com/attachments/1/2/a.zip';
       expect(LlmExtractionStore.withoutDiscordSignatures(text), text);
     });
-  });
-
-  test('an answer saved under the old fingerprint is moved, not paid for again', () async {
-    final store = LlmExtractionStore(dir.path);
-    await store.load();
-    await store.putKey(
-        'discord:900',
-        LlmStoreEntry(
-          fingerprint: 'old',
-          schemaVersion: LlmExtractionStore.schemaVersion,
-          promptVersion: 7,
-          mods: const [],
-        ));
-
-    expect(
-        await store.moveFingerprint('discord:900',
-            oldFingerprint: 'something else', newFingerprint: 'new', promptVersion: 7),
-        isFalse);
-    expect(
-        await store.moveFingerprint('discord:900', oldFingerprint: 'old', newFingerprint: 'new', promptVersion: 8),
-        isFalse,
-        reason: 'an answer from an older prompt is out of date anyway');
-    expect(
-        await store.moveFingerprint('discord:900', oldFingerprint: 'old', newFingerprint: 'new', promptVersion: 7),
-        isTrue);
-    expect(store.isFreshKey('discord:900', 'new', 7), isTrue);
   });
 }
