@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  ANY_GAME, describeFilters, filterQuery, filtersAreOff, inDates, keepFilters, matchingSaved,
+  ANY_GAME, defaultGame, describeFilters, filterQuery, filtersAreOff, inDates, inGame,
+  keepFilters, matchingSaved,
   noFilters, postedOn, readFilters, readSavedFilters, restoreSaved, sameFilters, savedFiltersJson,
   withSaved, withoutSaved,
 } from '../../site/filter_set.js';
@@ -180,4 +181,27 @@ test('the date filters are described in words', () => {
   'Posted 2024-01-01 to 2025-06-30 · Last edited since 2026-01-01');
   assert.equal(describeFilters(readFilters('game=any&editedto=2020-01-01', CURRENT)),
     'Last edited up to 2020-01-01');
+});
+
+test('on 0.98.5a, Browse opens on 0.98.5a and 0.98a mods, and each can still be picked alone', () => {
+  const current = '0.98.5';
+  assert.equal(defaultGame(current), '0.98.5,0.98');
+  assert.equal(defaultGame('0.98'), '0.98');
+  assert.equal(readFilters('', current).game, '0.98.5,0.98');
+  // The default is left out of the address, as the current release always was.
+  assert.equal(keepFilters('game=0.98.5,0.98', current), '');
+  assert.ok(sameFilters('game=0.98.5a,0.98a', '', current));
+  // One release on its own is a different filter.
+  assert.equal(readFilters('game=0.98.5a', current).game, '0.98.5');
+  assert.ok(!sameFilters('game=0.98.5a', '', current));
+  assert.ok(!sameFilters('game=0.98a', '', current));
+
+  const both = readFilters('', current).game;
+  assert.ok(inGame({ gameVersion: '0.98.5a' }, both));
+  assert.ok(inGame({ gameVersion: '0.98a-RC8' }, both));
+  assert.ok(!inGame({ gameVersion: '0.97a' }, both));
+  assert.ok(!inGame({ gameVersion: '0.98a' }, '0.98.5'));
+
+  const label = (family) => ({ '0.98.5': '0.98.5a', '0.98': '0.98a' })[family] || family;
+  assert.equal(describeFilters(readFilters('', current), label), '0.98.5a and 0.98a');
 });

@@ -12,7 +12,8 @@ import { describe, test } from 'node:test';
 
 const source = await readFile(new URL('../../site/version.js', import.meta.url), 'utf8');
 const {
-  compareVersions, compareGameVersions, gameVersionFamily, repairGameVersion,
+  compareVersions, compareGameVersions, gameVersionFamily, previousGameRelease,
+  repairGameVersion, versionsThatRunOn,
 } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
@@ -137,5 +138,28 @@ describe('Starsector game versions', () => {
     // Keep newer releases that are not in the list.
     assert.equal(gameVersionFamily('0.99a'), '0.99');
     assert.equal(gameVersionFamily('0.98.1a'), '0.98.1');
+  });
+
+  test('0.98.5a is its own release, and its typos are fixed', () => {
+    for (const spelling of ['0.98.5a', '0.98.5', '0.98.5a-RC3', '0.985a', '0.9.8.5a', '0.98a.5a']) {
+      assert.equal(gameVersionFamily(spelling), '0.98.5', spelling);
+    }
+    assert.ok(compareGameVersions('0.98.5a', '0.98a') > 0);
+    assert.ok(compareGameVersions('0.98.5a', '0.99a') < 0);
+  });
+
+  test('0.98.5a runs 0.98a mods', () => {
+    assert.deepEqual(versionsThatRunOn('0.98.5'), ['0.98.5', '0.98']);
+    assert.deepEqual(versionsThatRunOn('0.98'), ['0.98']);
+    assert.deepEqual(versionsThatRunOn(null), []);
+  });
+
+  test('finds the release before another', () => {
+    assert.equal(previousGameRelease('0.98'), '0.97');
+    assert.equal(previousGameRelease('0.98.5'), '0.98');
+    assert.equal(previousGameRelease('0.99'), '0.98.5');
+    assert.equal(previousGameRelease('0.99.1'), '0.99');
+    assert.equal(previousGameRelease('0.95.1'), '0.95');
+    assert.equal(previousGameRelease('0.1'), null);
   });
 });
