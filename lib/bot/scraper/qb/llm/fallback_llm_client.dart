@@ -84,6 +84,10 @@ class FallbackLlmClient implements LlmClient {
     try {
       return await _primary.complete(request);
     } on LlmException catch (e) {
+      // An answer too long for `max_tokens` is about the post, not the server.
+      // The fallback has the same limit, so it would only run out of room too,
+      // and every later post would be sent to it for nothing.
+      if (e.hitTokenLimit) rethrow;
       // Log only on the flip. Several calls can be in flight at once (the
       // pipeline overlaps a few topics), so they all reach here in the first
       // batch. Reading and setting the latch is synchronous — no `await`

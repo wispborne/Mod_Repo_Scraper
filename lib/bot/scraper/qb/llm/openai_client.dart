@@ -230,10 +230,17 @@ class OpenAiCompatibleClient implements LlmClient {
         if (chunk is! Map<String, dynamic>) continue;
 
         // OpenRouter reports a failure part-way through as a chunk of its own.
+        // Strata reports structured output cut off at the token limit the same
+        // way, naming `finish_reason=length` in the message.
         final error = chunk['error'];
         if (error != null) {
-          throw LlmException('Error part-way through the answer: '
-              '${_previewBody(jsonEncode(error))}');
+          final text = jsonEncode(error);
+          if (text.contains('finish_reason=length')) {
+            throw LlmException.tokenLimit(
+                'The answer did not fit in max_tokens: ${_previewBody(text)}');
+          }
+          throw LlmException(
+              'Error part-way through the answer: ${_previewBody(text)}');
         }
 
         final choices = chunk['choices'];
@@ -310,12 +317,14 @@ class OpenAiCompatibleClient implements LlmClient {
     required Object? timings,
   }) {
     if (content == null || content.trim().isEmpty) {
-      final why = finishReason == 'length'
-          ? 'the answer was cut off at the token limit (finish_reason=length) — '
-              'a thinking model can use every token before it answers; raise the '
-              "max tokens or turn the model's thinking off"
-          : 'the model returned an empty message (finish_reason=$finishReason)';
-      throw LlmException('No answer text in the response: $why');
+      if (finishReason == 'length') {
+        throw LlmException.tokenLimit('No answer text in the response: the '
+            'answer was cut off at the token limit (finish_reason=length) — a '
+            'thinking model can use every token before it answers; raise the '
+            "max tokens or turn the model's thinking off");
+      }
+      throw LlmException('No answer text in the response: the model returned '
+          'an empty message (finish_reason=$finishReason)');
     }
 
     int? asInt(Object? v) => v is int ? v : (v is num ? v.toInt() : null);

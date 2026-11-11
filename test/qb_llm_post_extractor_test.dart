@@ -1881,6 +1881,31 @@ void main() {
       expect(client.temperatures[1], greaterThan(0));
     });
 
+    test('an answer that did not fit in max_tokens is not retried', () async {
+      final client = _FakeLlmClient([
+        LlmException.tokenLimit('structured output was incomplete'),
+        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","type":"direct"}]}]}'),
+      ]);
+      final extractor = makeExtractor(client);
+      await extractor.extractForTopic(
+          _detail(13, '<a href="https://x.com/a.zip">a</a>'), []);
+      expect(client.callCount, 1);
+      expect(store.get(13), isNull);
+    });
+
+    test('an answer cut off at the token limit is not retried, though its JSON '
+        'is broken', () async {
+      final client = _FakeLlmClient([
+        _json('{"mods":[{"name":"a","role":"ma', finishReason: 'length'),
+        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","type":"direct"}]}]}'),
+      ]);
+      final extractor = makeExtractor(client);
+      await extractor.extractForTopic(
+          _detail(14, '<a href="https://x.com/a.zip">a</a>'), []);
+      expect(client.callCount, 1);
+      expect(store.get(14), isNull);
+    });
+
     test('unparseable JSON on every attempt → no store entry, one slot spent',
         () async {
       final client = _FakeLlmClient([_json('not json')]);

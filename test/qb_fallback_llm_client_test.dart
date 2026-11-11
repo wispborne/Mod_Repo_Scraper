@@ -144,6 +144,27 @@ void main() {
       expect(fallback.callCount, 2);
     });
 
+    test('an answer too long for max_tokens does not switch to the fallback',
+        () async {
+      // The post is too long, not the server broken: the fallback has the same
+      // limit, and later posts should still go to the primary.
+      final primary = _FakeLlmClient([
+        LlmException.tokenLimit('structured output was incomplete'),
+        _ok('primary-2'),
+      ]);
+      final fallback = _FakeLlmClient([_ok('fallback')]);
+      final client = FallbackLlmClient(primary: primary, fallback: fallback);
+
+      await expectLater(client.complete(_req()),
+          throwsA(isA<LlmException>().having(
+              (e) => e.hitTokenLimit, 'hitTokenLimit', isTrue)));
+      final second = await client.complete(_req());
+
+      expect(second.content, 'primary-2');
+      expect(primary.callCount, 2);
+      expect(fallback.callCount, 0);
+    });
+
     test('status-code error: falls back (4.5)', () async {
       // A bad status used to be rethrown. It falls back now: the primary
       // answered, so it is reachable, but it is no good this run either way and

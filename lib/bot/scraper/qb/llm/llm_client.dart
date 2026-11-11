@@ -188,13 +188,23 @@ class LlmResponse {
 }
 
 /// Thrown when a call fails for any reason (network error, timeout, bad status
-/// code, unreadable answer). The extractor retries once, then uses the
-/// rule-based result instead.
+/// code, unreadable answer). The extractor retries, then uses the rule-based
+/// result instead.
 class LlmException implements Exception {
   final String message;
   final Object? cause;
 
-  LlmException(this.message, [this.cause]);
+  /// True when the answer needed more tokens than the request's `max_tokens`.
+  /// The same request would run out of room again, so it is not retried and
+  /// does not switch to the fallback endpoint.
+  final bool hitTokenLimit;
+
+  LlmException(this.message, [this.cause]) : hitTokenLimit = false;
+
+  /// The answer did not fit in the request's `max_tokens`.
+  LlmException.tokenLimit(this.message)
+      : cause = null,
+        hitTokenLimit = true;
 
   @override
   String toString() =>

@@ -842,13 +842,18 @@ class PostExtractor {
     // original (deterministic) settings.
     var req = request;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      LlmResponse? response;
       try {
-        final response = await _client.complete(req);
+        response = await _client.complete(req);
         final answer = _parseAnswer(response.content, asked);
         return _Attempt(response, answer);
       } on LlmException catch (e) {
         // The call itself failed (network, bad status, timeout, empty answer).
         _log.warning('LLM attempt $attempt failed for $where: $e');
+        if (e.hitTokenLimit) {
+          _warnTokenLimit(where, request);
+          return null;
+        }
         // A timeout means the request ran past a limit. Retrying with the
         // same limit would almost always time out again — just burning more
         // minutes — so stop now and fall back to the rule-based result.
@@ -861,6 +866,14 @@ class PostExtractor {
         if (attempt == maxAttempts) return null;
         // else: retry as-is (a transient network/server problem).
       } catch (e) {
+        // The answer was cut off at the token limit, so its JSON is not
+        // finished. A retry would be cut off at the same place.
+        if (response != null && response.wasTruncated) {
+          _log.warning('LLM answer for $where was cut off on attempt '
+              '$attempt ($e).');
+          _warnTokenLimit(where, request);
+          return null;
+        }
         // The call returned, but the answer wasn't usable JSON. Retry at a
         // higher temperature so a deterministic model doesn't just repeat the
         // same broken output.
@@ -871,6 +884,12 @@ class PostExtractor {
       }
     }
     return null;
+  }
+
+  void _warnTokenLimit(String where, LlmRequest request) {
+    _log.warning('LLM answer for $where did not fit in llm_max_tokens '
+        '(${request.maxTokens}); not retrying, since it would run out of room '
+        'again. Raise llm_max_tokens to read this post.');
   }
 
   // ---------------------------------------------------------------------------

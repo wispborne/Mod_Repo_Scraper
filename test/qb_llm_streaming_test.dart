@@ -200,8 +200,33 @@ void main() {
 
       await expectLater(
         server.client().complete(_request),
-        throwsA(isA<LlmException>().having(
-            (e) => e.message, 'message', contains('provider overloaded'))),
+        throwsA(isA<LlmException>()
+            .having((e) => e.message, 'message', contains('provider overloaded'))
+            .having((e) => e.hitTokenLimit, 'hitTokenLimit', isFalse)),
+      );
+    });
+
+    test("Strata's structured output cut off at the token limit is marked",
+        () async {
+      // What Strata sends when a structured answer runs out of room: keep-alive
+      // comments, then one error chunk.
+      final server = _StreamingServer([
+        ': keep-alive\n\n',
+        _event({
+          'error': {
+            'type': 'structured_output_failed',
+            'code': 'structured_output_failed',
+            'message': 'structured output was incomplete '
+                '(finish_reason=length); increase the output budget',
+          },
+        }),
+      ]);
+
+      await expectLater(
+        server.client().complete(_request),
+        throwsA(isA<LlmException>()
+            .having((e) => e.hitTokenLimit, 'hitTokenLimit', isTrue)
+            .having((e) => e.message, 'message', contains('max_tokens'))),
       );
     });
 
@@ -218,7 +243,8 @@ void main() {
       await expectLater(
         server.client().complete(_request),
         throwsA(isA<LlmException>()
-            .having((e) => e.message, 'message', contains('token limit'))),
+            .having((e) => e.message, 'message', contains('token limit'))
+            .having((e) => e.hitTokenLimit, 'hitTokenLimit', isTrue)),
       );
     });
   });
