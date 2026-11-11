@@ -2025,14 +2025,19 @@ void main() {
       expect(extrasOf(82)!.summary, isNull);
 
       // Second pass, summaries on: `description` is out of date, so it calls
-      // again.
+      // again. The post has one mod and `description` may be read alone, so
+      // the call asks for it alone and the answer is that mod's fields.
       final withClient = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","description":{"summary":{"sentence":"s","paragraph":"p"}}}]}'),
+        _json('{"description":{"summary":{"sentence":"s","paragraph":"p"}}}'),
       ]);
       await makeExtractor(withClient, generateSummaries: true)
           .extractForTopic(detail, []);
       expect(withClient.callCount, 1);
+      expect((withClient.schemas.single!['properties'] as Map).keys,
+          ['description']);
       expect(extrasOf(82)!.description!.summary!.sentence, 's');
+      expect(extrasOf(82)!.release!.version, '1.0',
+          reason: 'the first read is kept for what was not asked');
     });
 
     test('turning summaries on does not re-read a post with no mods', () async {

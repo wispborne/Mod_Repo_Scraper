@@ -40,7 +40,9 @@ LLM_LIVE_ALONE=1 dart test test/llm_live --tags llm --run-skipped
 Each post is then read in full, and the tested clusters are read again on
 their own and merged into the full answer, the way a version increase reads
 them. A cluster may go into `LlmCluster.readAlone` only once its tests pass
-both ways.
+both ways. `description` is the one exception: its two Extra Systems (36143)
+tests fail with full reads too, in the same way, on start words that a post
+with one mod never uses.
 
 `tool/compare_partial_reads.dart` does the same over every saved post: it
 reads each one in full twice, then reads each named cluster (or `all`) alone

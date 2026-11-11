@@ -45,21 +45,37 @@ enum LlmCluster {
 
   /// The clusters allowed to be read alone, checked with
   /// `tool/compare_partial_reads.dart` on the production model (Qwen 3.8
-  /// Flash Next), three reads alone against two full reads of 27 one-mod
-  /// posts:
+  /// Flash Next): three reads alone against two full reads of 27 one-mod
+  /// posts, compared on what the site and TriOS use.
+  /// - `nicknames`: lost "THI" and "TriOS", which search finds anyway from the
+  ///   initials and the name, and gained "QB Mod Browser and Mod Manager" and
+  ///   "JYD".
   /// - `conflicts`: differed on 2 posts, both better than the full read
   ///   (topic 19830's real Nexerelin conflict, which the full read missed, and
   ///   topic 33745 naming the mod rather than its option).
+  /// - `aiUse`: the uses matched, apart from one post the two full reads also
+  ///   disagree on and one extra use on topic 36165 that its words support.
+  ///   Two quotes came out shorter and one longer.
   /// - `sourceCode`: differed on 1 post, a license the two full reads also
   ///   disagree on.
   /// - `supportLinks`: differed on 1 or 2 posts, only in a button's label.
-  /// Their live tests pass both ways. The others came out clearly worse alone:
-  /// `image` picked a different picture on 9 or 10 posts, and `requirements`
-  /// dropped optional mods.
+  /// - `description`: every read writes a different summary, and every read
+  ///   alone wrote one. A post with one mod never uses the start and end
+  ///   words. Its two live tests (topic 36143) check those words and fail with
+  ///   full reads too, in the same way.
+  /// Apart from those two, their live tests pass both ways. Four came out
+  /// clearly worse alone: `image` left out a good picture on 9 or 10 posts,
+  /// `requirements` dropped real requirements (Eridani Combine's BoxUtil every
+  /// time), `release` lost MagicLib's version, and `saveCompat` changed
+  /// answers the two full reads always agree on. `mods` has not been tested
+  /// alone.
   static const Set<LlmCluster> readAlone = {
+    LlmCluster.nicknames,
     LlmCluster.conflicts,
+    LlmCluster.aiUse,
     LlmCluster.sourceCode,
     LlmCluster.supportLinks,
+    LlmCluster.description,
   };
 
   /// The cluster named [id], or null.
