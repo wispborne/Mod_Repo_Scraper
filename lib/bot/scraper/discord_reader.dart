@@ -27,13 +27,22 @@ import 'scraped_mod.dart';
 
 part 'discord_reader.mapper.dart';
 
-/// What one Discord scrape read: the mods the rules found, and each thread's
-/// opening run keyed by thread id, for `discord-posts.json`.
+/// What one Discord scrape read: the mods the rules found, each thread's
+/// opening run keyed by thread id, for `discord-posts.json`, and which channel
+/// each came from, for `discord_channels.json`.
 class DiscordReadResult {
   final List<ScrapedMod> mods;
   final Map<String, DiscordThreadPost> threads;
 
-  const DiscordReadResult({this.mods = const [], this.threads = const {}});
+  /// Channel id to the keys of the mods and threads read from it. A mod's key
+  /// is its thread id (see `discordModKey`).
+  final Map<String, Set<String>> threadsByChannel;
+
+  const DiscordReadResult({
+    this.mods = const [],
+    this.threads = const {},
+    this.threadsByChannel = const {},
+  });
 }
 
 /// [mod] without the Discord post's text. Discord's developer terms do not
@@ -90,9 +99,13 @@ class DiscordReader {
   static Future<List<ScrapedMod>?> readAllMessages(BotConfig botConfig, {http.Client? httpClient}) async =>
       (await readAll(botConfig, httpClient: httpClient))?.mods;
 
-  /// Reads every thread in the configured channels. Null when the config is
-  /// missing something it needs.
-  static Future<DiscordReadResult?> readAll(BotConfig botConfig, {http.Client? httpClient}) async {
+  /// Reads every thread in the configured channels, or only in [channelIds]
+  /// when given. Null when the config is missing something it needs.
+  static Future<DiscordReadResult?> readAll(
+    BotConfig botConfig, {
+    http.Client? httpClient,
+    Set<String>? channelIds,
+  }) async {
     final client = httpClient ?? http.Client();
     apiCallsLastRun = 0;
     final discordStartTime = DateTime.now();
@@ -109,21 +122,28 @@ class DiscordReader {
       return null;
     }
 
-    final forumChannelIds = botConfig.discordForumChannelIdsAndGameVersions;
-    if (forumChannelIds == null || forumChannelIds.isEmpty) {
+    final configuredChannels = botConfig.discordForumChannelIdsAndGameVersions;
+    if (configuredChannels == null || configuredChannels.isEmpty) {
       timber.w(message: () => "No modrepo_discord_forum_channels found in config.");
       return null;
     }
+    final forumChannelIds = {
+      for (final entry in configuredChannels.entries)
+        if (channelIds == null || channelIds.contains(entry.key)) entry.key: entry.value,
+    };
 
     if (_isReplaying(client)) {
       timber.i(message: () => "Reading Discord back from recorded answers; no "
           "rate limiting and nothing fetched.");
     }
 
-    timber.i(message: () => "Scraping ${forumChannelIds.length} Discord #mod_updates channel(s)...");
+    timber.i(
+        message: () => "Scraping ${forumChannelIds.length} of ${configuredChannels.length} Discord "
+            "#mod_updates channel(s): ${forumChannelIds.values.join(', ')}.");
 
     final allMods = <ScrapedMod>[];
     final allThreads = <String, DiscordThreadPost>{};
+    final threadsByChannel = <String, Set<String>>{};
 
     for (final entry in forumChannelIds.entries) {
       final channelId = entry.key;
@@ -147,6 +167,10 @@ class DiscordReader {
             gameVersionReq: (mod.gameVersionReq?.isNotEmpty == true) ? mod.gameVersionReq : gameVersion,
           )));
       allThreads.addAll(channelThreads);
+      threadsByChannel[channelId] = {
+        ...channelMods.map((mod) => discordThreadIdOf(mod.urls?[ModUrlType.Discord])).whereType<String>(),
+        ...channelThreads.keys,
+      };
     }
 
     timber.i(message: () => "Found ${allMods.length} Discord mods. API calls used: $apiCallsLastRun.");
@@ -154,7 +178,7 @@ class DiscordReader {
         message: () =>
             "Discord scraping total: ${allMods.length} mods in ${DateTime.now().difference(discordStartTime).inMilliseconds}ms.");
 
-    return DiscordReadResult(mods: allMods, threads: allThreads);
+    return DiscordReadResult(mods: allMods, threads: allThreads, threadsByChannel: threadsByChannel);
   }
 
   static Future<(List<ScrapedMod>, Map<String, DiscordThreadPost>)> _readAllThreadsFromForumChannelId({

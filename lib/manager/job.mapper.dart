@@ -829,6 +829,12 @@ class JobRequestMapper extends ClassMapperBase<JobRequest> {
       ModSourceKind.nexus,
     },
   );
+  static List<String>? _$discordChannels(JobRequest v) => v.discordChannels;
+  static const Field<JobRequest, List<String>> _f$discordChannels = Field(
+    'discordChannels',
+    _$discordChannels,
+    opt: true,
+  );
   static int? _$modForumPages(JobRequest v) => v.modForumPages;
   static const Field<JobRequest, int> _f$modForumPages = Field(
     'modForumPages',
@@ -939,6 +945,7 @@ class JobRequestMapper extends ClassMapperBase<JobRequest> {
     #replayAllowed: _f$replayAllowed,
     #testLimit: _f$testLimit,
     #modSources: _f$modSources,
+    #discordChannels: _f$discordChannels,
     #modForumPages: _f$modForumPages,
     #moddingForumPages: _f$moddingForumPages,
     #keepAllGameVersions: _f$keepAllGameVersions,
@@ -969,6 +976,7 @@ class JobRequestMapper extends ClassMapperBase<JobRequest> {
       replayAllowed: data.dec(_f$replayAllowed),
       testLimit: data.dec(_f$testLimit),
       modSources: data.dec(_f$modSources),
+      discordChannels: data.dec(_f$discordChannels),
       modForumPages: data.dec(_f$modForumPages),
       moddingForumPages: data.dec(_f$moddingForumPages),
       keepAllGameVersions: data.dec(_f$keepAllGameVersions),
@@ -1049,6 +1057,8 @@ abstract class JobRequestCopyWith<$R, $In extends JobRequest, $Out>
   ListCopyWith<$R, int, ObjectCopyWith<$R, int, int>> get topicIds;
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>
   get discordThreadIds;
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>?
+  get discordChannels;
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>
   get takedownAuthors;
   ListCopyWith<
@@ -1076,6 +1086,7 @@ abstract class JobRequestCopyWith<$R, $In extends JobRequest, $Out>
     bool? replayAllowed,
     int? testLimit,
     Set<ModSourceKind>? modSources,
+    List<String>? discordChannels,
     int? modForumPages,
     int? moddingForumPages,
     bool? keepAllGameVersions,
@@ -1116,6 +1127,15 @@ class _JobRequestCopyWithImpl<$R, $Out>
     (v, t) => ObjectCopyWith(v, $identity, t),
     (v) => call(discordThreadIds: v),
   );
+  @override
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>?
+  get discordChannels => $value.discordChannels != null
+      ? ListCopyWith(
+          $value.discordChannels!,
+          (v, t) => ObjectCopyWith(v, $identity, t),
+          (v) => call(discordChannels: v),
+        )
+      : null;
   @override
   ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>>
   get takedownAuthors => ListCopyWith(
@@ -1169,6 +1189,7 @@ class _JobRequestCopyWithImpl<$R, $Out>
     bool? replayAllowed,
     int? testLimit,
     Set<ModSourceKind>? modSources,
+    Object? discordChannels = $none,
     Object? modForumPages = $none,
     Object? moddingForumPages = $none,
     bool? keepAllGameVersions,
@@ -1197,6 +1218,7 @@ class _JobRequestCopyWithImpl<$R, $Out>
       if (replayAllowed != null) #replayAllowed: replayAllowed,
       if (testLimit != null) #testLimit: testLimit,
       if (modSources != null) #modSources: modSources,
+      if (discordChannels != $none) #discordChannels: discordChannels,
       if (modForumPages != $none) #modForumPages: modForumPages,
       if (moddingForumPages != $none) #moddingForumPages: moddingForumPages,
       if (keepAllGameVersions != null)
@@ -1231,6 +1253,7 @@ class _JobRequestCopyWithImpl<$R, $Out>
     replayAllowed: data.get(#replayAllowed, or: $value.replayAllowed),
     testLimit: data.get(#testLimit, or: $value.testLimit),
     modSources: data.get(#modSources, or: $value.modSources),
+    discordChannels: data.get(#discordChannels, or: $value.discordChannels),
     modForumPages: data.get(#modForumPages, or: $value.modForumPages),
     moddingForumPages: data.get(
       #moddingForumPages,

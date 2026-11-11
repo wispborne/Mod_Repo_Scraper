@@ -141,3 +141,36 @@ List<String> _tokenize(String s) =>
 
   return (aResult, bResult);
 }
+
+/// Which of two game versions came out later, as `compareGameVersions` in
+/// `site/version.js` decides it. Starsector numbers its releases like
+/// decimals, so 0.65 came out between 0.6 and 0.7. Each version is rewritten
+/// first: the part after the first dot is padded to three digits and a missing
+/// third part becomes 0, so 0.65 is 0.650 and 0.95a sits below 0.95.1a.
+int compareGameVersions(String a, String b) =>
+    compareVersions(_inReleaseOrder(a), _inReleaseOrder(b));
+
+String _inReleaseOrder(String version) {
+  final match = RegExp(r'^(\d+)\.(\d{1,3})(?:\.(\d+))?(.*)$').firstMatch(version.trim());
+  if (match == null) return version;
+  return '${match.group(1)}.${match.group(2)!.padRight(3, '0')}.${match.group(3) ?? '0'}${match.group(4)}';
+}
+
+/// Game releases that still run the mods of earlier releases: 0.98.5a only
+/// adds to the modding API, so 0.98a mods run on it. A copy of `RUNS_MODS_FOR`
+/// in `site/version.js`; keep the two in step.
+const Map<String, List<String>> runsModsFor = {
+  '0.98.5': ['0.98'],
+};
+
+/// Whether mods made for [older] run on [newer], by [runsModsFor]. A release
+/// is compared by its numbers only, so "0.98a" is 0.98. Each version always
+/// runs its own mods.
+bool runsModsOf(String newer, String older) {
+  final newRelease = _releaseNumber(newer);
+  final oldRelease = _releaseNumber(older);
+  return newRelease == oldRelease || (runsModsFor[newRelease]?.contains(oldRelease) ?? false);
+}
+
+String _releaseNumber(String version) =>
+    RegExp(r'^\d+(?:\.\d+)*').firstMatch(version.trim())?.group(0) ?? version.trim();

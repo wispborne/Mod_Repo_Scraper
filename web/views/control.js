@@ -6,8 +6,9 @@ import { icon } from '../icons.js';
 import { subscribe } from '../status.js';
 import { pageLayout, sidePanel } from '../frame.js';
 import {
-  SCOPES, BOARDS, SOURCES, defaultFetchOptions, fetchHasWork, fetchRequest, llmRequest,
+  SCOPES, BOARDS, defaultFetchOptions, fetchHasWork, fetchRequest, llmRequest,
   rebuildRequest, publishRequest, scanImagesRequest, matchNamesRequest, describeJob,
+  applyFetchChoices, setDiscordChannel, setSource,
 } from '../jobs.js';
 import { kindLabel } from '../routes.js';
 import { confirmAndStart, confirmAndRemove } from '../actions.js';
@@ -17,6 +18,20 @@ import { pendingPanel } from '../pending_view.js';
 // Job options last for the current visit.
 const fetchOptions = defaultFetchOptions();
 let llmAll = false;
+
+// What the server can fetch (GET /api/manager/sources), asked once per visit.
+// Null until it answers, or when it cannot say; the menu then offers one
+// Discord box and the server's own setting picks the channels.
+let fetchChoices = null;
+let fetchChoicesAsked = null;
+
+function loadFetchChoices() {
+  fetchChoicesAsked ??= api('manager/sources').then((choices) => {
+    fetchChoices = choices;
+    applyFetchChoices(fetchOptions, choices);
+  }).catch(() => {});
+  return fetchChoicesAsked;
+}
 
 export function render({ content, toolbar, onLeave }) {
   const main = el('div', { class: 'run-panel' });
@@ -161,6 +176,7 @@ function drawJobButtons(node) {
     onOpen: (m) => closeAll(m),
   });
   updateFetch();
+  loadFetchChoices().then(updateFetch);
 
   const llmMain = el('button', {
     type: 'button',
@@ -262,11 +278,17 @@ function menuItem(iconName, text, hint, onclick) {
   ]);
 }
 
-function check(label, checked, onchange) {
+/// A tick box. With `hint`, a dim note follows the label; `disabled` greys
+/// the box out.
+function check(label, checked, onchange, { hint = null, disabled = false } = {}) {
   const box = el('input', { type: 'checkbox' });
   box.checked = checked;
+  box.disabled = disabled;
   box.addEventListener('change', () => onchange(box.checked));
-  return el('label', { class: 'check' }, [box, label]);
+  return el('label', { class: disabled ? 'check disabled' : 'check' }, [
+    box,
+    hint ? el('span', {}, [label, ' ', el('span', { class: 'menu-hint', text: hint })]) : label,
+  ]);
 }
 
 function toggleIn(list, value, on) {
@@ -276,7 +298,7 @@ function toggleIn(list, value, on) {
 }
 
 function fetchOptionsPanel(changed) {
-  const scope = el('select', { class: 'select' });
+  const scope = el('select', { class: 'select', 'aria-label': 'Forum topics' });
   for (const [value, label] of SCOPES) {
     const option = el('option', { value, text: label });
     if (value === fetchOptions.scope) option.selected = true;
@@ -293,29 +315,54 @@ function fetchOptionsPanel(changed) {
   };
   scope.addEventListener('change', () => { fetchOptions.scope = scope.value; update(); });
 
+  const section = (name, children) =>
+    el('div', { class: 'field' }, [el('span', { class: 'field-label', text: name }), ...children]);
+  const noToken = 'No token set up';
+
+  const discord = fetchChoices && fetchChoices.discord;
+  let discordRows;
+  if (discord && !discord.available) {
+    discordRows = [el('p', { class: 'menu-hint', text: noToken })];
+  } else if (discord && (discord.channels || []).length) {
+    discordRows = discord.channels.map((c) => {
+      // Nothing saved from it yet, so any Discord fetch reads it.
+      const firstTime = c.savedThreads == null;
+      return check(`${c.gameVersion} channel`,
+        firstTime || (fetchOptions.discordChannels || []).includes(c.gameVersion),
+        (on) => { setDiscordChannel(fetchOptions, c.gameVersion, on); update(); },
+        { disabled: firstTime, hint: firstTime ? 'Not fetched yet' : null });
+    });
+  } else {
+    discordRows = [check('Discord', fetchOptions.sources.includes('discord'), (on) => {
+      setSource(fetchOptions, 'discord', on);
+      update();
+    })];
+  }
+
+  const nexus = fetchChoices && fetchChoices.nexus;
+  const nexusOff = nexus && !nexus.available;
+  const nexusRow = check('All mods', !nexusOff && fetchOptions.sources.includes('nexus'), (on) => {
+    setSource(fetchOptions, 'nexus', on);
+    update();
+  }, { disabled: nexusOff, hint: nexusOff ? noToken : null });
+
   const panel = el('div', { class: 'menu-form' }, [
-    el('label', { class: 'field' }, [el('span', { class: 'field-label', text: 'Forum scope' }), scope]),
-    el('div', { class: 'field' }, [
-      el('span', { class: 'field-label', text: 'Boards' }),
+    section('Forum', [
       ...BOARDS.map(([value, label]) => check(label, fetchOptions.boards.includes(value), (on) => {
         toggleIn(fetchOptions.boards, value, on);
         update();
       })),
+      scope,
     ]),
-    el('div', { class: 'field' }, [
-      el('span', { class: 'field-label', text: 'Also fetch' }),
-      ...SOURCES.map(([value, label]) => check(label, fetchOptions.sources.includes(value), (on) => {
-        toggleIn(fetchOptions.sources, value, on);
-        update();
-      })),
-    ]),
-    el('div', { class: 'field' }, [
-      el('span', { class: 'field-label', text: 'LLM' }),
-      check('Extract mod details from new and changed posts', fetchOptions.runLlm, (on) => {
+    section('Discord', discordRows),
+    section('Nexus Mods', [nexusRow]),
+    section('LLM', [
+      check('Read new and changed posts', fetchOptions.runLlm, (on) => {
         fetchOptions.runLlm = on;
         update();
       }),
     ]),
+    el('p', { class: 'menu-hint', text: 'Unchecked sources keep their saved data.' }),
     note,
   ]);
   update();

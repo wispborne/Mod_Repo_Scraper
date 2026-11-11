@@ -8,6 +8,7 @@ import {
   defaultFetchOptions, fetchHasWork, fetchRequest, llmRequest, rebuildRequest, publishRequest,
   scanImagesRequest, matchNamesRequest, describeJob, listWords, duration,
   POST_JOBS, tickedIds, postJobCount, postJobRequest,
+  applyFetchChoices, setDiscordChannel,
 } from '../../web/jobs.js';
 
 test('Fetch and update starts with today\'s defaults', () => {
@@ -20,6 +21,55 @@ test('Fetch and update starts with today\'s defaults', () => {
     collectMergeDebug: true,
     replayAllowed: false,
   });
+});
+
+const CHOICES = {
+  discord: {
+    available: true,
+    channels: [
+      { id: '3', gameVersion: '0.98.5a', picked: true, savedThreads: 40 },
+      { id: '2', gameVersion: '0.98a', picked: true, savedThreads: 300 },
+      { id: '1', gameVersion: '0.97a', picked: false, savedThreads: 200 },
+      { id: '4', gameVersion: '0.99a', picked: false, savedThreads: null },
+    ],
+  },
+  nexus: { available: false },
+};
+
+test('the server picks the Discord channels, and one never fetched is always in', () => {
+  const options = { ...defaultFetchOptions(), sources: ['discord', 'nexus'] };
+  applyFetchChoices(options, CHOICES);
+  assert.deepEqual(options.discordChannels, ['0.98.5a', '0.98a', '0.99a']);
+  assert.deepEqual(options.sources, ['discord'], 'Nexus has no token, so it is taken off');
+  assert.deepEqual(fetchRequest(options).discordChannels, ['0.98.5a', '0.98a', '0.99a']);
+});
+
+test('unticking every channel stops Discord being fetched', () => {
+  const options = defaultFetchOptions();
+  applyFetchChoices(options, { discord: { available: true, channels: [{ gameVersion: '0.98a', picked: true, savedThreads: 1 }] } });
+  setDiscordChannel(options, '0.98a', false);
+  assert.deepEqual(options.sources, []);
+  assert.equal(fetchRequest(options).discordChannels, undefined);
+  setDiscordChannel(options, '0.98a', true);
+  assert.deepEqual(options.sources, ['discord']);
+});
+
+test('Discord with no token is taken off', () => {
+  const options = defaultFetchOptions();
+  applyFetchChoices(options, { discord: { available: false, channels: [] }, nexus: { available: true } });
+  assert.deepEqual(options.sources, []);
+});
+
+test('the fetch sentence names the Discord channels', () => {
+  const options = defaultFetchOptions();
+  applyFetchChoices(options, CHOICES);
+  assert.equal(
+    describeJob(fetchRequest({ ...options, boards: [] })),
+    'Fetch the 0.98.5a, 0.98a and 0.99a Discord channels, update missing or outdated LLM results (LLM calls may cost money), then rebuild every output.',
+  );
+  setDiscordChannel(options, '0.98a', false);
+  setDiscordChannel(options, '0.99a', false);
+  assert.match(describeJob(fetchRequest(options)), / and the 0\.98\.5a Discord channel,/);
 });
 
 test('Fetch and update needs a board or a source', () => {

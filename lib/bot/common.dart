@@ -79,6 +79,8 @@ class Common {
       discordServerId: _trimOrNull(properties['modrepo_discord_server_id']),
       discordForumChannelIdsAndGameVersions:
           _parseForumChannelIds(properties['modrepo_discord_forum_channels']),
+      discordChannelsToScrape: _trimOrDefault(
+          properties['modrepo_discord_channels_to_scrape'], 'current')!,
       keepAllGameVersionsFromSameSource:
           properties['modrepo_keep_all_game_versions']?.toLowerCase() == 'true',
       generateMergeDebug:
@@ -167,6 +169,7 @@ class Common {
     'modrepo_nexus_api_token',
     'modrepo_discord_server_id',
     'modrepo_discord_forum_channels',
+    'modrepo_discord_channels_to_scrape',
     'modrepo_keep_all_game_versions',
     'modrepo_merge_debug',
     // QB pipeline.
@@ -373,6 +376,10 @@ class BotConfig with BotConfigMappable {
   final String? nexusApiToken;
   final String? discordServerId;
   final Map<String, String>? discordForumChannelIdsAndGameVersions;
+
+  /// Which of those channels a scrape fetches: `current`, `all`, or channel
+  /// ids and game versions separated by commas. See `discordChannelsToScrape`.
+  final String discordChannelsToScrape;
   final bool enableModRepo;
   final bool keepAllGameVersionsFromSameSource;
   final bool generateMergeDebug;
@@ -557,6 +564,7 @@ class BotConfig with BotConfigMappable {
     this.nexusApiToken,
     this.discordServerId,
     this.discordForumChannelIdsAndGameVersions,
+    this.discordChannelsToScrape = 'current',
     this.enableModRepo = true,
     this.keepAllGameVersionsFromSameSource = false,
     this.generateMergeDebug = false,

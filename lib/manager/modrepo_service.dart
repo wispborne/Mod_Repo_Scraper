@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../bot/scraper/debug/merge_debug_collector.dart';
+import '../bot/scraper/discord_channels.dart';
 import '../bot/scraper/discord_reader.dart';
 import '../bot/scraper/forum_scraper.dart';
 import '../bot/scraper/mod_merger.dart';
@@ -15,6 +16,7 @@ import '../catalog/discord_posts.dart';
 import '../bot/scraper/author_aliases.dart';
 import '../catalog/takedowns.dart';
 import '../site/public_site_step.dart';
+import '../site/version_compare.dart';
 import '../utilities/caching_http_client.dart';
 import '../utilities/jsanity.dart';
 import 'cancel_token.dart';
@@ -249,18 +251,21 @@ class ModRepoService implements JobRunner {
 
     final started = DateTime.now();
     try {
-      final (scraped, discordThreads) = await _scrapeSource(source, request);
-      reporter.log('$name scraping finished (${scraped.length} mods) in '
+      final scraped = await _scrapeSource(source, request, reporter);
+      reporter.log('$name scraping finished (${scraped.fetched} mods fetched) in '
           '${DateTime.now().difference(started).inMilliseconds}ms.');
-      if (scraped.isNotEmpty) {
-        await _writeCache(source, scraped, reporter);
+      if (scraped.fetched > 0) {
+        await _writeCache(source, scraped.mods, reporter);
         // Saved with the cache file and under the same rule: only a scrape
-        // that worked replaces it.
-        if (discordThreads != null) {
-          await _writeDiscordPosts(discordThreads, reporter);
+        // that worked replaces them.
+        if (scraped.discordThreads case final threads?) {
+          await _writeDiscordPosts(threads, reporter);
+        }
+        if (scraped.discordChannels case final channels?) {
+          await _writeDiscordChannels(channels, reporter);
         }
       }
-      return (mods: scraped, failed: false);
+      return (mods: scraped.mods, failed: false);
     } catch (e) {
       reporter.error('$name went wrong: $e');
       final saved = await _loadSaved(source, reporter);
@@ -298,30 +303,146 @@ class ModRepoService implements JobRunner {
     return cached ?? const [];
   }
 
-  /// One source's scraped mods, and — for Discord — each thread's opening
-  /// run, keyed by thread id.
-  Future<(List<ScrapedMod>, Map<String, DiscordThreadPost>?)> _scrapeSource(
-      ModSourceKind source, JobRequest request) async {
+  /// One source's scraped mods. For Discord, also each thread's opening run
+  /// keyed by thread id, and which channel each came from. [fetched] counts
+  /// only the mods this scrape fetched: a Discord scrape adds back the saved
+  /// mods of the channels it did not fetch, and those alone are no sign that
+  /// the scrape worked.
+  Future<
+      ({
+        List<ScrapedMod> mods,
+        int fetched,
+        Map<String, DiscordThreadPost>? discordThreads,
+        Map<String, Set<String>>? discordChannels,
+      })> _scrapeSource(
+      ModSourceKind source, JobRequest request, RunReporter reporter) async {
     switch (source) {
       case ModSourceKind.forum:
-        return (
-          await ForumScraper.run(
-                moddingForumPagesToScrape: request.moddingForumPages ?? 15,
-                modForumPagesToScrape: request.modForumPages ?? 12,
-              ).timeout(guardrails.sourceTimeout) ??
-              const <ScrapedMod>[],
-          null
-        );
+        final mods = await ForumScraper.run(
+              moddingForumPagesToScrape: request.moddingForumPages ?? 15,
+              modForumPagesToScrape: request.modForumPages ?? 12,
+            ).timeout(guardrails.sourceTimeout) ??
+            const <ScrapedMod>[];
+        return (mods: mods, fetched: mods.length, discordThreads: null, discordChannels: null);
       case ModSourceKind.nexus:
-        return (
-          await NexusReader.readAllMessages(environment.toReaderConfig())
-                  .timeout(guardrails.sourceTimeout) ??
-              const <ScrapedMod>[],
-          null
-        );
+        final mods = await NexusReader.readAllMessages(environment.toReaderConfig())
+                .timeout(guardrails.sourceTimeout) ??
+            const <ScrapedMod>[];
+        return (mods: mods, fetched: mods.length, discordThreads: null, discordChannels: null);
       case ModSourceKind.discord:
-        final result = await _scrapeDiscord(request);
-        return (result.mods, result.threads);
+        final configured = environment.discordForumChannels ?? const {};
+        final saved = await _readSavedDiscord(reporter);
+        final channels =
+            _discordChannelsToFetch(configured, saved, request.discordChannels, reporter);
+        final fresh = await _scrapeDiscord(request, channels);
+        final result = withUnfetchedChannelsKept(
+          fresh: fresh,
+          fetched: channels,
+          configured: configured,
+          saved: saved ?? const SavedDiscordResults(),
+        );
+        final kept = result.mods.length - fresh.mods.length;
+        if (kept > 0) {
+          reporter.log('Kept $kept Discord mods saved from the channels not '
+              'fetched this time.');
+        }
+        return (
+          mods: result.mods,
+          fetched: fresh.mods.length,
+          discordThreads: result.threads,
+          discordChannels: result.threadsByChannel,
+        );
+    }
+  }
+
+  /// The channels a Discord scrape fetches: the ones the job names
+  /// ([asked]), or the setting when it names none, plus any channel with
+  /// nothing saved from it. With no usable saved results at all ([saved] is
+  /// null), every channel.
+  Set<String> _discordChannelsToFetch(
+    Map<String, String> configured,
+    SavedDiscordResults? saved,
+    List<String>? asked,
+    RunReporter reporter,
+  ) {
+    if (saved == null) {
+      reporter.log('Fetching every Discord channel: there are no saved Discord '
+          'results to keep the others from.');
+      return configured.keys.toSet();
+    }
+    final chosen = discordChannelsToScrape(
+        asked?.join(',') ?? environment.discordChannelsToScrape, configured, reporter.log);
+    final neverSaved = {
+      for (final id in configured.keys)
+        if (!chosen.contains(id) && saved.channels[id] == null) id,
+    };
+    if (neverSaved.isNotEmpty) {
+      reporter.log('Also fetching Discord channel(s) '
+          '${neverSaved.map((id) => configured[id]).join(', ')}: nothing is '
+          'saved from them yet.');
+    }
+    return {...chosen, ...neverSaved};
+  }
+
+  /// What the last Discord scrape saved, or null when its mods or its threads
+  /// cannot be read.
+  Future<SavedDiscordResults?> _readSavedDiscord(RunReporter reporter) async {
+    final mods = await _readCache(ModSourceKind.discord, reporter);
+    if (mods == null) return null;
+    try {
+      return SavedDiscordResults(
+        mods: mods,
+        threads: DiscordPostsFile.read(_discordPostsFile).threads,
+        channels: DiscordChannelsFile.read(_discordChannelsFile),
+      );
+    } catch (e) {
+      reporter.log('Could not read the saved Discord threads: $e');
+      return null;
+    }
+  }
+
+  /// What the viewer's "Fetch and update" menu offers: whether Discord and
+  /// Nexus have a token, and each configured Discord channel, newest game
+  /// version first, with whether the setting picks it and how many threads are
+  /// saved from it. `savedThreads` is null when nothing is saved, which means
+  /// any fetch of Discord reads that channel. Holds no token and no address.
+  Map<String, Object?> fetchChoices() {
+    final configured = environment.discordForumChannels ?? const <String, String>{};
+    final picked = discordChannelsToScrape(
+        environment.discordChannelsToScrape, configured, (_) {});
+    final saved = _cacheFileFor(ModSourceKind.discord).existsSync()
+        ? DiscordChannelsFile.read(_discordChannelsFile)
+        : const <String, Set<String>>{};
+    final ids = configured.keys.toList()
+      ..sort((a, b) => compareGameVersions(configured[b]!, configured[a]!));
+    return {
+      'discord': {
+        'available': environment.hasDiscord,
+        'channels': [
+          for (final id in ids)
+            {
+              'id': id,
+              'gameVersion': configured[id],
+              'picked': picked.contains(id),
+              'savedThreads': saved[id]?.length,
+            },
+        ],
+      },
+      'nexus': {'available': environment.hasNexus},
+    };
+  }
+
+  File get _discordChannelsFile =>
+      File(p.join(environment.workingPath, DiscordChannelsFile.fileName));
+
+  Future<void> _writeDiscordChannels(
+    Map<String, Set<String>> channels,
+    RunReporter reporter,
+  ) async {
+    try {
+      await DiscordChannelsFile.write(_discordChannelsFile, channels);
+    } catch (e) {
+      reporter.log('Could not save which channel each Discord thread is in: $e');
     }
   }
 
@@ -346,7 +467,8 @@ class ModRepoService implements JobRunner {
 
   /// Discord goes through a caching HTTP client, so the raw API answers can be
   /// replayed later without asking Discord again.
-  Future<DiscordReadResult> _scrapeDiscord(JobRequest request) async {
+  Future<DiscordReadResult> _scrapeDiscord(
+      JobRequest request, Set<String> channelIds) async {
     final cacheFile = _discordRawCacheFile;
     final http.Client client;
 
@@ -362,7 +484,7 @@ class ModRepoService implements JobRunner {
 
     try {
       return await DiscordReader.readAll(environment.toReaderConfig(),
-              httpClient: client) ??
+              httpClient: client, channelIds: channelIds) ??
           const DiscordReadResult();
     } finally {
       if (client is CachingClient && !client.isReplaying) {
@@ -583,6 +705,7 @@ class JobRouter implements JobRunner {
           if (scrapeForum) ModSourceKind.forum,
           ...request.modSources.where((s) => s != ModSourceKind.forum),
         },
+        discordChannels: request.discordChannels,
         keepAllGameVersions: request.keepAllGameVersions,
         oldRepoOnly: true,
       ),

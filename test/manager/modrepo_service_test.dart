@@ -463,6 +463,146 @@ void main() {
     });
   });
 
+  group('Discord channels', () {
+    const serverId = '1';
+    const oldChannel = '10';
+    const newChannel = '20';
+
+    /// Discord with two channels: the 0.97a one holding "Old Mod" and the
+    /// 0.98.5a one holding "New Mod". Every path asked for is added to
+    /// [asked].
+    http.Client discord(List<String> asked) => MockClient((request) async {
+          final path = request.url.path;
+          asked.add(path);
+          Map<String, dynamic> thread(String id, String name, String parent) =>
+              {'id': id, 'name': name, 'parent_id': parent};
+          List<Map<String, dynamic>> messages(String id, String text) => [
+                {
+                  'id': id,
+                  'content': text,
+                  'timestamp': '2026-01-01T00:00:00.000Z',
+                  'author': {'id': '3000', 'username': 'Discord Author'},
+                },
+              ];
+          final body = switch (path) {
+            '/api/channels/$oldChannel' => {'id': oldChannel, 'name': 'mod_updates_098'},
+            '/api/channels/$newChannel' => {'id': newChannel, 'name': 'mod_updates_0985'},
+            '/api/guilds/$serverId/threads/active' => {
+                'threads': [
+                  thread('1000', 'Old Mod', oldChannel),
+                  thread('2000', 'New Mod', newChannel),
+                ],
+              },
+            '/api/channels/$oldChannel/threads/archived/public' ||
+            '/api/channels/$newChannel/threads/archived/public' =>
+              {'threads': <dynamic>[], 'has_more': false},
+            '/api/channels/1000' => thread('1000', 'Old Mod', oldChannel),
+            '/api/channels/2000' => thread('2000', 'New Mod', newChannel),
+            '/api/channels/1000/messages' => messages('1001', 'Old Mod\nAn older release.'),
+            '/api/channels/2000/messages' => messages('2001', 'New Mod\nA new release.'),
+            _ => null,
+          };
+          if (body == null) return http.Response('unexpected ${request.url}', 404);
+          return http.Response(jsonEncode(body), 200);
+        });
+
+    ModRepoService serviceWith(http.Client client, {String channelsToScrape = 'current'}) =>
+        ModRepoService(
+          environment: ModRepoEnvironment(
+            workingPath: workDir.path,
+            outputPath: p.join(workDir.path, 'outputs'),
+            snapshotPath: p.join(workDir.path, 'qb_data'),
+            discordAuthToken: 'not-a-real-token',
+            discordServerId: serverId,
+            discordForumChannels: const {oldChannel: '0.97a', newChannel: '0.98.5a'},
+            discordChannelsToScrape: channelsToScrape,
+          ),
+          createNetworkClient: () => client,
+        );
+
+    Future<void> scrape(ModRepoService service, {List<String>? channels}) => service.runJob(
+          JobRequest(
+              kind: JobKind.scrapeAndMerge,
+              modSources: const {ModSourceKind.discord},
+              discordChannels: channels,
+              oldRepoOnly: true),
+          reporter: reporter,
+        );
+
+    List<String> savedNames() =>
+        (readJson(outputFile('discord_cache.json'))['items'] as List)
+            .map((m) => (m as Map<String, dynamic>)['name'] as String)
+            .toList();
+
+    test('the first scrape fetches every channel, since nothing is saved', () async {
+      final asked = <String>[];
+      await scrape(serviceWith(discord(asked)));
+
+      expect(asked, contains('/api/channels/$oldChannel'));
+      expect(savedNames(), unorderedEquals(['Old Mod', 'New Mod']));
+      expect(readJson(outputFile('discord_channels.json')), {
+        oldChannel: ['1000'],
+        newChannel: ['2000'],
+      });
+    });
+
+    test('after that, only the newest channel is fetched and the rest are kept', () async {
+      await scrape(serviceWith(discord([])));
+
+      final asked = <String>[];
+      await scrape(serviceWith(discord(asked)));
+
+      expect(asked, contains('/api/channels/$newChannel'));
+      expect(asked.where((path) => path.contains(oldChannel) || path.contains('1000')), isEmpty,
+          reason: 'the 0.97a channel is not current, so it is not fetched');
+      expect(savedNames(), unorderedEquals(['Old Mod', 'New Mod']));
+      final threads = DiscordPostsFile.read(
+              File(p.join(workDir.path, 'qb_data', 'discord-posts.json')))
+          .threads;
+      expect(threads.keys, unorderedEquals(['1000', '2000']));
+    });
+
+    test('all fetches every channel every time', () async {
+      await scrape(serviceWith(discord([])));
+
+      final asked = <String>[];
+      await scrape(serviceWith(discord(asked), channelsToScrape: 'all'));
+
+      expect(asked, contains('/api/channels/$oldChannel'));
+      expect(asked, contains('/api/channels/$newChannel'));
+    });
+
+    test("a job's own channel list wins over the setting", () async {
+      await scrape(serviceWith(discord([])));
+
+      final asked = <String>[];
+      await scrape(serviceWith(discord(asked)), channels: ['0.97a']);
+
+      expect(asked, contains('/api/channels/$oldChannel'));
+      expect(asked, isNot(contains('/api/channels/$newChannel')));
+      expect(savedNames(), unorderedEquals(['Old Mod', 'New Mod']));
+    });
+
+    test('the Fetch and update menu is told each channel and what is saved from it', () async {
+      final service = serviceWith(discord([]));
+      expect(service.fetchChoices(), {
+        'discord': {
+          'available': true,
+          'channels': [
+            {'id': newChannel, 'gameVersion': '0.98.5a', 'picked': true, 'savedThreads': null},
+            {'id': oldChannel, 'gameVersion': '0.97a', 'picked': false, 'savedThreads': null},
+          ],
+        },
+        'nexus': {'available': false},
+      });
+
+      await scrape(service);
+
+      final channels = (service.fetchChoices()['discord'] as Map)['channels'] as List;
+      expect(channels.map((c) => (c as Map)['savedThreads']), [1, 1]);
+    });
+  });
+
   test('the QB kinds are refused', () async {
     expect(
       () => service.runJob(JobRequest.rebuildBundle(), reporter: reporter),

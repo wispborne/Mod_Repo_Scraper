@@ -429,6 +429,7 @@ a.row:hover { background: var(--panel); text-decoration: none; }
 .select:disabled { opacity: .5; }
 .check, .radio { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
 .check input, .radio input { margin: 3px 0 0; accent-color: var(--action); }
+.check.disabled { cursor: default; color: var(--dim); }
 .radio-text { display: grid; }
 .menu-hint { color: var(--faint); font-size: var(--small); line-height: var(--small-line-height); }
 .menu-note { font-size: var(--small); line-height: var(--small-line-height); }

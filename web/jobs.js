@@ -6,8 +6,7 @@ import { kindLabel } from './routes.js';
 
 export const SCOPES = [
   ['newData', 'New or changed topics'],
-  ['all', 'All topics on selected boards'],
-  ['librariesOnly', 'Libraries board only'],
+  ['all', 'All topics'],
 ];
 
 export const BOARDS = [
@@ -16,19 +15,47 @@ export const BOARDS = [
   ['libraries', 'Libraries board'],
 ];
 
-export const SOURCES = [
-  ['discord', 'Discord'],
-  ['nexus', 'Nexus'],
-];
-
-/// Default "Fetch and update" options for each visit.
+/// Default "Fetch and update" options for each visit. `discordChannels` is
+/// null until the server says which channels there are; the server's own
+/// setting then decides.
 export function defaultFetchOptions() {
   return {
     scope: 'newData',
     boards: ['main', 'lesser', 'libraries'],
     sources: ['discord'],
+    discordChannels: null,
     runLlm: true,
   };
+}
+
+/// Sets [options] from `GET /api/manager/sources`: the Discord channels the
+/// server's setting picks, plus any with nothing saved (those are fetched
+/// anyway), and a source with no token taken off.
+export function applyFetchChoices(options, choices) {
+  const discord = choices && choices.discord;
+  if (discord && discord.available && (discord.channels || []).length) {
+    options.discordChannels = discord.channels
+      .filter((c) => c.picked || c.savedThreads == null)
+      .map((c) => c.gameVersion);
+    setSource(options, 'discord', options.discordChannels.length > 0);
+  } else if (discord && !discord.available) {
+    setSource(options, 'discord', false);
+  }
+  if (choices && choices.nexus && !choices.nexus.available) setSource(options, 'nexus', false);
+}
+
+/// Ticks or unticks one Discord channel, by game version. Discord is fetched
+/// while any channel is ticked.
+export function setDiscordChannel(options, gameVersion, on) {
+  const list = (options.discordChannels || []).filter((v) => v !== gameVersion);
+  if (on) list.push(gameVersion);
+  options.discordChannels = list;
+  setSource(options, 'discord', list.length > 0);
+}
+
+export function setSource(options, source, on) {
+  const others = options.sources.filter((s) => s !== source);
+  options.sources = on ? [...others, source] : others;
 }
 
 /// Whether "Fetch and update" has anything to fetch.
@@ -37,7 +64,7 @@ export function fetchHasWork(options) {
 }
 
 export function fetchRequest(options) {
-  return {
+  const request = {
     kind: 'fetchAndUpdate',
     scope: options.scope,
     boards: [...options.boards],
@@ -46,6 +73,10 @@ export function fetchRequest(options) {
     collectMergeDebug: true,
     replayAllowed: false,
   };
+  if (options.discordChannels && options.sources.includes('discord')) {
+    request.discordChannels = [...options.discordChannels];
+  }
+  return request;
 }
 
 /// "Run LLM": `all` reads every post again, oldest answer first.
@@ -130,6 +161,13 @@ export function listWords(words) {
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 
+/// "Discord", or "the 0.98.5a and 0.98a Discord channels" when the request
+/// names its channels.
+function discordWords(channels) {
+  if (!channels || !channels.length) return 'Discord';
+  return `the ${listWords(channels)} Discord ${channels.length === 1 ? 'channel' : 'channels'}`;
+}
+
 function boardWords(boards) {
   const names = (boards || []).map((b) => BOARD_NAMES[b] || b);
   if (!names.length) return 'no boards';
@@ -142,7 +180,7 @@ export function describeJob(request) {
     case 'fetchAndUpdate': {
       const boards = request.boards || [];
       const others = (request.modSources || []).filter((s) => s !== 'forum')
-        .map((s) => SOURCE_NAMES[s] || s);
+        .map((s) => (s === 'discord' ? discordWords(request.discordChannels) : SOURCE_NAMES[s] || s));
       const fetched = [];
       if (boards.length) {
         const scope = request.scope === 'librariesOnly'

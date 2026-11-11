@@ -110,6 +110,9 @@ class SettingsCatalog {
     SettingSpec('modrepo_discord_forum_channels', SettingGroup.environment,
         SettingKind.text,
         blankAllowed: true, check: _forumChannels),
+    SettingSpec('modrepo_discord_channels_to_scrape', SettingGroup.environment,
+        SettingKind.text,
+        defaultValue: 'current', check: _channelsToScrape),
     SettingSpec(
         'modrepo_nexus_api_token', SettingGroup.secret, SettingKind.text,
         blankAllowed: true),
@@ -458,6 +461,15 @@ class SettingsCatalog {
       ? null
       : 'must be host names only, separated by commas, such as '
           'starsector-scraper.example.com (no http:// and no port)';
+
+  static String? _channelsToScrape(String value) {
+    final names = value.split(',').map((s) => s.trim()).toList();
+    final isWord = names.length == 1 && ['current', 'all'].contains(names.single.toLowerCase());
+    return isWord || names.every((name) => RegExp(r'^[\w.]+$').hasMatch(name))
+        ? null
+        : 'must be current, all, or channel ids or game versions separated by '
+            'commas, such as 0.98.5a,0.98a';
+  }
 
   static String? _forumChannels(String value) =>
       value.split(',').every(

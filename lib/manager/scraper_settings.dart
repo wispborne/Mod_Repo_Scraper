@@ -201,6 +201,10 @@ class ModRepoEnvironment {
   /// Channel id to game version, as the Discord reader wants it.
   final Map<String, String>? discordForumChannels;
 
+  /// Which of [discordForumChannels] a scrape fetches. The others keep what
+  /// was saved from them. See `discordChannelsToScrape`.
+  final String discordChannelsToScrape;
+
   /// Null when no Nexus token is set up.
   final String? nexusApiToken;
 
@@ -216,6 +220,7 @@ class ModRepoEnvironment {
     this.discordAuthToken,
     this.discordServerId,
     this.discordForumChannels,
+    this.discordChannelsToScrape = 'current',
     this.nexusApiToken,
     this.sitePath = 'site',
   });
@@ -244,6 +249,7 @@ class ModRepoEnvironment {
         discordAuthToken: config.discordAuthToken,
         discordServerId: config.discordServerId,
         discordForumChannels: config.discordForumChannelIdsAndGameVersions,
+        discordChannelsToScrape: config.discordChannelsToScrape,
         sitePath: config.publishSitePath,
         nexusApiToken: config.nexusApiToken,
       );

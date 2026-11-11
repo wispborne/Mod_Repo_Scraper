@@ -79,6 +79,7 @@ class ManagerApi {
     r.get('/update', _updateStatus);
     r.post('/update', _startUpdate);
     r.get('/settings', _settings);
+    r.get('/sources', _sources);
     r.post('/settings', _saveSettings);
 
     final routes = r.call;
@@ -169,6 +170,20 @@ class ManagerApi {
             },
       'queued': [for (final r in manager.queuedRuns) r.toMap()],
     });
+  }
+
+  // --- What a fetch can read ---
+
+  /// The sources and Discord channels the "Fetch and update" menu offers
+  /// (`ModRepoService.fetchChoices`).
+  Response _sources(Request req) {
+    final runner = manager.service;
+    final modRepo = runner is JobRouter ? runner.modRepo : runner;
+    if (modRepo is! ModRepoService) {
+      return _error('This server has no mod sources set up.',
+          status: HttpStatus.notFound);
+    }
+    return _json(modRepo.fetchChoices());
   }
 
   // --- Jobs ---

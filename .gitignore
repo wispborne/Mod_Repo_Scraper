@@ -43,6 +43,7 @@ config.properties
 
 # Output data
 /*_cache.json
+/discord_channels.json
 outputs/
 /MergeDebug.html
 /merge-debug.json

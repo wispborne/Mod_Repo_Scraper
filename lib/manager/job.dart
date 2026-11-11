@@ -257,6 +257,13 @@ class JobRequest with JobRequestMappable {
   /// Ignored by `mergeModRepo`, which reads whatever is already on disk.
   final Set<ModSourceKind> modSources;
 
+  /// Which Discord channels a `scrapeAndMerge` or `fetchAndUpdate` fetches,
+  /// each named by its channel id or its game version. Null means the
+  /// `modrepo_discord_channels_to_scrape` setting decides. The channels not
+  /// fetched keep their saved mods, and a channel with nothing saved is
+  /// fetched anyway.
+  final List<String>? discordChannels;
+
   /// How many forum pages a `scrapeAndMerge` walks. Null means the usual full
   /// count.
   final int? modForumPages;
@@ -330,6 +337,7 @@ class JobRequest with JobRequestMappable {
       ModSourceKind.discord,
       ModSourceKind.nexus
     },
+    this.discordChannels,
     this.modForumPages,
     this.moddingForumPages,
     this.keepAllGameVersions = false,

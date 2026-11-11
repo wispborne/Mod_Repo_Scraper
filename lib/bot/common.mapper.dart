@@ -81,6 +81,14 @@ class BotConfigMapper extends ClassMapperBase<BotConfig> {
     _$discordForumChannelIdsAndGameVersions,
     opt: true,
   );
+  static String _$discordChannelsToScrape(BotConfig v) =>
+      v.discordChannelsToScrape;
+  static const Field<BotConfig, String> _f$discordChannelsToScrape = Field(
+    'discordChannelsToScrape',
+    _$discordChannelsToScrape,
+    opt: true,
+    def: 'current',
+  );
   static bool _$enableModRepo(BotConfig v) => v.enableModRepo;
   static const Field<BotConfig, bool> _f$enableModRepo = Field(
     'enableModRepo',
@@ -397,6 +405,7 @@ class BotConfigMapper extends ClassMapperBase<BotConfig> {
     #discordServerId: _f$discordServerId,
     #discordForumChannelIdsAndGameVersions:
         _f$discordForumChannelIdsAndGameVersions,
+    #discordChannelsToScrape: _f$discordChannelsToScrape,
     #enableModRepo: _f$enableModRepo,
     #keepAllGameVersionsFromSameSource: _f$keepAllGameVersionsFromSameSource,
     #generateMergeDebug: _f$generateMergeDebug,
@@ -457,6 +466,7 @@ class BotConfigMapper extends ClassMapperBase<BotConfig> {
       discordForumChannelIdsAndGameVersions: data.dec(
         _f$discordForumChannelIdsAndGameVersions,
       ),
+      discordChannelsToScrape: data.dec(_f$discordChannelsToScrape),
       enableModRepo: data.dec(_f$enableModRepo),
       keepAllGameVersionsFromSameSource: data.dec(
         _f$keepAllGameVersionsFromSameSource,
@@ -578,6 +588,7 @@ abstract class BotConfigCopyWith<$R, $In extends BotConfig, $Out>
     String? nexusApiToken,
     String? discordServerId,
     Map<String, String>? discordForumChannelIdsAndGameVersions,
+    String? discordChannelsToScrape,
     bool? enableModRepo,
     bool? keepAllGameVersionsFromSameSource,
     bool? generateMergeDebug,
@@ -656,6 +667,7 @@ class _BotConfigCopyWithImpl<$R, $Out>
     Object? nexusApiToken = $none,
     Object? discordServerId = $none,
     Object? discordForumChannelIdsAndGameVersions = $none,
+    String? discordChannelsToScrape,
     bool? enableModRepo,
     bool? keepAllGameVersionsFromSameSource,
     bool? generateMergeDebug,
@@ -714,6 +726,8 @@ class _BotConfigCopyWithImpl<$R, $Out>
       if (discordForumChannelIdsAndGameVersions != $none)
         #discordForumChannelIdsAndGameVersions:
             discordForumChannelIdsAndGameVersions,
+      if (discordChannelsToScrape != null)
+        #discordChannelsToScrape: discordChannelsToScrape,
       if (enableModRepo != null) #enableModRepo: enableModRepo,
       if (keepAllGameVersionsFromSameSource != null)
         #keepAllGameVersionsFromSameSource: keepAllGameVersionsFromSameSource,
@@ -786,6 +800,10 @@ class _BotConfigCopyWithImpl<$R, $Out>
     discordForumChannelIdsAndGameVersions: data.get(
       #discordForumChannelIdsAndGameVersions,
       or: $value.discordForumChannelIdsAndGameVersions,
+    ),
+    discordChannelsToScrape: data.get(
+      #discordChannelsToScrape,
+      or: $value.discordChannelsToScrape,
     ),
     enableModRepo: data.get(#enableModRepo, or: $value.enableModRepo),
     keepAllGameVersionsFromSameSource: data.get(
