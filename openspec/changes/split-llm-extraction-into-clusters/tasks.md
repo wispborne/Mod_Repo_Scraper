@@ -78,7 +78,7 @@
 
 ## 8. Checking it against the real model
 
-- [ ] 8.1 Make each live-model check able to run two ways: with all clusters, and with only the cluster it tests
+- [x] 8.1 Make each live-model check able to run two ways: with all clusters, and with only the cluster it tests
 - [ ] 8.2 Read the live-test posts in full twice, and list every conflict that differs between the two reads. That is how much answers change on their own. Then run a `conflicts`-only pass over the same posts three times with full instructions and three times with instructions for only the requested clusters. Compare each set with the full answers, and time each call. Keep the instructions whose answers differ less from the full answers than the full reads differ from each other. If both are equally close, keep the faster instructions. Delete the code and the setting for the other instructions
 - [ ] 8.3 Allow `conflicts` to be read alone if 8.2 shows no false conflicts. Otherwise, make the conflicts instructions more specific first
 - [ ] 8.4 Repeat for each other cluster, switching each on only when both runs pass
@@ -94,8 +94,8 @@
 
 ## 10. Release
 
-- [ ] 10.1 Update `CLAUDE.md`: the LLM sections, the cluster rules, the field names throughout, "extracted info" in place of "facts", and the rule that a new field goes in a cluster and follows the naming rules
-- [ ] 10.2 Update `test/llm_live/README.md` and `CONTEXT.md` if a term changed
+- [x] 10.1 Update `CLAUDE.md`: the LLM sections, the cluster rules, the field names throughout, "extracted info" in place of "facts", and the rule that a new field goes in a cluster and follows the naming rules
+- [x] 10.2 Update `test/llm_live/README.md` and `CONTEXT.md` if a term changed
 - [ ] 10.3 Run `dart test` and `dart analyze`
 - [ ] 10.4 Run `bin/compare_catalog.dart` on a copy of the data and confirm no published id stops working
 - [ ] 10.5 Set the release date to match the release of the TriOS build that reads the new names

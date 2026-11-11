@@ -2,6 +2,7 @@
 @Timeout(Duration(minutes: 10))
 library;
 
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/post_extraction.dart';
 import 'package:mod_repo_scraper/site/description_slice.dart';
@@ -23,13 +24,16 @@ void main() {
   /// Reads a thread with the model, or skips the test when there is no model
   /// to read it with. [markTestSkipped] rather than a `skip:` argument, so
   /// `--run-skipped` can't force a run against a server that isn't there.
-  Future<LlmStoreEntry?> read(int topicId) async {
+  ///
+  /// [tests] names the clusters the check is about; with `LLM_LIVE_ALONE=1`
+  /// they are read again on their own (see [readAloneMode]).
+  Future<LlmStoreEntry?> read(int topicId, Set<LlmCluster> tests) async {
     final off = await whyLiveLlmIsOff();
     if (off != null) {
       markTestSkipped('No live model: $off');
       return null;
     }
-    return readWithTheModel(topicId);
+    return readWithTheModel(topicId, tests: tests);
   }
 
   group('a thread that is one mod', () {
@@ -43,7 +47,7 @@ void main() {
           markTestSkipped('No live model: $off');
           return;
         }
-        final answer = await readWithTheModel(36143, summaries: summaries);
+        final answer = await readWithTheModel(36143, summaries: summaries, tests: {LlmCluster.description});
         final why = describe(answer);
         expect(answer, isNotNull, reason: why);
         expect(answer!.mods, hasLength(1), reason: why);
@@ -72,7 +76,7 @@ void main() {
 
     test('Nexerelin (9175) is one mod, with its own version and needs',
         () async {
-      final answer = await read(9175);
+      final answer = await read(9175, {LlmCluster.release, LlmCluster.requirements});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -102,7 +106,7 @@ void main() {
 
     test('MagicLib (25868) is one mod and needs only what the post says',
         () async {
-      final answer = await read(25868);
+      final answer = await read(25868, {LlmCluster.requirements});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -122,7 +126,7 @@ void main() {
 
     test("People's Commons (36165) keeps its optional mods apart from its needs",
         () async {
-      final answer = await read(36165);
+      final answer = await read(36165, {LlmCluster.requirements});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -140,7 +144,7 @@ void main() {
     });
 
     test('Fast Rendering (33870) lists conflicts and leaves out compatible mods', () async {
-      final answer = await read(33870);
+      final answer = await read(33870, {LlmCluster.conflicts});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -166,7 +170,7 @@ void main() {
 
     test('PatchLib (36191): a conflict another mod fixes keeps the fix and is withNotes',
         () async {
-      final answer = await read(36191);
+      final answer = await read(36191, {LlmCluster.conflicts});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -187,7 +191,7 @@ void main() {
 
     test('Orion-Friedberg Union (33745): one option of the other mod is withNotes',
         () async {
-      final answer = await read(33745);
+      final answer = await read(33745, {LlmCluster.conflicts});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -209,7 +213,7 @@ void main() {
     // both the adding and the removing field, so the page said it twice.
     test('Customizable Star Systems (27785) splits adding from removing',
         () async {
-      final answer = await read(27785);
+      final answer = await read(27785, {LlmCluster.saveCompat});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -251,7 +255,7 @@ void main() {
     // bit.ly links to other mods, so a wrong link number shows up here too.
     test('Tiandong (9583) points at each version and gets its own notes',
         () async {
-      final answer = await read(9583);
+      final answer = await read(9583, {LlmCluster.release});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -303,7 +307,7 @@ void main() {
     // mod called "Computica's Faction Forks" with all seven downloads on it.
     test('Computica\'s Faction Forks (35651) splits into its seven forks',
         () async {
-      final answer = await read(35651);
+      final answer = await read(35651, {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -350,7 +354,7 @@ void main() {
 
     test('Hartley\'s Miscellaneous Mods (34161) is four mods, one post',
         () async {
-      final answer = await read(34161);
+      final answer = await read(34161, {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -373,7 +377,7 @@ void main() {
     });
 
     test('Yunru Mods (21968) is a library plus add-ons that name it', () async {
-      final answer = await read(21968);
+      final answer = await read(21968, {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -406,7 +410,7 @@ void main() {
     // The extractor throws out any the post does not write; these check the
     // model finds the real one and does not hand it to the wrong thing.
     test('Yunru Mods (21968) gives a pack the name it used to have', () async {
-      final answer = await read(21968);
+      final answer = await read(21968, {LlmCluster.nicknames});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -432,7 +436,7 @@ void main() {
 
     test('MagicLib (25868) is not given the name of one of its parts',
         () async {
-      final answer = await read(25868);
+      final answer = await read(25868, {LlmCluster.nicknames});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -450,7 +454,7 @@ void main() {
   group('who a support link is for', () {
     test("Draconis Fleet (33489) gives no support links: its credits' links "
         'support other people', () async {
-      final answer = await read(33489);
+      final answer = await read(33489, {LlmCluster.supportLinks});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -474,7 +478,7 @@ void main() {
 
     test("GraphicsLib (10982) keeps its author's donate button, and names it",
         () async {
-      final answer = await read(10982);
+      final answer = await read(10982, {LlmCluster.supportLinks});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -496,7 +500,7 @@ void main() {
   group('a program run beside the game', () {
     test('a mod manager (35155) is kept as a tool, not dropped as a non-mod',
         () async {
-      final answer = await read(35155);
+      final answer = await read(35155, {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -529,7 +533,7 @@ void main() {
         (aiUse?.tools ?? const <String>[]).any((t) => nameHolds(t, tool));
 
     test('AI Tweaks (28428) is about ship AI, which is not AI use', () async {
-      final answer = await read(28428);
+      final answer = await read(28428, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -542,7 +546,7 @@ void main() {
     });
 
     test('AI-core portraits (25905) were made with Stable Diffusion', () async {
-      final answer = await read(25905);
+      final answer = await read(25905, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -557,7 +561,7 @@ void main() {
 
     test('Arma Armatura (18751) sorts five uses and keeps the sprites out',
         () async {
-      final answer = await read(18751);
+      final answer = await read(18751, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -590,7 +594,7 @@ void main() {
 
     test('Persean Chronicles (19830) lists two edited uses, one per line',
         () async {
-      final answer = await read(19830);
+      final answer = await read(19830, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -608,7 +612,7 @@ void main() {
     });
 
     test('Junk Yard Dogs (22826) marks its AI portraits optional', () async {
-      final answer = await read(22826);
+      final answer = await read(22826, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -620,7 +624,7 @@ void main() {
     });
 
     test('Nightcross Armory (31982) says it has no AI content', () async {
-      final answer = await read(31982);
+      final answer = await read(31982, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -632,7 +636,7 @@ void main() {
     });
 
     test('Halo Dynamics (33509) used AI only to help translate', () async {
-      final answer = await read(33509);
+      final answer = await read(33509, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -649,7 +653,7 @@ void main() {
     });
 
     test('Astral Ascension Renewed (36167) was built by Claude Code', () async {
-      final answer = await read(36167);
+      final answer = await read(36167, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -664,7 +668,7 @@ void main() {
 
     test('Slay the Sector (36176) used AI for code, and for art only in the post',
         () async {
-      final answer = await read(36176);
+      final answer = await read(36176, {LlmCluster.aiUse});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -682,17 +686,17 @@ void main() {
 
   group('a Discord announcement thread', () {
     /// [read] for a saved Discord thread.
-    Future<LlmStoreEntry?> readDiscord(String threadId) async {
+    Future<LlmStoreEntry?> readDiscord(String threadId, Set<LlmCluster> tests) async {
       final off = await whyLiveLlmIsOff();
       if (off != null) {
         markTestSkipped('No live model: $off');
         return null;
       }
-      return readDiscordWithTheModel(threadId);
+      return readDiscordWithTheModel(threadId, tests: tests);
     }
 
     test('Adjustable S-Mods (one announcement) is one mod with its download and needs', () async {
-      final answer = await readDiscord('1255421874075336824');
+      final answer = await readDiscord('1255421874075336824', {LlmCluster.mods, LlmCluster.requirements});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -708,7 +712,7 @@ void main() {
     });
 
     test("Retrofitted Bridge reads the author's update message as a changelog", () async {
-      final answer = await readDiscord('1257247685723820112');
+      final answer = await readDiscord('1257247685723820112', {LlmCluster.release});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -725,7 +729,7 @@ void main() {
       // The one recorded thread announcing two independent mods: "Vanilla"
       // changes the vanilla drones, "New Drones" adds new ones, and each is its
       // own download. Neither needs the other.
-      final answer = await readDiscord('1271590391065477143');
+      final answer = await readDiscord('1271590391065477143', {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -742,7 +746,7 @@ void main() {
     });
 
     test('Galactic Constellate is one mod offered as two builds, one per game version', () async {
-      final answer = await readDiscord('1359352557348065311');
+      final answer = await readDiscord('1359352557348065311', {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -762,7 +766,7 @@ void main() {
       // The announcement links the BoxUtil build it needs. BoxUtil is a mod of
       // its own with its own thread, so it must not become a second main mod
       // here, and its zip must not be offered as Eridani Combine's download.
-      final answer = await readDiscord('1447000749992312953');
+      final answer = await readDiscord('1447000749992312953', {LlmCluster.mods, LlmCluster.requirements});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -779,7 +783,7 @@ void main() {
       // The announcement was edited up to 1.3.0g; the messages after it are the
       // older 1.2.2 patch notes. "Newest message" is not the same as "newest
       // version".
-      final answer = await readDiscord('1403520779907498095');
+      final answer = await readDiscord('1403520779907498095', {LlmCluster.release});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -797,7 +801,7 @@ void main() {
     test('Hiver Swarm reads its newest update message as the current version', () async {
       // Nine messages: the announcement, then one per release, the last being
       // "v1.1.7 - Save compatible" with its changes.
-      final answer = await readDiscord('1203417843732058202');
+      final answer = await readDiscord('1203417843732058202', {LlmCluster.release});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -813,7 +817,7 @@ void main() {
     });
 
     test('TriOS on Discord is one tool with a download for each system', () async {
-      final answer = await readDiscord('1355300468968001586');
+      final answer = await readDiscord('1355300468968001586', {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -830,7 +834,7 @@ void main() {
     test('the Library of Ruina pack keeps its optional extra pack off its own download', () async {
       // One portrait pack, plus a "Distortions" pack offered as a separate
       // download. The main pack's download must be its own zip only.
-      final answer = await readDiscord('1321884585096777840');
+      final answer = await readDiscord('1321884585096777840', {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -844,7 +848,7 @@ void main() {
     test('the channel\'s example post is not a mod', () async {
       // The pinned template the channel asks authors to copy: a made-up mod
       // with a made-up download. Listing it would publish a page for nothing.
-      final answer = await readDiscord('1203053249377079297');
+      final answer = await readDiscord('1203053249377079297', {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -855,7 +859,7 @@ void main() {
     test('Gamma Wars is one mod, with its UNGP rules as an add-on', () async {
       // The recorded threads hold no announcement of two independent mods. This
       // is the nearest shape: two downloads, one of which is an add-on.
-      final answer = await readDiscord('1247514078101114911');
+      final answer = await readDiscord('1247514078101114911', {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 
@@ -872,7 +876,7 @@ void main() {
 
   group('a thread that is not a mod', () {
     test('a question thread (34645) is not a mod release', () async {
-      final answer = await read(34645);
+      final answer = await read(34645, {LlmCluster.mods});
       if (answer == null) return;
       final why = describe(answer);
 

@@ -5,9 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mod_repo_scraper/bot/common.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/download_resolver.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/openai_client.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/post_extractor.dart';
+import 'package:mod_repo_scraper/bot/scraper/qb/llm/prompt.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/post_extraction.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/throttled_client.dart';
@@ -120,7 +122,24 @@ QbModDetail loadPost(int topicId) {
   return QbModDetailMapper.fromJson(file.readAsStringSync());
 }
 
+/// True when each check reads its post twice: once with every cluster, then
+/// again asking for only the clusters it tests, and checks the joined answer.
+/// Set `LLM_LIVE_ALONE=1`. A cluster is allowed to be read alone only once
+/// both ways pass.
+bool get readAloneMode => Platform.environment['LLM_LIVE_ALONE'] == '1';
+
+/// How a call asking for some clusters gives its instructions. Set
+/// `LLM_LIVE_INSTRUCTIONS=askedOnly` to send only the asked clusters'.
+PromptInstructions get liveInstructions =>
+    Platform.environment['LLM_LIVE_INSTRUCTIONS'] == 'askedOnly'
+        ? PromptInstructions.askedOnly
+        : PromptInstructions.everyCluster;
+
 /// Reads one saved thread with the real model and hands back what was stored.
+///
+/// [tests] names the clusters the check is about. With [readAloneMode] on,
+/// they are then read again on their own and joined to the full answer, the
+/// way a version increase reads them.
 ///
 /// The download resolver is given a mock HTTP client: these tests are about
 /// what the model says, and resolving a download would otherwise reach out to
@@ -129,9 +148,10 @@ Future<LlmStoreEntry?> readWithTheModel(
   int topicId, {
   bool summaries = true,
   int? maxTokens,
+  Set<LlmCluster> tests = const {},
 }) =>
     _readWithTheModel(SourcePost.fromForumDetail(loadPost(topicId)),
-        summaries: summaries, maxTokens: maxTokens);
+        summaries: summaries, maxTokens: maxTokens, tests: tests);
 
 /// A saved Discord thread from `test/llm_live/discord/`: the opening run of a
 /// real thread, as `discord-posts.json` holds it.
@@ -147,9 +167,10 @@ DiscordThreadPost loadDiscordThread(String threadId) {
 Future<LlmStoreEntry?> readDiscordWithTheModel(
   String threadId, {
   bool summaries = true,
+  Set<LlmCluster> tests = const {},
 }) =>
     _readWithTheModel(loadDiscordThread(threadId).toSourcePost(),
-        summaries: summaries);
+        summaries: summaries, tests: tests);
 
 /// How the last read's changelog entries came back: cut out of the post from
 /// the model's first and last words, copied whole, or dropped. The stored
@@ -161,13 +182,14 @@ Future<LlmStoreEntry?> _readWithTheModel(
   SourcePost source, {
   bool summaries = true,
   int? maxTokens,
+  Set<LlmCluster> tests = const {},
 }) async {
   final settings = LiveLlmSettings.read();
   final tempDir = Directory.systemTemp.createTempSync('llm_live');
   final httpClient = ThrottledClient(client: http.Client(), delayMs: 0);
   final store = LlmExtractionStore(tempDir.path, flushEveryN: 1000);
   try {
-    final extractor = PostExtractor(
+    PostExtractor extractor({Set<LlmCluster> readAlone = const {}}) => PostExtractor(
       client: OpenAiCompatibleClient(
         client: httpClient,
         baseUrl: settings.baseUrl,
@@ -187,9 +209,29 @@ Future<LlmStoreEntry?> _readWithTheModel(
       generateSummaries: summaries,
       maxTokens: maxTokens,
       maxConcurrentCalls: 1,
+      readAlone: readAlone,
+      instructions: liveInstructions,
     );
-    await extractor.extractFor(source, []);
-    lastChangelogCounts = extractor.changelogCounts;
+    final full = extractor();
+    await full.extractFor(source, []);
+    lastChangelogCounts = full.changelogCounts;
+
+    final saved = store.getKey(source.storeKey);
+    if (readAloneMode && tests.isNotEmpty && saved != null) {
+      // Make the tested clusters out of date, as raising their versions
+      // would, and read them again on their own.
+      await store.putKey(
+          source.storeKey,
+          saved.copyWith(clusters: {
+            for (final e in saved.clusters.entries)
+              e.key: tests.contains(e.key)
+                  ? LlmClusterRecord(version: 0, answeredAt: e.value.answeredAt)
+                  : e.value,
+          }));
+      final alone = extractor(readAlone: tests);
+      await alone.extractFor(source, []);
+      lastChangelogCounts = alone.changelogCounts;
+    }
     return store.getKey(source.storeKey);
   } finally {
     httpClient.close();
