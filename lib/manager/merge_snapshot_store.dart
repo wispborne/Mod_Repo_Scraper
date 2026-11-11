@@ -70,7 +70,7 @@ class MergeSnapshotStore {
   /// How many snapshots to keep. 0 or less keeps them all.
   final int mergesToKeep;
 
-  MergeSnapshotStore(this.dataPath, {this.mergesToKeep = 20});
+  MergeSnapshotStore(this.dataPath, {this.mergesToKeep = 1});
 
   String get mergesPath => p.join(dataPath, 'merges');
 

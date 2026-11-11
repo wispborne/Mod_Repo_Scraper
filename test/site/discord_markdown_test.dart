@@ -96,10 +96,4 @@ void main() {
       expect(html, isNot(contains('href="javascript')));
     });
   });
-
-  test('sameWords ignores spacing only', () {
-    expect(sameWords('a  b\nc', 'a b c'), isTrue);
-    expect(sameWords('a b', 'a c'), isFalse);
-    expect(sameWords(null, 'a'), isFalse);
-  });
 }

@@ -53,7 +53,7 @@ void main() {
     Directory(dataDir).createSync(recursive: true);
     Directory('${tmp.path}/outputs').createSync(recursive: true);
 
-    snapshots = MergeSnapshotStore(dataDir);
+    snapshots = MergeSnapshotStore(dataDir, mergesToKeep: 0);
 
     final data = DataAccess(
       dataDir: dataDir,

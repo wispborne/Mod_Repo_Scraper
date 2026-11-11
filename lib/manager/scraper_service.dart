@@ -200,8 +200,7 @@ class ScraperService implements JobRunner {
       ),
       mergeDebugWriter: MergeDebugWriter(
         workingPath: environment.sourceCachePath,
-        snapshots: MergeSnapshotStore(environment.dataPath,
-            mergesToKeep: guardrails.mergesToKeep),
+        snapshots: MergeSnapshotStore(environment.dataPath),
       ),
       linkClient: links,
       createNetworkClient: createNetworkClient ?? http.Client.new,

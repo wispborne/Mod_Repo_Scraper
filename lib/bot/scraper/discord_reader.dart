@@ -36,6 +36,13 @@ class DiscordReadResult {
   const DiscordReadResult({this.mods = const [], this.threads = const {}});
 }
 
+/// [mod] without the Discord post's text. Discord's developer terms do not
+/// allow publishing it, so the reader no longer keeps it, and a
+/// `discord_cache.json` saved before that is cleaned with this as it is read.
+/// The summary (the post's first two lines) is kept.
+ScrapedMod withoutDiscordPost(ScrapedMod mod) =>
+    mod.description == null ? mod : mod.copyWith(description: null);
+
 class DiscordReadException implements Exception {
   final String message;
   final Object? cause;
@@ -353,7 +360,8 @@ class DiscordReader {
 
   @visibleForTesting
   static Future<ScrapedMod> parseAsSingleMessage(String serverId, String forumChannelId, Message message) async {
-    timber.i(message: () => "Parsing message ${message.content?.split('\n').firstOrNull ?? ''}");
+    // Only the id: a run's log is kept, and the post's text must not be.
+    timber.i(message: () => "Parsing message ${message.id}");
 
     final lines = message.content?.split('\n') ?? [];
     final name = lines.skipWhile((line) => line.trim().isEmpty).firstOrNull?.let((it) => removeMarkdownFromName(it));
@@ -373,7 +381,9 @@ class DiscordReader {
     return ScrapedMod(
       name: name ?? "",
       summary: messageLines.take(2).join('\n'),
-      description: messageLines.join('\n'),
+      // The post's text is not kept: Discord's developer terms do not allow
+      // publishing it. See [withoutDiscordPost].
+      description: null,
       modVersion: null,
       gameVersionReq: "",
       authorsList: message.author?.username != null ? [message.author!.username!] : const [],
@@ -400,7 +410,8 @@ class DiscordReader {
         orElse: () => messagesOrdered.first,
       );
 
-      timber.i(message: () => "Parsing message ${message.content?.split('\n').firstOrNull ?? ''}");
+      // Only the id: a run's log is kept, and the post's text must not be.
+      timber.i(message: () => "Parsing message ${message.id}");
 
       final name = message.parentThread?.name?.let((it) => removeMarkdownFromName(it));
 
@@ -444,7 +455,9 @@ class DiscordReader {
       return ScrapedMod(
         name: name ?? "",
         summary: messageLines.take(2).join('\n'),
-        description: messageLines.join('\n'),
+        // The post's text is not kept: Discord's developer terms do not allow
+        // publishing it. See [withoutDiscordPost].
+        description: null,
         modVersion: null,
         gameVersionReq: "",
         authorsList: message.author?.username != null ? [message.author!.username!] : const [],

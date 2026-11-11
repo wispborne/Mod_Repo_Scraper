@@ -40,9 +40,19 @@ void main() {
     expect(back.finalOutput.map((m) => m.name), ['Mod 0', 'Mod 1']);
   });
 
+  test('only the newest snapshot is kept by default', () async {
+    // Each snapshot holds every mod as the merge saw it. Keeping one is how
+    // only the latest copy of each Discord mod stays on disk.
+    final store = MergeSnapshotStore(dataDir.path);
+    await store.save('20260720T100000Z-mergeModRepo', sampleData());
+    await store.save('20260722T100000Z-mergeModRepo', sampleData());
+
+    expect(store.list().map((s) => s.id), ['20260722T100000Z-mergeModRepo']);
+  });
+
   test('snapshots are listed newest first, with their headline counts',
       () async {
-    final store = MergeSnapshotStore(dataDir.path);
+    final store = MergeSnapshotStore(dataDir.path, mergesToKeep: 0);
     await store.save('20260720T100000Z-mergeModRepo', sampleData(inputCount: 5));
     await store.save('20260722T100000Z-mergeModRepo', sampleData(inputCount: 9));
 

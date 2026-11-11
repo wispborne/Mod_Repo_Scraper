@@ -387,6 +387,27 @@ void main() {
     expect(urlsOf('Real Mod')[ModUrlType.Forum], 'https://fractalsoftworks.com/forum/index.php?topic=7.0');
   });
 
+  test("a Discord mod's post text is dropped, its two-line summary kept", () async {
+    // Discord's developer terms do not allow publishing it, and a
+    // discord_cache.json saved before the reader stopped keeping it still has it.
+    final dir = Directory.systemTemp.createTempSync('catalog_fixes_discord_text');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final inputs = await CatalogInputs.read(qbDataPath: dir.path, discordMods: const [
+      ScrapedMod(
+        name: 'Quality Captains',
+        summary: 'Officers gain skills you choose.',
+        description: 'Officers gain skills you choose.\nThe whole post goes on here.',
+        authorsList: ['Sundog'],
+        sources: [ModSource.Discord],
+        urls: {ModUrlType.Discord: 'https://discord.com/channels/1/5/6'},
+      ),
+    ]);
+
+    final mod = inputs.listings.single.mod;
+    expect(mod.description, isNull);
+    expect(mod.summary, 'Officers gain skills you choose.');
+  });
+
   test('a topic the index does not list is named from its title with nothing left dangling', () {
     String nameOf(String title) => forumRulesListing(QbModSummary(topicId: 1, title: title)).mod.name;
 

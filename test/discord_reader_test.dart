@@ -1184,7 +1184,9 @@ void main() {
 
       expect(mod, isNotNull);
       expect(mod!.summary, equals('First line of description.\nSecond line.'));
-      expect(mod.description, contains('Fourth line.'));
+      // The rest of the post is not kept: Discord's developer terms do not
+      // allow publishing it.
+      expect(mod.description, isNull);
     });
 
     test('source is always Discord', () async {
@@ -1241,7 +1243,7 @@ void main() {
       expect(mod, isNotNull);
       // The first message (chronologically) should be used for content/URLs.
       expect(mod!.urls?[ModUrlType.Forum], contains('topic=12345'));
-      expect(mod.description, contains('First post with links'));
+      expect(mod.summary, contains('First post with links'));
     });
   });
 

@@ -704,23 +704,24 @@ void main() {
   });
 
   test('a mod with no forum post falls back to the text the merge had', () {
-    final discordOnly = ScrapedMod(
+    final nexusOnly = ScrapedMod(
       name: 'Quality Captains',
       description: 'Officers gain skills you choose.',
       authorsList: const ['Sundog'],
-      sources: const [ModSource.Discord],
-      urls: const {ModUrlType.Discord: 'https://discord.com/channels/1/2'},
+      sources: const [ModSource.NexusMods],
+      urls: const {ModUrlType.NexusMods: 'https://www.nexusmods.com/starsector/mods/1'},
     );
 
     final detail = buildFrom(
-        mods: [discordOnly], bundle: bundleOf()).details['quality-captains']!;
+        mods: [nexusOnly], bundle: bundleOf()).details['quality-captains']!;
     expect(detail.description, 'Officers gain skills you choose.');
     expect(detail.descriptionHtml, '<p>Officers gain skills you choose.</p>');
     expect(detail.descriptionIsGenerated, isFalse);
   });
 
-  test('the Discord post is published beside the forum post, markdown read', () {
-    final mod = ScrapedMod(
+  test('the Discord post is never published beside the forum post', () {
+    // Discord's developer terms do not allow sharing message text.
+    final withForum = ScrapedMod(
       name: 'Nexerelin',
       description: 'Discord: 4X in Starsector.',
       gameVersionReq: '0.98a',
@@ -731,9 +732,8 @@ void main() {
         ModUrlType.Discord: 'https://discord.com/channels/1/2/3',
       },
     );
-
-    final detail = buildFrom(
-      mods: [mod],
+    final data = buildFrom(
+      mods: [withForum],
       bundle: bundleOf(
         index: [thread()],
         details: {'9175': postOf('<p>A campaign overhaul.</p>')},
@@ -743,35 +743,14 @@ void main() {
           DiscordOpeningMessage(id: '3', content: '**4X** in Starsector.\n- Invade\n- Trade'),
         ]),
       }),
-    ).details['nexerelin']!;
-
-    expect(detail.descriptionIsForumPost, isTrue);
-    expect(detail.descriptionHtml, '<p>A campaign overhaul.</p>');
-    expect(detail.discordPostHtml,
-        '<p><strong>4X</strong> in Starsector.</p><ul><li>Invade</li><li>Trade</li></ul>');
-  });
-
-  test('a description that is only the Discord post again is not shown twice', () {
-    final discordOnly = ScrapedMod(
-      name: 'Quality Captains',
-      description: 'Officers gain skills you choose.',
-      authorsList: const ['Sundog'],
-      sources: const [ModSource.Discord],
-      urls: const {ModUrlType.Discord: 'https://discord.com/channels/1/2'},
     );
 
-    final detail = buildFrom(
-      mods: [discordOnly],
-      bundle: bundleOf(),
-      // Still read from a file written the old way, filed under the link.
-      discordPosts: const DiscordPostsFile(legacyTexts: {
-        'https://discord.com/channels/1/2': 'Officers gain  skills you choose.',
-      }),
-    ).details['quality-captains']!;
-
-    expect(detail.descriptionIsForumPost, isFalse);
-    expect(detail.description, isNull);
-    expect(detail.discordPostHtml, '<p>Officers gain  skills you choose.</p>');
+    final forum = data.details['nexerelin']!;
+    expect(forum.descriptionIsForumPost, isTrue);
+    expect(forum.descriptionHtml, '<p>A campaign overhaul.</p>');
+    expect(forum.toMap().containsKey('discordPostHtml'), isFalse);
+    // Only the short summary may come from the Discord post.
+    expect(jsonEncode(forum.toMap()), isNot(contains('<strong>4X')));
   });
 
   test('a Discord-only mod publishes the link its announcement carried', () {
@@ -3279,14 +3258,15 @@ void main() {
       final record = extrasMods()['nexerelin'] as Map;
       expect(site['releases'], isNotEmpty);
       expect(site['gallery'], isNotEmpty);
-      expect(site['discordPostHtml'], isNotNull);
       expect(site['aiUse'], isNotNull);
       expect((site['listing'] as Map)['needs'], isNotEmpty);
       expect(record['releases'], site['releases']);
       expect(record['gallery'], site['gallery']);
       expect(record['needs'], (site['listing'] as Map)['needs']);
       expect(record['aiUse'], site['aiUse']);
-      expect(record['discordPostHtml'], site['discordPostHtml']);
+      // Discord's developer terms do not allow sharing message text.
+      expect(site.containsKey('discordPostHtml'), isFalse);
+      expect(record.containsKey('discordPostHtml'), isFalse);
       expect(record.containsKey('downloads'), isFalse);
       expect(record.containsKey('bestDownload'), isFalse);
       expect(record['summary'], (site['listing'] as Map)['summary']);
@@ -3395,7 +3375,6 @@ void main() {
         aiUse: LlmAiUse.notStated(),
         sameNameMods: [PublicSameNameMod(title: 'Nexerelin (old)')],
         gallery: [PublicImage(url: 'https://example.com/shot.png')],
-        discordPostHtml: '<p>4X in Starsector.</p>',
       ).toMap();
 
       expect(record.keys.toSet(), {
@@ -3422,7 +3401,6 @@ void main() {
         'aiUse',
         'sameNameMods',
         'gallery',
-        'discordPostHtml',
       });
       expect(CatalogExtras(generatedAt: DateTime.utc(2026)).toMap().keys.toSet(),
           {'schemaVersion', 'generatedAt', 'mods'});

@@ -122,9 +122,6 @@ class SettingsCatalog {
         defaultValue: 'false'),
     SettingSpec('modrepo_merge_debug', SettingGroup.jobShape, SettingKind.bool,
         defaultValue: 'false'),
-    SettingSpec(
-        'modrepo_merges_to_keep', SettingGroup.environment, SettingKind.int,
-        defaultValue: '20', min: 0),
     // QB pipeline.
     SettingSpec('qb_enabled', SettingGroup.jobShape, SettingKind.bool,
         defaultValue: 'false'),

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../bot/scraper/discord_reader.dart' show withoutDiscordPost;
 import '../bot/scraper/qb/download_resolver.dart';
 import '../bot/scraper/qb/json_data_store.dart';
 import '../bot/scraper/qb/llm/extraction_store.dart';
@@ -188,7 +189,10 @@ class CatalogInputs {
     }
     final knownThreads = saved.threads.keys.toSet();
     final unlinked = <String>[];
-    for (final scraped in discordMods) {
+    for (final withPost in discordMods) {
+      // A Discord cache saved before the reader stopped keeping the post's
+      // text still has it, and mod-catalog.json must not publish it.
+      final scraped = withoutDiscordPost(withPost);
       final mod = withoutForumLinkToNonMod(scraped, notModTopics);
       if (!identical(mod, scraped)) {
         unlinked.add('"${mod.name}" (${scraped.getUrls()[ModUrlType.Forum]})');

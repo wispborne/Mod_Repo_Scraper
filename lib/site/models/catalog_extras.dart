@@ -89,9 +89,6 @@ class CatalogExtrasMod with CatalogExtrasModMappable {
   final List<PublicSameNameMod>? sameNameMods;
   final List<PublicImage>? gallery;
 
-  /// The mod's Discord post as cleaned HTML, as shown on the site.
-  final String? discordPostHtml;
-
   CatalogExtrasMod({
     this.displayName,
     this.summary,
@@ -116,6 +113,5 @@ class CatalogExtrasMod with CatalogExtrasModMappable {
     this.aiUse,
     this.sameNameMods,
     this.gallery,
-    this.discordPostHtml,
   });
 }

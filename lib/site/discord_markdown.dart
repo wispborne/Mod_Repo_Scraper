@@ -253,11 +253,3 @@ String _escape(String text) => text
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-
-/// Whether [a] and [b] are the same words once spacing is set aside — how the
-/// builder tells that a merged description is only the Discord post again.
-bool sameWords(String? a, String? b) {
-  if (a == null || b == null) return false;
-  String squash(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
-  return squash(a) == squash(b);
-}

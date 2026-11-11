@@ -118,14 +118,13 @@ export async function render(root, parts) {
     galleryCount.hidden = !count;
   });
 
-  // Each post sits in a holder that is never swapped out, so a post that
+  // The post sits in a holder that is never swapped out, so a post that
   // redraws itself (pictures on or off) is still the one its tab and its jump
   // link point at.
   const forumPost = holderFor(description(detail), 'post');
-  const discordPostPart = holderFor(discordPost(detail), 'discord-post');
 
   const sections = tabs(id, [
-    { label: 'Description', parts: [aiSummary(detail, mod), forumPost, discordPostPart] },
+    { label: 'Description', parts: [aiSummary(detail, mod), forumPost] },
     { label: 'Gallery', countNode: galleryCount, parts: [galleryPanel] },
     // The author's changelog and the releases this site noticed are one
     // question — what changed, and when — so they share a tab.
@@ -138,7 +137,6 @@ export async function render(root, parts) {
   const jumps = jumpLinks(sections, [
     { node: header, text: 'Header' },
     forumPost && { node: forumPost, text: forumHeading ? 'Forum post' : 'About this mod' },
-    discordPostPart && { node: discordPostPart, text: 'Discord post' },
   ]);
 
   // The header above the mod on the left; the side column at the right starts
@@ -798,9 +796,6 @@ function description(detail, { collapsed = false } = {}) {
   const own = Boolean(formatted || text);
 
   if (!own) {
-    // The Discord post below is the author's own words, so "no description"
-    // would not be true.
-    if (detail.discordPostHtml) return null;
     return el('section', { class: 'panel' }, [
       el('h2', { text: 'About this mod' }),
       el('p', { class: 'no-description', text: NO_DESCRIPTION }),
@@ -827,19 +822,6 @@ function description(detail, { collapsed = false } = {}) {
     ],
   });
   return section;
-}
-
-/// The mod's Discord post. Its markdown was turned into tags when the site was
-/// built, and the same sanitizer as a forum post has been over it.
-function discordPost(detail) {
-  if (!detail.discordPostHtml) return null;
-  return foldingPost({
-    heading: 'Discord post',
-    icon: pageIcon('discordUrl'),
-    body: postBody(detail.discordPostHtml, (image) => withSource(image, 'discord', detail)),
-    state: { collapsed: false },
-    switches: [],
-  });
 }
 
 /// A post under its heading, with a "Collapse" link that folds a long one to a

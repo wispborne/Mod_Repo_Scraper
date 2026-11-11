@@ -151,10 +151,6 @@ class ScraperGuardrails {
   /// everything.
   final int bundlesToKeep;
 
-  /// How many merge snapshots to keep, for a job that saves one with its
-  /// catalog. 0 keeps everything. The same limit the ModRepo side uses.
-  final int mergesToKeep;
-
   const ScraperGuardrails({
     this.delayMs = 1500,
     this.llmMaxTopics,
@@ -165,7 +161,6 @@ class ScraperGuardrails {
     this.llmMaxTokens,
     this.llmMaxInputChars,
     this.bundlesToKeep = 500,
-    this.mergesToKeep = 20,
   });
 
   factory ScraperGuardrails.fromConfig(BotConfig config) => ScraperGuardrails(
@@ -178,7 +173,6 @@ class ScraperGuardrails {
         llmMaxTokens: config.llmMaxTokens,
         llmMaxInputChars: config.llmMaxInputChars,
         bundlesToKeep: config.qbBundlesToKeep,
-        mergesToKeep: config.modRepoMergesToKeep,
       );
 }
 
@@ -275,17 +269,12 @@ class ModRepoGuardrails {
   /// How long one source gets to answer before it is given up on.
   final Duration sourceTimeout;
 
-  /// How many merge snapshots to keep. 0 keeps everything.
-  final int mergesToKeep;
-
   const ModRepoGuardrails({
     this.sourceTimeout = const Duration(minutes: 2),
-    this.mergesToKeep = 20,
   });
 
-  factory ModRepoGuardrails.fromConfig(BotConfig config) => ModRepoGuardrails(
-        mergesToKeep: config.modRepoMergesToKeep,
-      );
+  factory ModRepoGuardrails.fromConfig(BotConfig config) =>
+      const ModRepoGuardrails();
 }
 
 /// Where a publish job sends the output files and where it keeps its working

@@ -25,7 +25,6 @@ import 'catalog_extras.dart';
 import 'conflict_list.dart';
 import 'days.dart';
 import 'description_slice.dart';
-import 'discord_markdown.dart';
 import 'discord_download.dart';
 import 'display_name.dart';
 import 'download_order.dart';
@@ -502,7 +501,6 @@ class PublicDataBuilder {
         ownSection: ownSection,
         threadDownloads: threadDownloads,
         releases: modReleases,
-        discordPosts: discordPosts,
         addonSource: addonSource,
         requirements: requirements,
       );
@@ -785,7 +783,6 @@ class PublicDataBuilder {
             : FactOrigin.merged;
     put('description', description, has(detail.description));
     put('aiDescription', llm['summary'], has(detail.aiDescription));
-    put('discordPostHtml', discord, has(detail.discordPostHtml));
 
     final FactOrigin downloads = (chosen?.downloads.isNotEmpty ?? false)
         ? (llm['downloads'] ?? FactOrigin.merged)
@@ -1365,7 +1362,6 @@ class PublicDataBuilder {
     required String? ownSection,
     required List<AssumedDownloadCandidate> threadDownloads,
     required List<ModRelease> releases,
-    required DiscordPostsFile discordPosts,
     required QbModSummary? addonSource,
     required RequirementResolver requirements,
   }) {
@@ -1384,14 +1380,9 @@ class PublicDataBuilder {
     final descriptionSection = sharesItsThread ? ownSection : null;
     final fromForum = usablePost?.words != null || descriptionSection != null;
 
-    // The Discord post has a place of its own on the page. Where the merge's
-    // description is only that same post again, it is not shown twice.
-    final discordUrl = _firstNonEmpty([mod.getUrls()[ModUrlType.Discord]]);
-    final discordPost = discordPosts.firstTextFor(discordUrl);
-    final mergedDescription =
-        !fromForum && sameWords(mod.description, discordPost)
-            ? null
-            : _firstNonEmpty([mod.description]);
+    // Never a Discord post's text: Discord mods reach the merge without it
+    // (`withoutDiscordPost`), so this is a Nexus page's description or nothing.
+    final mergedDescription = _firstNonEmpty([mod.description]);
 
     final copiedDescription = usablePost?.words ??
         plainWordsOf(descriptionSection) ??
@@ -1417,7 +1408,6 @@ class PublicDataBuilder {
           plainTextAsHtml(copiedDescription ?? generatedDescription),
       descriptionIsGenerated: isGenerated,
       descriptionIsForumPost: fromForum,
-      discordPostHtml: discordMarkdownAsHtml(discordPost),
       aiDescription: generatedDescription,
       saveCompatibilityText: addingWords,
       // Only the note that speaks for the version this page is about. A note
@@ -1446,7 +1436,7 @@ class PublicDataBuilder {
               PublicSupportLink(url: l.url, type: l.type, label: l.label))
           .toList(),
       forumUrl: _firstNonEmpty([mod.getUrls()[ModUrlType.Forum]]),
-      discordUrl: discordUrl,
+      discordUrl: _firstNonEmpty([mod.getUrls()[ModUrlType.Discord]]),
       nexusUrl: _firstNonEmpty([mod.getUrls()[ModUrlType.NexusMods]]),
       releases: releases,
       threadLastPostOn: listing.threadLastPostOn,

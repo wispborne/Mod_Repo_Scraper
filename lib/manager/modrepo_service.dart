@@ -60,8 +60,7 @@ class ModRepoService implements JobRunner {
     PublicSiteStep? siteStep,
     http.Client Function()? createNetworkClient,
   })  : snapshots = snapshots ??
-            MergeSnapshotStore(environment.snapshotPath,
-                mergesToKeep: guardrails.mergesToKeep),
+            MergeSnapshotStore(environment.snapshotPath),
         siteStep = siteStep ??
             PublicSiteStep(
               dataPath: environment.snapshotPath,
@@ -126,8 +125,13 @@ class ModRepoService implements JobRunner {
       reporter.phase(_sourceName(source));
       final result =
           await _loadSource(source, request, reporter, scrapeFirst: fetch);
-      mods.addAll(result.mods);
-      bySource[source] = result.mods;
+      // A Discord cache saved before the reader stopped keeping the post's
+      // text still has it in each mod's description.
+      final loaded = source == ModSourceKind.discord
+          ? result.mods.map(withoutDiscordPost).toList()
+          : result.mods;
+      mods.addAll(loaded);
+      bySource[source] = loaded;
       if (result.failed) errors++;
     }
 

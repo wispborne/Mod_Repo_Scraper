@@ -37,7 +37,6 @@ CatalogExtras buildCatalogExtras(PublicSiteData data) {
           aiUse: detail.aiUse,
           sameNameMods: orNull(detail.sameNameMods),
           gallery: orNull(detail.gallery),
-          discordPostHtml: detail.discordPostHtml,
         ),
     },
   );

@@ -83,8 +83,6 @@ class Common {
           properties['modrepo_keep_all_game_versions']?.toLowerCase() == 'true',
       generateMergeDebug:
           properties['modrepo_merge_debug']?.toLowerCase() == 'true',
-      modRepoMergesToKeep:
-          int.tryParse(properties['modrepo_merges_to_keep'] ?? '') ?? 20,
       // QB pipeline.
       enableQb: properties['qb_enabled']?.toLowerCase() == 'true',
       qbUseCached: properties['qb_use_cached']?.toLowerCase() == 'true',
@@ -171,7 +169,6 @@ class Common {
     'modrepo_discord_forum_channels',
     'modrepo_keep_all_game_versions',
     'modrepo_merge_debug',
-    'modrepo_merges_to_keep',
     // QB pipeline.
     'qb_enabled',
     'qb_use_cached',
@@ -380,10 +377,6 @@ class BotConfig with BotConfigMappable {
   final bool keepAllGameVersionsFromSameSource;
   final bool generateMergeDebug;
 
-  /// How many merge snapshots to keep. Each merge saves one, so the Merge
-  /// Explorer can show an older merge next to the newest. 0 keeps them all.
-  final int modRepoMergesToKeep;
-
   final bool enableQb;
   final bool qbUseCached;
   final String qbDataPath;
@@ -567,7 +560,6 @@ class BotConfig with BotConfigMappable {
     this.enableModRepo = true,
     this.keepAllGameVersionsFromSameSource = false,
     this.generateMergeDebug = false,
-    this.modRepoMergesToKeep = 20,
     this.enableQb = false,
     this.qbUseCached = false,
     this.qbDataPath = 'qb_data',

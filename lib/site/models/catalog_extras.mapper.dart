@@ -329,12 +329,6 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
     _$gallery,
     opt: true,
   );
-  static String? _$discordPostHtml(CatalogExtrasMod v) => v.discordPostHtml;
-  static const Field<CatalogExtrasMod, String> _f$discordPostHtml = Field(
-    'discordPostHtml',
-    _$discordPostHtml,
-    opt: true,
-  );
 
   @override
   final MappableFields<CatalogExtrasMod> fields = const {
@@ -361,7 +355,6 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
     #aiUse: _f$aiUse,
     #sameNameMods: _f$sameNameMods,
     #gallery: _f$gallery,
-    #discordPostHtml: _f$discordPostHtml,
   };
   @override
   final bool ignoreNull = true;
@@ -391,7 +384,6 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
       aiUse: data.dec(_f$aiUse),
       sameNameMods: data.dec(_f$sameNameMods),
       gallery: data.dec(_f$gallery),
-      discordPostHtml: data.dec(_f$discordPostHtml),
     );
   }
 
@@ -524,7 +516,6 @@ abstract class CatalogExtrasModCopyWith<$R, $In extends CatalogExtrasMod, $Out>
     LlmAiUse? aiUse,
     List<PublicSameNameMod>? sameNameMods,
     List<PublicImage>? gallery,
-    String? discordPostHtml,
   });
   CatalogExtrasModCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
@@ -673,7 +664,6 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
     Object? aiUse = $none,
     Object? sameNameMods = $none,
     Object? gallery = $none,
-    Object? discordPostHtml = $none,
   }) => $apply(
     FieldCopyWithData({
       if (displayName != $none) #displayName: displayName,
@@ -702,7 +692,6 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
       if (aiUse != $none) #aiUse: aiUse,
       if (sameNameMods != $none) #sameNameMods: sameNameMods,
       if (gallery != $none) #gallery: gallery,
-      if (discordPostHtml != $none) #discordPostHtml: discordPostHtml,
     }),
   );
   @override
@@ -739,7 +728,6 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
     aiUse: data.get(#aiUse, or: $value.aiUse),
     sameNameMods: data.get(#sameNameMods, or: $value.sameNameMods),
     gallery: data.get(#gallery, or: $value.gallery),
-    discordPostHtml: data.get(#discordPostHtml, or: $value.discordPostHtml),
   );
 
   @override
