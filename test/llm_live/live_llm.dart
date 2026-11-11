@@ -9,7 +9,6 @@ import 'package:mod_repo_scraper/bot/scraper/qb/llm/clusters.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/openai_client.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/post_extractor.dart';
-import 'package:mod_repo_scraper/bot/scraper/qb/llm/prompt.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/post_extraction.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/throttled_client.dart';
@@ -128,13 +127,6 @@ QbModDetail loadPost(int topicId) {
 /// both ways pass.
 bool get readAloneMode => Platform.environment['LLM_LIVE_ALONE'] == '1';
 
-/// How a call asking for some clusters gives its instructions. Set
-/// `LLM_LIVE_INSTRUCTIONS=askedOnly` to send only the asked clusters'.
-PromptInstructions get liveInstructions =>
-    Platform.environment['LLM_LIVE_INSTRUCTIONS'] == 'askedOnly'
-        ? PromptInstructions.askedOnly
-        : PromptInstructions.everyCluster;
-
 /// Reads one saved thread with the real model and hands back what was stored.
 ///
 /// [tests] names the clusters the check is about. With [readAloneMode] on,
@@ -210,7 +202,6 @@ Future<LlmStoreEntry?> _readWithTheModel(
       maxTokens: maxTokens,
       maxConcurrentCalls: 1,
       readAlone: readAlone,
-      instructions: liveInstructions,
     );
     final full = extractor();
     await full.extractFor(source, []);

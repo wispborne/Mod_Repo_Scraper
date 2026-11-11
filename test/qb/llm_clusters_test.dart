@@ -33,17 +33,13 @@ void main() {
     int count(String text, String needle) => needle.allMatches(text).length;
 
     test('the prompt for every cluster holds each cluster\'s guidance once', () {
-      for (final instructions in PromptInstructions.values) {
-        final prompt = ExtractionPrompt.buildSystemPrompt(
-            includeSummary: true, instructions: instructions);
-        for (final MapEntry(key: cluster, value: start) in guidanceStarts.entries) {
-          expect(count(prompt, start), 1, reason: '$instructions ${cluster.id}');
-        }
-        expect(prompt, isNot(contains('Answer only these parts')));
-        // Every rule is written once.
-        expect(count(prompt, 'A mod is never in "conflicts" and also in "requirements".'), 1,
-            reason: '$instructions');
+      final prompt = ExtractionPrompt.buildSystemPrompt(includeSummary: true);
+      for (final MapEntry(key: cluster, value: start) in guidanceStarts.entries) {
+        expect(count(prompt, start), 1, reason: cluster.id);
       }
+      expect(prompt, isNot(contains('Answer only these parts')));
+      // Every rule is written once.
+      expect(count(prompt, 'A mod is never in "conflicts" and also in "requirements".'), 1);
     });
 
     test('every field of a mod belongs to exactly one cluster', () {
@@ -58,41 +54,30 @@ void main() {
     test('a conflicts-only call has only conflicts in its template and schema', () {
       final schema = ExtractionPrompt.buildResponseSchema(clusters: {LlmCluster.conflicts});
       expect((schema['properties'] as Map).keys, ['conflicts']);
-      for (final instructions in PromptInstructions.values) {
-        final prompt = ExtractionPrompt.buildSystemPrompt(
-            clusters: {LlmCluster.conflicts}, instructions: instructions);
-        final template = prompt.substring(
-            prompt.indexOf('Return this JSON object:'), prompt.indexOf('Answer only these parts'));
-        expect(template, contains('"conflicts": ['));
-        for (final other in ['"mods"', '"isRelease"', '"release"', '"requirements"', '"saveCompat"', '"aiUse"']) {
-          expect(template, isNot(contains(other)), reason: '$instructions $other');
-        }
-        expect(prompt, contains('Answer only these parts: "conflicts".'));
+      final prompt = ExtractionPrompt.buildSystemPrompt(clusters: {LlmCluster.conflicts});
+      final template = prompt.substring(
+          prompt.indexOf('Return this JSON object:'), prompt.indexOf('Answer only these parts'));
+      expect(template, contains('"conflicts": ['));
+      for (final other in ['"mods"', '"isRelease"', '"release"', '"requirements"', '"saveCompat"', '"aiUse"']) {
+        expect(template, isNot(contains(other)), reason: other);
       }
+      expect(prompt, contains('Answer only these parts: "conflicts".'));
     });
 
-    test('with every cluster\'s guidance, every call starts with the same text up to the template', () {
-      String start(Set<LlmCluster> clusters) {
-        final prompt = ExtractionPrompt.buildSystemPrompt(clusters: clusters, includeSummary: true);
-        return prompt.substring(0, prompt.indexOf('Return this JSON object:'));
-      }
-
-      final full = start(LlmCluster.all);
-      expect(start({LlmCluster.conflicts}), full);
-      expect(start({LlmCluster.release}), full);
-      expect(start({LlmCluster.mods, LlmCluster.aiUse}), full);
-    });
-
-    test('with only the asked clusters\' guidance, the rules about two clusters are still there', () {
-      final prompt = ExtractionPrompt.buildSystemPrompt(
-          clusters: {LlmCluster.conflicts}, instructions: PromptInstructions.askedOnly);
+    test('a call for some clusters has only their guidance, and still the rules about two clusters', () {
+      final prompt = ExtractionPrompt.buildSystemPrompt(clusters: {LlmCluster.conflicts});
       expect(prompt, contains('A mod is never in "conflicts" and also in "requirements".'));
       expect(prompt, contains('A conflict\'s "name" is the other mod\'s NAME only'));
       expect(prompt, contains('"requirements" is for mods you get somewhere ELSE'));
       expect(prompt, isNot(contains(guidanceStarts[LlmCluster.requirements]!)));
       expect(prompt, contains(guidanceStarts[LlmCluster.conflicts]!));
-      expect(prompt.length,
-          lessThan(ExtractionPrompt.buildSystemPrompt(clusters: {LlmCluster.conflicts}).length));
+      expect(prompt.length, lessThan(ExtractionPrompt.buildSystemPrompt().length));
+    });
+
+    test('a full read keeps each rule about two clusters inside its cluster\'s guidance', () {
+      final full = ExtractionPrompt.buildSystemPrompt();
+      final conflictsGuidance = full.substring(full.indexOf(guidanceStarts[LlmCluster.conflicts]!));
+      expect(conflictsGuidance, contains('A mod is never in "conflicts" and also in "requirements".'));
     });
 
     test('the summary rules appear only when summaries are on', () {

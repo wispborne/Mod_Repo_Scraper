@@ -2,24 +2,20 @@ import '../models/post_extraction.dart';
 import 'clusters.dart';
 import 'post_reducer.dart';
 
-/// How a call that asks for some clusters but not all of them gives its
-/// instructions.
-/// - [everyCluster]: the guidance for every cluster, whatever the call asks
-///   for, with the answer template after it and a line naming the clusters to
-///   answer. Every call then starts with the same text, so the server can
-///   reuse all of it from one call to the next.
-/// - [askedOnly]: the shared rules, then the guidance for the asked clusters
-///   alone. A shorter prompt; the rules that name a field in another cluster
-///   are moved into the shared part so every call still has them.
-enum PromptInstructions { everyCluster, askedOnly }
-
 /// Prompts and response schema for reading a source post.
 ///
 /// The prompt is put together from one definition per cluster
 /// ([LlmCluster]): its part of the answer template, its guidance and its part
 /// of the JSON schema. A call that asks for every cluster gets the full
-/// prompt; a call that asks for fewer gets an answer template and a schema
-/// holding only those clusters' fields.
+/// prompt. A call that asks for fewer gets the shared rules, the guidance for
+/// the asked clusters alone, and an answer template and a schema holding only
+/// their fields. The rules that name a field in another cluster are then moved
+/// into the shared part, so the call still has them.
+///
+/// A call with every cluster's guidance was tried for a read of `conflicts`
+/// alone, so that every call would start with the same text. It was slower
+/// and its answers differed more from full reads: it missed Astral Ascension
+/// Renewed's conflict with the original mod.
 ///
 /// Raise a cluster's [LlmCluster.version] when its template, guidance or
 /// schema changes, and only that cluster is read again. Raise
@@ -37,16 +33,15 @@ class ExtractionPrompt {
   static String buildSystemPrompt({
     Set<LlmCluster>? clusters,
     bool includeSummary = false,
-    PromptInstructions instructions = PromptInstructions.everyCluster,
   }) {
     final asked = _ordered(clusters ?? LlmCluster.all);
     final everything = asked.length == LlmCluster.values.length;
-    final guided = instructions == PromptInstructions.everyCluster
-        ? LlmCluster.values
-        : asked;
+    final guided = asked;
     final summaries =
         includeSummary && guided.contains(LlmCluster.description);
-    final crossRulesShared = instructions == PromptInstructions.askedOnly;
+    // A full read keeps each rule inside its cluster's guidance, as it was
+    // tested.
+    final crossRulesShared = !everything;
 
     final b = StringBuffer();
     b.write(_opening);

@@ -42,9 +42,9 @@ their own and merged into the full answer, the way a version increase reads
 them. A cluster may go into `LlmCluster.readAlone` only once its tests pass
 both ways.
 
-`LLM_LIVE_INSTRUCTIONS=askedOnly` sends only the asked clusters' guidance in
-place of every cluster's. `tool/compare_partial_reads.dart` compares the two
-over every saved post and times them.
+`tool/compare_partial_reads.dart` does the same over every saved post: it
+reads each one in full twice, then reads one cluster alone several times, and
+reports how often the answers differ and how long the calls take.
 
 ## When one fails
 

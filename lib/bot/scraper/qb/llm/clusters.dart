@@ -44,7 +44,12 @@ enum LlmCluster {
   bool get canReadAlone => readAlone.contains(this);
 
   /// The clusters allowed to be read alone.
-  static const Set<LlmCluster> readAlone = {};
+  ///
+  /// `conflicts`: on 25 one-mod posts, three reads alone each differed from a
+  /// full read on one post only, where the read alone found a real conflict
+  /// the full read missed (topic 19830, Nexerelin's random mode). Its live
+  /// tests pass both ways.
+  static const Set<LlmCluster> readAlone = {LlmCluster.conflicts};
 
   /// The cluster named [id], or null.
   static LlmCluster? byId(String id) {

@@ -305,10 +305,6 @@ class PostExtractor {
   /// answer or a changed post.
   final DateTime? rereadBefore;
 
-  /// How a call that asks for some clusters but not all of them gives its
-  /// instructions. See [PromptInstructions].
-  final PromptInstructions instructions;
-
   /// The clusters that may be asked for without the others. Defaults to
   /// [LlmCluster.readAlone]; the tests give their own.
   final Set<LlmCluster> readAlone;
@@ -347,7 +343,6 @@ class PostExtractor {
     this.pictureCaptions,
     this.captioner,
     this.rereadBefore,
-    this.instructions = PromptInstructions.everyCluster,
     this.readAlone = LlmCluster.readAlone,
     Logger? logger,
   })  : _client = client,
@@ -572,7 +567,6 @@ class PostExtractor {
         systemPrompt: ExtractionPrompt.buildSystemPrompt(
           clusters: asked,
           includeSummary: generateSummaries,
-          instructions: instructions,
         ),
         userPrompt: userPrompt,
         temperature: ExtractionPrompt.temperature,

@@ -4,16 +4,15 @@
 //
 // 1. Every post is read in full, twice. How much one cluster's answer differs
 //    between those two reads is how much the model changes on its own.
-// 2. Starting from the first full read, the cluster is read alone, three
-//    times with every cluster's guidance in the prompt and three times with
-//    only the asked cluster's. Each answer is compared with the first full
-//    read, and each call is timed.
+// 2. Starting from the first full read, the cluster is read alone on every
+//    post with one mod, three times. Each answer is compared with the first
+//    full read, and each call is timed.
 //
 // Nothing is written to qb_data. Answers and the report go in the folder
 // given.
 //
 // Usage: dart run tool/compare_partial_reads.dart <folder> [cluster] [runs]
-//   cluster defaults to conflicts, runs (reads alone per format) to 3.
+//   cluster defaults to conflicts, runs (reads alone) to 3.
 import 'dart:convert';
 import 'dart:io';
 
@@ -26,7 +25,6 @@ import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/llm_client.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/openai_client.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/post_extractor.dart';
-import 'package:mod_repo_scraper/bot/scraper/qb/llm/prompt.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/post_extraction.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/throttled_client.dart';
@@ -50,7 +48,7 @@ Future<void> main(List<String> args) async {
   final runs = args.length > 2 ? int.parse(args[2]) : 3;
   final config = Common.readConfig()!;
   final posts = _livePosts();
-  stdout.writeln('${posts.length} posts, cluster ${cluster.id}, $runs reads alone per format.');
+  stdout.writeln('${posts.length} posts, cluster ${cluster.id}, $runs reads alone.');
 
   final timing = _TimingClient(OpenAiCompatibleClient(
     client: ThrottledClient(client: http.Client(), delayMs: 0),
@@ -63,8 +61,8 @@ Future<void> main(List<String> args) async {
     totalTimeout: const Duration(minutes: 15),
   ));
 
-  Future<LlmExtractionStore> readAll(String name,
-      {String? from, PromptInstructions? instructions}) async {
+  Future<LlmExtractionStore> readAll(String name, List<SourcePost> posts,
+      {String? from}) async {
     final dir = Directory(p.join(out.path, name))..createSync(recursive: true);
     if (from != null) {
       File(p.join(out.path, from, 'llm-extraction-cache.json'))
@@ -72,7 +70,7 @@ Future<void> main(List<String> args) async {
     }
     final store = LlmExtractionStore(dir.path, flushEveryN: 1000);
     await store.load();
-    if (instructions != null) {
+    if (from != null) {
       // Make the cluster out of date on every saved answer, as raising its
       // version would.
       for (final post in posts) {
@@ -99,7 +97,6 @@ Future<void> main(List<String> args) async {
       generateSummaries: config.enableLlmSummaries,
       maxConcurrentCalls: config.llmMaxConcurrentCalls,
       readAlone: {cluster},
-      instructions: instructions ?? PromptInstructions.everyCluster,
     );
     timing.label = name;
     final started = DateTime.now();
@@ -110,21 +107,16 @@ Future<void> main(List<String> args) async {
     return store;
   }
 
-  final full1 = await readAll('full-1');
-  final full2 = await readAll('full-2');
-  final alone = <PromptInstructions, List<LlmExtractionStore>>{};
-  for (final instructions in PromptInstructions.values) {
-    for (var i = 1; i <= runs; i++) {
-      (alone[instructions] ??= []).add(
-          await readAll('${instructions.name}-$i', from: 'full-1', instructions: instructions));
-    }
-  }
-
-  // Only one-mod posts are read alone; the others are read in full and left
-  // out of the comparison.
+  final full1 = await readAll('full-1', posts);
+  final full2 = await readAll('full-2', posts);
+  // Only a post with one mod is ever read for one cluster alone; the others
+  // would be read in full, so they are left out.
   final oneMod = [
     for (final post in posts)
       if (full1.getKey(post.storeKey)?.savedMods.length == 1) post,
+  ];
+  final alone = [
+    for (var i = 1; i <= runs; i++) await readAll('alone-$i', oneMod, from: 'full-1'),
   ];
   String valueOf(LlmExtractionStore store, SourcePost post) {
     final mods = store.getKey(post.storeKey)?.savedMods ?? const <LlmMod>[];
@@ -160,24 +152,21 @@ Future<void> main(List<String> args) async {
     ..writeAll(noise.map((l) => '$l\n'))
     ..writeln();
 
-  for (final instructions in PromptInstructions.values) {
-    final lines = <String>[];
-    final counts = [
-      for (final (i, store) in alone[instructions]!.indexed)
-        differences(full1, store, lines, 'run ${i + 1}'),
-    ];
-    final times = timing.secondsFor(instructions.name);
-    final average = times.isEmpty ? 0 : times.reduce((a, b) => a + b) / times.length;
-    report
-      ..writeln('## ${instructions.name}')
-      ..writeln()
-      ..writeln('Posts differing from the first full read, per run: ${counts.join(', ')} '
-          '(average ${(counts.reduce((a, b) => a + b) / counts.length).toStringAsFixed(1)}).')
-      ..writeln('Calls: ${times.length}, average ${average.toStringAsFixed(1)} s each.')
-      ..writeln()
-      ..writeAll(lines.map((l) => '$l\n'))
-      ..writeln();
-  }
+  final lines = <String>[];
+  final counts = [
+    for (final (i, store) in alone.indexed) differences(full1, store, lines, 'run ${i + 1}'),
+  ];
+  final times = timing.secondsFor('alone');
+  final average = times.isEmpty ? 0 : times.reduce((a, b) => a + b) / times.length;
+  report
+    ..writeln('## Read alone')
+    ..writeln()
+    ..writeln('Posts differing from the first full read, per run: ${counts.join(', ')} '
+        '(average ${(counts.reduce((a, b) => a + b) / counts.length).toStringAsFixed(1)}).')
+    ..writeln('Calls: ${times.length}, average ${average.toStringAsFixed(1)} s each.')
+    ..writeln()
+    ..writeAll(lines.map((l) => '$l\n'))
+    ..writeln();
   final fullTimes = [...timing.secondsFor('full-1'), ...timing.secondsFor('full-2')];
   report.writeln('Full reads: ${fullTimes.length} calls, average '
       '${(fullTimes.reduce((a, b) => a + b) / fullTimes.length).toStringAsFixed(1)} s each.');

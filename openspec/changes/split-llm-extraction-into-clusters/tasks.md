@@ -50,7 +50,7 @@
 - [x] 5.4 Update `web/`: `post_parts.js`, `diff_parts.js`, `diff_words.js` (plain labels for the new fields), `mod_words.js`, `views/mod.js`, `views/changes.js`, `views/post_history.js`
 - [x] 5.5 Show each cluster's version and time behind the info button beside "LLM results" on the source post page. Mark out-of-date clusters, and clusters that do not apply, with `icon()` from `web/icons.js`
 - [x] 5.6 Open both sites against the copied data and check a one-mod page, a Collection page, a mod with conflicts and a mod with an AI-use statement
-- [ ] 5.7 List all new or changed text in the viewer and on the site for the user to review. Use "Unable to" instead of "Could not"
+- [x] 5.7 List all new or changed text in the viewer and on the site for the user to review. Use "Unable to" instead of "Could not"
 
 ## 6. The prompt, from cluster definitions
 
@@ -62,7 +62,7 @@
 - [x] 6.6 Regenerate `test/catalog/golden/forum_prompt.txt` and update `forum_prompt_unchanged_test.dart`
 - [x] 6.7 Test that the prompt for all eleven clusters includes each cluster's instructions once. Test that a `conflicts`-only call's answer format and schema include no other cluster's fields. Test that with full instructions every call starts with the same text up to the answer format. Test that instructions for only the requested clusters still include the rules that refer to two clusters
 - [x] 6.8 Update `test/qb_llm_post_extractor_test.dart` and the other canned-answer tests to the new answer format
-- [ ] 6.9 Run the live-model tests with every cluster in every call. Fix any field names that differ between the prompt and the reader
+- [x] 6.9 Run the live-model tests with every cluster in every call. Fix any field names that differ between the prompt and the reader
 
 ## 7. Reading a post for some clusters only
 
@@ -79,8 +79,8 @@
 ## 8. Checking it against the real model
 
 - [x] 8.1 Make each live-model check able to run two ways: with all clusters, and with only the cluster it tests
-- [ ] 8.2 Read the live-test posts in full twice, and list every conflict that differs between the two reads. That is how much answers change on their own. Then run a `conflicts`-only pass over the same posts three times with full instructions and three times with instructions for only the requested clusters. Compare each set with the full answers, and time each call. Keep the instructions whose answers differ less from the full answers than the full reads differ from each other. If both are equally close, keep the faster instructions. Delete the code and the setting for the other instructions
-- [ ] 8.3 Allow `conflicts` to be read alone if 8.2 shows no false conflicts. Otherwise, make the conflicts instructions more specific first
+- [x] 8.2 Read the live-test posts in full twice, and list every conflict that differs between the two reads. That is how much answers change on their own. Then run a `conflicts`-only pass over the same posts three times with full instructions and three times with instructions for only the requested clusters. Compare each set with the full answers, and time each call. Keep the instructions whose answers differ less from the full answers than the full reads differ from each other. If both are equally close, keep the faster instructions. Delete the code and the setting for the other instructions
+- [x] 8.3 Allow `conflicts` to be read alone if 8.2 shows no false conflicts. Otherwise, make the conflicts instructions more specific first
 - [ ] 8.4 Repeat for each other cluster, switching each on only when both runs pass
 - [ ] 8.5 Run the first coverage pass after conversion on a copy of the data. Confirm that every post is read in full once, and time the pass
 - [ ] 8.6 Raise the `conflicts` version on the copy and run again. Confirm that one-mod posts are read for `conflicts` only, and check the server's request log for how much of each prompt was reused
