@@ -96,7 +96,7 @@
 
 - [x] 10.1 Update `CLAUDE.md`: the LLM sections, the cluster rules, the field names throughout, "extracted info" in place of "facts", and the rule that a new field goes in a cluster and follows the naming rules
 - [x] 10.2 Update `test/llm_live/README.md` and `CONTEXT.md` if a term changed
-- [ ] 10.3 Run `dart test` and `dart analyze`
-- [ ] 10.4 Run `bin/compare_catalog.dart` on a copy of the data and confirm no published id stops working
+- [x] 10.3 Run `dart test` and `dart analyze`
+- [x] 10.4 Run `bin/compare_catalog.dart` on a copy of the data and confirm no published id stops working
 - [ ] 10.5 Set the release date to match the release of the TriOS build that reads the new names
 - [ ] 10.6 On the host, back up `qb_data` before the first run with the new build. Expect that run to read every post in full, about 2 hours

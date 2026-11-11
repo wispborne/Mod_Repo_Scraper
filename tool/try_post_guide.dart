@@ -54,7 +54,7 @@ Future<void> main(List<String> args) async {
     todo.add(checker.check(detail,
         createdDate: summary.createdDate,
         sourceCodeFound: sourceCodeFoundIn(extraction),
-        aiDisclaimer: aiDisclaimerFromFacts(extraction)).then((spent) {
+        aiDisclaimer: aiDisclaimerFromExtractedInfo(extraction)).then((spent) {
       running--;
       final entry = store.get(detail.topicId);
       final missing = entry == null
