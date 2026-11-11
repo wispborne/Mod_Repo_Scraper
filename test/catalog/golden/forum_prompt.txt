@@ -17,11 +17,11 @@ Download [link: https://github.com/x/kwin/releases/download/1.2/kwin.zip]
 === LINKS THE SCRAPER AUTO-DETECTED AS DOWNLOADS ===
 - [2] https://github.com/x/kwin/releases/download/1.2/kwin.zip
 
-=== IMAGES IN THE POST (use only these URLs for "image") ===
+=== IMAGES IN THE POST (use only these URLs for "imageUrl") ===
 - https://i.imgur.com/shot.png  "A screenshot"
 
 === GAME VERSION (do NOT report as the mod version) ===
 0.98a
 
 --- fingerprint ---
-3b90e8c11e4c245def18c825e6b7f226ab9c7c3820e1397a413ecfe5ebdf2fed
+75a3751ced4d7c6eddcdb8b7e926b5ee6e96efbf7e8707032391e13164fe1d46

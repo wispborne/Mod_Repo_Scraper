@@ -30,13 +30,13 @@ class _FakeLlm implements LlmClient {
     prompts.add(request.userPrompt);
     return LlmResponse(
       content: jsonEncode({
-        'isMod': true,
+        'isRelease': true,
         'mods': [
           {
             'name': 'Fresh Mod',
             'role': 'main',
             'downloads': [
-              {'url': downloadUrl, 'label': 'Download', 'kind': 'direct'},
+              {'url': downloadUrl, 'label': 'Download', 'type': 'direct'},
             ],
           },
         ],

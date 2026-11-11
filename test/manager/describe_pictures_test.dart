@@ -38,7 +38,7 @@ class _FakeLlm implements LlmClient {
     readCalls.add(request.userPrompt);
     return LlmResponse(
       content: jsonEncode({
-        'isMod': true,
+        'isRelease': true,
         'mods': [
           {'name': 'Forum Mod', 'role': 'main', 'downloads': []},
         ],

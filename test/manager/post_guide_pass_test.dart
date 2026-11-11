@@ -32,7 +32,7 @@ class _FakeLlm implements LlmClient {
     }
     return LlmResponse(
       content: jsonEncode({
-        'isMod': true,
+        'isRelease': true,
         'mods': [
           {'name': 'A Mod', 'role': 'main', 'downloads': []},
         ],

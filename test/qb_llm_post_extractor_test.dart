@@ -172,10 +172,26 @@ void main() {
     test('invented URL is dropped, real one kept', () async {
       final client = _FakeLlmClient([
         _json('''
-{"mods":[{"name":"Mod","role":"main","downloads":[
-  {"url":"https://example.com/mod.zip","label":"Download","kind":"direct"},
-  {"url":"https://invented.example/fake.zip","label":"x","kind":"direct"}
-]}]}'''),
+{
+  "mods": [
+    {
+      "name": "Mod",
+      "role": "main",
+      "downloads": [
+        {
+          "url": "https://example.com/mod.zip",
+          "label": "Download",
+          "type": "direct"
+        },
+        {
+          "url": "https://invented.example/fake.zip",
+          "label": "x",
+          "type": "direct"
+        }
+      ]
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
 
@@ -193,7 +209,7 @@ void main() {
       // handled: the "}" inside the URL must not end the object early.
       final client = _FakeLlmClient([
         _json('Here\'s a thinking process:\n'
-            '{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a{b}.zip","label":"a","kind":"direct"}]}]}\n'
+            '{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a{b}.zip","label":"a","type":"direct"}]}]}\n'
             'Hope that helps!'),
       ]);
       final extractor = makeExtractor(client);
@@ -215,7 +231,7 @@ void main() {
       const url = 'https://example.com/hidden_(v2).zip';
       final html = '<a href=$url>Get it</a>';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$url","label":"Get it","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$url","label":"Get it","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
 
@@ -241,7 +257,7 @@ void main() {
           'https://drive.google.com/file/d/1ruyXhd3QekMrnkW-QF021TTSrdH3DAj6/view?usp=sharing';
       const inPost = '$clean//link';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"Alice Blue","role":"main","downloads":[{"url":"$clean","label":"Alice Blue","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"Alice Blue","role":"main","downloads":[{"url":"$clean","label":"Alice Blue","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
 
@@ -257,7 +273,7 @@ void main() {
     test('grounds text separated by &nbsp; in the post', () async {
       // Post keeps the literal entity; the model reads it back as a space.
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","license":"CC BY-NC"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","sourceCode":{"license":"CC BY-NC"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -271,10 +287,7 @@ void main() {
       // Topic 33697: the post's "except&nbsp; the" is "except the" to the
       // model, and the whole answer used to be dropped for it.
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","license":"MIT","aiUse":{'
-            '"startsWith":"Some or all assets and code in this",'
-            '"endsWith":"except the code and ship stats are ai",'
-            '"usesAi":true,"uses":[{"area":"sprites","how":"edited"}]}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","aiUse":{"startsWith":"Some or all assets and code in this","endsWith":"except the code and ship stats are ai","usesAi":true,"uses":[{"area":"sprites","how":"edited"}]},"sourceCode":{"license":"MIT"}}]}'),
       ]);
       await makeExtractor(client).extractForTopic(
         _detail(
@@ -292,10 +305,7 @@ void main() {
 
     test('keeps description anchors with &nbsp; in the post', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","license":"MIT",'
-            '"descriptionAnchors":{'
-            '"startsWith":"A faction for those who",'
-            '"endsWith":"with a love of freedom"}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","sourceCode":{"license":"MIT"},"description":{"startsWith":"A faction for those who","endsWith":"with a love of freedom"}}]}'),
       ]);
       await makeExtractor(client).extractForTopic(
         _detail(63, 'A faction&nbsp;for those who like it, with a love&nbsp;of '
@@ -307,8 +317,7 @@ void main() {
 
     test('stores no &nbsp; the model copied from the post', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","license":"MIT","aiUse":{'
-            '"quote":"Art made with&nbsp;AI tools&nbsp;","usesAi":true}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","aiUse":{"quote":"Art made with&nbsp;AI tools&nbsp;","usesAi":true},"sourceCode":{"license":"MIT"}}]}'),
       ]);
       await makeExtractor(client).extractForTopic(
         _detail(64, 'Art made with&nbsp;AI tools&nbsp;<br>License: MIT'),
@@ -320,8 +329,7 @@ void main() {
     test('stores no &nbsp; in a label taken from the list of links', () async {
       const url = 'https://x.example/mod.zip';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"downloads":[{"link":1}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"linkNumber":1}]}]}'),
       ]);
       await makeExtractor(client).extractForTopic(
         _detail(65, '<a href="$url">==&nbsp; DOWNLOAD&nbsp; ==</a>',
@@ -338,7 +346,7 @@ void main() {
 
     test('license from an alt-text badge grounds', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","license":"MIT"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","sourceCode":{"license":"MIT"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -354,7 +362,7 @@ void main() {
       // A Creative Commons badge: the canonical name is not spelled out, only
       // linked. The model naming it is still grounded.
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","license":"CC BY-NC 4.0"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","sourceCode":{"license":"CC BY-NC 4.0"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -368,7 +376,7 @@ void main() {
     test('invented license with no supporting link or text is dropped',
         () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"","role":"main","license":"WTFPL"}]}'),
+        _json('{"mods":[{"name":"","role":"main","sourceCode":{"license":"WTFPL"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -380,7 +388,7 @@ void main() {
 
     test('version not present in post is left blank', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"","role":"main","version":"9.9.9-invented"}]}'),
+        _json('{"mods":[{"name":"","role":"main","release":{"version":"9.9.9-invented"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(2, 'A mod, version 1.0.'), []);
@@ -389,8 +397,7 @@ void main() {
 
     test('the mods a post says are needed are kept', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main",'
-            '"needs":["LazyLib","MagicLib"]}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","requirements":{"required":["LazyLib","MagicLib"]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -404,7 +411,7 @@ void main() {
       // Asked what a mod needs, a model will offer LazyLib whether the post
       // said so or not — so the post has to say so.
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main","needs":["LazyLib"]}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","requirements":{"required":["LazyLib"]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -416,8 +423,7 @@ void main() {
 
     test('a mod does not need itself', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main",'
-            '"needs":["My Mod","LazyLib"]}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","requirements":{"required":["My Mod","LazyLib"]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -429,8 +435,7 @@ void main() {
 
     test('a mod named twice is only needed once', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main",'
-            '"needs":["LazyLib","lazylib"]}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","requirements":{"required":["LazyLib","lazylib"]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -443,8 +448,7 @@ void main() {
     test('the mods a post says are optional are kept apart from the needed ones',
         () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main","needs":["LazyLib"],'
-            '"optionalNeeds":["Nexerelin","LazyLib","GraphicsLib"]}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","requirements":{"required":["LazyLib"],"optional":["Nexerelin","LazyLib","GraphicsLib"]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -459,13 +463,7 @@ void main() {
     test('a conflict needs a quote from the post that names the mod',
         () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main","needs":["LazyLib"],'
-            '"conflicts":['
-            '{"name":"Particle Engine","quote":"Particle Engine may rarely crash."},'
-            '{"name":"LazyLib","quote":"Requires LazyLib."},'
-            '{"name":"Nexerelin","quote":"Particle Engine may rarely crash."},'
-            '{"name":"GraphicsLib","quote":"Breaks GraphicsLib."}'
-            ']}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","requirements":{"required":["LazyLib"]},"conflicts":[{"name":"Particle Engine","quote":"Particle Engine may rarely crash."},{"name":"LazyLib","quote":"Requires LazyLib."},{"name":"Nexerelin","quote":"Particle Engine may rarely crash."},{"name":"GraphicsLib","quote":"Breaks GraphicsLib."}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -485,11 +483,7 @@ void main() {
       // from matching.
       const url = 'https://fractalsoftworks.com/forum/index.php?topic=35977.0';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main","conflicts":['
-            '{"name":"Mikohime 28","quote":"Not compatible with Java 25 mods '
-            '(like Mikohime 28). However, Fast Rendering fixes the issue.",'
-            '"kind":"withNotes"}'
-            ']}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","conflicts":[{"name":"Mikohime 28","quote":"Not compatible with Java 25 mods (like Mikohime 28). However, Fast Rendering fixes the issue.","type":"withNotes"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -507,12 +501,7 @@ void main() {
     test('a conflict keeps a known kind and drops an unknown one',
         () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main","conflicts":['
-            '{"name":"Particle Engine","quote":"Particle Engine may rarely crash.",'
-            '"kind":"WithNotes"},'
-            '{"name":"BoxUtil","quote":"Not compatible with BoxUtil.",'
-            '"kind":"fatal"}'
-            ']}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","conflicts":[{"name":"Particle Engine","quote":"Particle Engine may rarely crash.","type":"WithNotes"},{"name":"BoxUtil","quote":"Not compatible with BoxUtil.","type":"fatal"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -531,16 +520,7 @@ void main() {
       // Industrial Evolution's Discord thread has notes for 3.3.e. They say
       // "Made it stop crashing with Arthrs mod". The model listed a conflict.
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main",'
-            '"changelog":{"link":null,"entries":[{"version":"3.3.e","text":null,'
-            '"startsWith":"Version update Fixed pets",'
-            '"endsWith":"crashing with Arthrs mod"}]},'
-            '"conflicts":['
-            '{"name":"Arthrs mod","quote":"Fixed pets and added two new ones '
-            'Made it stop crashing with Arthrs mod","kind":"technical"},'
-            '{"name":"BoxUtil","quote":"Not compatible with BoxUtil.",'
-            '"kind":"technical"}'
-            ']}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","release":{"changelog":{"url":null,"entries":[{"version":"3.3.e","quote":null,"startsWith":"Version update Fixed pets","endsWith":"crashing with Arthrs mod"}]}},"conflicts":[{"name":"Arthrs mod","quote":"Fixed pets and added two new ones Made it stop crashing with Arthrs mod","type":"technical"},{"name":"BoxUtil","quote":"Not compatible with BoxUtil.","type":"technical"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -559,16 +539,7 @@ void main() {
       // CJY's Toybox's 0.5.7b notes say a new Halo Dynamics update conflicts with it.
       // Bushi's list marks a past conflict "(Fixed)".
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main",'
-            '"changelog":{"link":null,"entries":[{"version":"0.5.7b",'
-            '"text":"The new Halo Dynamics 1.8.0 update conflicts with CJY.",'
-            '"startsWith":null,"endsWith":null}]},'
-            '"conflicts":['
-            '{"name":"Halo Dynamics","quote":"The new Halo Dynamics 1.8.0 update '
-            'conflicts with CJY.","kind":"technical"},'
-            '{"name":"Fleaden mod","quote":"Won\'t play nice with Fleaden mod (Fixed)",'
-            '"kind":"technical"}'
-            ']}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","release":{"changelog":{"url":null,"entries":[{"version":"0.5.7b","quote":"The new Halo Dynamics 1.8.0 update conflicts with CJY.","startsWith":null,"endsWith":null}]}},"conflicts":[{"name":"Halo Dynamics","quote":"The new Halo Dynamics 1.8.0 update conflicts with CJY.","type":"technical"},{"name":"Fleaden mod","quote":"Won\'t play nice with Fleaden mod (Fixed)","type":"technical"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -590,18 +561,7 @@ void main() {
           '<p>Does not work with AOTD Cryosleep Module (pre 2.0).</p>'
           '<p>Incompatible with 0.96a and v1.13+ versions of Nexerelin.</p>';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main","conflicts":['
-            '{"name":"Console Commands","quote":"This is strictly incompatible '
-            'with LazyWizard\'s older version of console commands.","kind":"technical"},'
-            '{"name":"PAGSM","quote":"Incompatible with 0.97a and v1.14.1 and below '
-            'versions of PAGSM","kind":"technical"},'
-            '{"name":"AOTD Cryosleep Module","quote":"Does not work with AOTD '
-            'Cryosleep Module (pre 2.0).","kind":"technical"},'
-            '{"name":"v1.13+","quote":"Incompatible with 0.96a and v1.13+ versions '
-            'of Nexerelin.","kind":"technical"},'
-            '{"name":"Nexerelin","quote":"Incompatible with 0.96a and v1.13+ versions '
-            'of Nexerelin.","kind":"technical"}'
-            ']}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","conflicts":[{"name":"Console Commands","quote":"This is strictly incompatible with LazyWizard\'s older version of console commands.","type":"technical"},{"name":"PAGSM","quote":"Incompatible with 0.97a and v1.14.1 and below versions of PAGSM","type":"technical"},{"name":"AOTD Cryosleep Module","quote":"Does not work with AOTD Cryosleep Module (pre 2.0).","type":"technical"},{"name":"v1.13+","quote":"Incompatible with 0.96a and v1.13+ versions of Nexerelin.","type":"technical"},{"name":"Nexerelin","quote":"Incompatible with 0.96a and v1.13+ versions of Nexerelin.","type":"technical"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(79, post), []);
@@ -611,7 +571,7 @@ void main() {
 
     test('version found only in the thread title still grounds', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"My Mod","role":"main","version":"1.2.3"}]}'),
+        _json('{"mods":[{"name":"My Mod","role":"main","release":{"version":"1.2.3"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       // Version is in the title, not the post body.
@@ -626,7 +586,7 @@ void main() {
   group('mods list', () {
     test('a single-mod thread is a one-item list with role main', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"Solo","role":"main","downloads":[{"url":"https://example.com/solo.zip","label":"dl","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"Solo","role":"main","downloads":[{"url":"https://example.com/solo.zip","label":"dl","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -643,8 +603,31 @@ void main() {
     test('a nickname is kept only when the author writes it', () async {
       final client = _FakeLlmClient([
         _json('''
-{"mods":[{"name":"Industrial Evolution","role":"main","downloads":[{"url":"https://example.com/IndEvo-4.1.zip","label":"Download","kind":"direct"}],
-  "nicknames":["IndEvo","indevo","Industrial.Evolution","IE","4.1","ED","IndEvo-4","Hartley's Colonies"]}]}'''),
+{
+  "mods": [
+    {
+      "name": "Industrial Evolution",
+      "role": "main",
+      "downloads": [
+        {
+          "url": "https://example.com/IndEvo-4.1.zip",
+          "label": "Download",
+          "type": "direct"
+        }
+      ],
+      "nicknames": [
+        "IndEvo",
+        "indevo",
+        "Industrial.Evolution",
+        "IE",
+        "4.1",
+        "ED",
+        "IndEvo-4",
+        "Hartley's Colonies"
+      ]
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -668,8 +651,7 @@ void main() {
     test('a mod the post gives no other name carries no field at all',
         () async {
       final client = _FakeLlmClient([
-        _json('''
-{"mods":[{"name":"Solo","role":"main","nicknames":[],"downloads":[{"url":"https://example.com/solo.zip","label":"Solo","kind":"direct"}]}]}'''),
+        _json('{"mods":[{"name":"Solo","role":"main","downloads":[{"url":"https://example.com/solo.zip","label":"Solo","type":"direct"}],"nicknames":[]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -685,8 +667,7 @@ void main() {
 
     test('a nickname in a link\'s own words counts', () async {
       final client = _FakeLlmClient([
-        _json('''
-{"mods":[{"name":"Ship/Weapon Pack","role":"main","nicknames":["SWP"],"downloads":[{"url":"https://example.com/swp.zip","label":"Download SWP","kind":"direct"}]}]}'''),
+        _json('{"mods":[{"name":"Ship/Weapon Pack","role":"main","downloads":[{"url":"https://example.com/swp.zip","label":"Download SWP","type":"direct"}],"nicknames":["SWP"]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -700,11 +681,49 @@ void main() {
         () async {
       final client = _FakeLlmClient([
         _json('''
-{"mods":[
-  {"name":"Manager","role":"main","isTool":true,"downloads":[{"url":"https://example.com/manager.zip","label":"Manager","kind":"direct"}]},
-  {"name":"Ships","role":"main","isTool":false,"downloads":[{"url":"https://example.com/ships.zip","label":"Ships","kind":"direct"}]},
-  {"name":"Older","role":"main","downloads":[{"url":"https://example.com/older.zip","label":"Older","kind":"direct"}]}
-]}'''),
+{
+  "mods": [
+    {
+      "name": "Manager",
+      "role": "main",
+      "types": [
+        "tool"
+      ],
+      "downloads": [
+        {
+          "url": "https://example.com/manager.zip",
+          "label": "Manager",
+          "type": "direct"
+        }
+      ]
+    },
+    {
+      "name": "Ships",
+      "role": "main",
+      "types": [
+        "mod"
+      ],
+      "downloads": [
+        {
+          "url": "https://example.com/ships.zip",
+          "label": "Ships",
+          "type": "direct"
+        }
+      ]
+    },
+    {
+      "name": "Older",
+      "role": "main",
+      "downloads": [
+        {
+          "url": "https://example.com/older.zip",
+          "label": "Older",
+          "type": "direct"
+        }
+      ]
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -728,10 +747,33 @@ void main() {
         () async {
       final client = _FakeLlmClient([
         _json('''
-{"mods":[
-  {"name":"Base","role":"main","downloads":[{"url":"https://example.com/base.zip","label":"Base","kind":"direct"}]},
-  {"name":"Extra","role":"addon","requires":"Base","downloads":[{"url":"https://example.com/extra.zip","label":"Extra","kind":"direct"}]}
-]}'''),
+{
+  "mods": [
+    {
+      "name": "Base",
+      "role": "main",
+      "downloads": [
+        {
+          "url": "https://example.com/base.zip",
+          "label": "Base",
+          "type": "direct"
+        }
+      ]
+    },
+    {
+      "name": "Extra",
+      "role": "addon",
+      "parentMod": "Base",
+      "downloads": [
+        {
+          "url": "https://example.com/extra.zip",
+          "label": "Extra",
+          "type": "direct"
+        }
+      ]
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -752,10 +794,26 @@ void main() {
         () async {
       final client = _FakeLlmClient([
         _json('''
-{"mods":[{"name":"Mirrored","role":"main","downloads":[
-  {"url":"https://example.com/main.zip","label":"Download","kind":"direct"},
-  {"url":"https://mirror.example/main.zip","label":"Mirror","kind":"mirror"}
-]}]}'''),
+{
+  "mods": [
+    {
+      "name": "Mirrored",
+      "role": "main",
+      "downloads": [
+        {
+          "url": "https://example.com/main.zip",
+          "label": "Download",
+          "type": "direct"
+        },
+        {
+          "url": "https://mirror.example/main.zip",
+          "label": "Mirror",
+          "type": "mirror"
+        }
+      ]
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -776,10 +834,32 @@ void main() {
       // only mods actually downloadable from this thread survive.
       final client = _FakeLlmClient([
         _json('''
-{"mods":[
-  {"name":"Real","role":"main","downloads":[{"url":"https://example.com/real.zip","label":"Real","kind":"direct"}]},
-  {"name":"Mentioned","role":"separate","downloads":[{"url":"https://elsewhere.example/other.zip","label":"Other","kind":"direct"}]}
-]}'''),
+{
+  "mods": [
+    {
+      "name": "Real",
+      "role": "main",
+      "downloads": [
+        {
+          "url": "https://example.com/real.zip",
+          "label": "Real",
+          "type": "direct"
+        }
+      ]
+    },
+    {
+      "name": "Mentioned",
+      "role": "separate",
+      "downloads": [
+        {
+          "url": "https://elsewhere.example/other.zip",
+          "label": "Other",
+          "type": "direct"
+        }
+      ]
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -794,8 +874,7 @@ void main() {
     test('an image in the post is kept, stored as ext:<url>', () async {
       const img = 'https://example.com/banner.png';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"Solo","role":"main","image":"$img",'
-            '"downloads":[{"url":"https://example.com/solo.zip","label":"dl","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"Solo","role":"main","downloads":[{"url":"https://example.com/solo.zip","label":"dl","type":"direct"}],"imageUrl":"$img"}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -808,9 +887,7 @@ void main() {
 
     test('an image not among the post images is dropped', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"Solo","role":"main",'
-            '"image":"https://invented.example/made-up.png",'
-            '"downloads":[{"url":"https://example.com/solo.zip","label":"dl","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"Solo","role":"main","downloads":[{"url":"https://example.com/solo.zip","label":"dl","type":"direct"}],"imageUrl":"https://invented.example/made-up.png"}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -826,8 +903,7 @@ void main() {
     test('a badge image is never used even if the model returns it', () async {
       const badge = 'https://img.shields.io/badge/license-MIT-blue';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"Solo","role":"main","image":"$badge",'
-            '"downloads":[{"url":"https://example.com/solo.zip","label":"dl","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"Solo","role":"main","downloads":[{"url":"https://example.com/solo.zip","label":"dl","type":"direct"}],"imageUrl":"$badge"}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -844,10 +920,35 @@ void main() {
       const extraImg = 'https://example.com/extra.png';
       final client = _FakeLlmClient([
         _json('''
-{"mods":[
-  {"name":"Base","role":"main","image":"$baseImg","downloads":[{"url":"https://example.com/base.zip","label":"Base","kind":"direct"}]},
-  {"name":"Extra","role":"addon","requires":"Base","image":"$extraImg","downloads":[{"url":"https://example.com/extra.zip","label":"Extra","kind":"direct"}]}
-]}'''),
+{
+  "mods": [
+    {
+      "name": "Base",
+      "role": "main",
+      "downloads": [
+        {
+          "url": "https://example.com/base.zip",
+          "label": "Base",
+          "type": "direct"
+        }
+      ],
+      "imageUrl": "$baseImg"
+    },
+    {
+      "name": "Extra",
+      "role": "addon",
+      "parentMod": "Base",
+      "downloads": [
+        {
+          "url": "https://example.com/extra.zip",
+          "label": "Extra",
+          "type": "direct"
+        }
+      ],
+      "imageUrl": "$extraImg"
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -997,8 +1098,7 @@ void main() {
 
     test('a number gets its address and label from the list', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":['
-            '{"link":2,"url":null,"kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"linkNumber":2,"url":null,"type":"direct"}]}]}'),
       ]);
       await makeExtractor(client).extractForTopic(_detail(60, html), []);
 
@@ -1023,9 +1123,7 @@ void main() {
 
     test('a number the list does not have is dropped', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":['
-            '{"link":7,"url":null,"kind":"direct"},'
-            '{"link":2,"url":null,"kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"linkNumber":7,"url":null,"type":"direct"},{"linkNumber":2,"url":null,"type":"direct"}]}]}'),
       ]);
       await makeExtractor(client).extractForTopic(_detail(61, html), []);
 
@@ -1034,8 +1132,7 @@ void main() {
 
     test('an address written out in the post is kept with no label', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":['
-            '{"link":null,"url":"https://mirror.test/mod-1.0.zip","kind":"mirror"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"linkNumber":null,"url":"https://mirror.test/mod-1.0.zip","type":"mirror"}]}]}'),
       ]);
       await makeExtractor(client).extractForTopic(_detail(62, html), []);
 
@@ -1047,8 +1144,7 @@ void main() {
 
     test('a copied address that is in the list takes its label', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":['
-            '{"link":null,"url":"$zip","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"linkNumber":null,"url":"$zip","type":"direct"}]}]}'),
       ]);
       await makeExtractor(client).extractForTopic(_detail(63, html), []);
 
@@ -1057,8 +1153,7 @@ void main() {
 
     test('the old address-and-label shape still parses', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":['
-            '{"url":"$zip","label":"Get it","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$zip","label":"Get it","type":"direct"}]}]}'),
       ]);
       await makeExtractor(client).extractForTopic(_detail(64, html), []);
 
@@ -1075,9 +1170,7 @@ void main() {
 
     test('a pointed-at entry is cut out of the post', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","changelog":{"link":null,'
-            '"entries":[{"version":"1.2.0","text":null,'
-            '"startsWith":"Added the Hammerhead","endsWith":"a crash on load"}]}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"changelog":{"url":null,"entries":[{"version":"1.2.0","quote":null,"startsWith":"Added the Hammerhead","endsWith":"a crash on load"}]}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(52, post), []);
@@ -1092,10 +1185,7 @@ void main() {
 
     test('a short copied entry is kept, a reworded one is dropped', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","changelog":{"link":null,'
-            '"entries":['
-            '{"version":"1.2.0","text":"Fixed a crash on load","startsWith":null,"endsWith":null},'
-            '{"version":"1.1.0","text":"Fixed some typos","startsWith":null,"endsWith":null}]}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"changelog":{"url":null,"entries":[{"version":"1.2.0","quote":"Fixed a crash on load","startsWith":null,"endsWith":null},{"version":"1.1.0","quote":"Fixed some typos","startsWith":null,"endsWith":null}]}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(53, post), []);
@@ -1107,10 +1197,7 @@ void main() {
 
     test('pointers that cannot be found drop only their own entry', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","changelog":{"link":null,'
-            '"entries":['
-            '{"version":"1.2.0","text":null,"startsWith":"Not in this post at all","endsWith":"a crash on load"},'
-            '{"version":"v1.1.0","text":null,"startsWith":"Rebalanced the missiles","endsWith":"typos everywhere"}]}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"changelog":{"url":null,"entries":[{"version":"1.2.0","quote":null,"startsWith":"Not in this post at all","endsWith":"a crash on load"},{"version":"v1.1.0","quote":null,"startsWith":"Rebalanced the missiles","endsWith":"typos everywhere"}]}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(54, post), []);
@@ -1127,11 +1214,7 @@ void main() {
       const html = '<p>1.1.2<br>BUGFIX: Officer count is now fully functional and '
           'no longer counts AI cores twice when it adds up the fleet.</p>';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","changelog":{"link":null,'
-            '"entries":['
-            '{"version":"1.1.2","text":null,"startsWith":"BUGFIX: Officer count is now '
-            'fully functional and no longer counts AI cores twice when it adds up the fleet.",'
-            '"endsWith":null}]}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"changelog":{"url":null,"entries":[{"version":"1.1.2","quote":null,"startsWith":"BUGFIX: Officer count is now fully functional and no longer counts AI cores twice when it adds up the fleet.","endsWith":null}]}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(55, html), []);
@@ -1143,10 +1226,7 @@ void main() {
 
     test('a short lone end is not taken for the whole notes', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","changelog":{"link":null,'
-            '"entries":['
-            '{"version":"1.2.0","text":null,"startsWith":"Added the Hammerhead variant",'
-            '"endsWith":null}]}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"changelog":{"url":null,"entries":[{"version":"1.2.0","quote":null,"startsWith":"Added the Hammerhead variant","endsWith":null}]}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(56, post), []);
@@ -1158,10 +1238,22 @@ void main() {
     test('the old map of copied notes still parses', () async {
       final client = _FakeLlmClient([
         _json('''
-{"mods":[{"name":"m","role":"main","changelog":{"entries":{
-  "1.2.0":"added ships",
-  "1.1.0":"fixed bugs"
-}}}]}'''),
+{
+  "mods": [
+    {
+      "name": "m",
+      "role": "main",
+      "release": {
+        "changelog": {
+          "entries": {
+            "1.2.0": "added ships",
+            "1.1.0": "fixed bugs"
+          }
+        }
+      }
+    }
+  ]
+}'''),
       ]);
       final extractor = makeExtractor(client);
 
@@ -1178,7 +1270,7 @@ void main() {
     test('a link and copied entries are both kept', () async {
       const url = 'https://example.com/changelog.txt';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","changelog":{"link":"$url","entries":{"1.0":"notes"}}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"changelog":{"url":"$url","entries":{"1.0":"notes"}}}}]}'),
       ]);
       final extractor = makeExtractor(client);
 
@@ -1207,7 +1299,7 @@ void main() {
   group('save compatibility', () {
     test('text found in the post is kept word-for-word', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","saveCompatibility":"Save compatible"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","saveCompat":{"adding":{"quote":"Save compatible"}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1219,7 +1311,7 @@ void main() {
 
     test('a needs-new-game note found in the post is kept', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","saveCompatibility":"Requires a new game"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","saveCompat":{"adding":{"quote":"Requires a new game"}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1231,7 +1323,7 @@ void main() {
 
     test('save-compatibility text not in the post is dropped', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"","role":"main","saveCompatibility":"Save compatible"}]}'),
+        _json('{"mods":[{"name":"","role":"main","saveCompat":{"adding":{"quote":"Save compatible"}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1243,11 +1335,7 @@ void main() {
 
     test('adding, updating and removing are kept apart', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"saveCompatibility":"Safe to add to ongoing saves",'
-            '"updateNotes":[{"version":"0.8.0",'
-            '"quote":"version 0.8.0 will break existing saves","answer":"no"}],'
-            '"removalCompatibility":"cannot be removed"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","saveCompat":{"adding":{"quote":"Safe to add to ongoing saves"},"removing":{"quote":"cannot be removed"},"updateNotes":[{"version":"0.8.0","quote":"version 0.8.0 will break existing saves","answer":"no"}]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1266,12 +1354,7 @@ void main() {
 
     test('each save question keeps its yes, no or depends', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"saveCompatibility":"Save compatible","canAdd":"yes",'
-            '"updateNotes":[{"version":null,'
-            '"quote":"Save compatible with versions 1.6.0 and higher",'
-            '"answer":"depends"}],'
-            '"removalCompatibility":"cannot be removed","canRemove":"No"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","saveCompat":{"adding":{"quote":"Save compatible","answer":"yes"},"removing":{"quote":"cannot be removed","answer":"No"},"updateNotes":[{"version":null,"quote":"Save compatible with versions 1.6.0 and higher","answer":"depends"}]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1288,9 +1371,7 @@ void main() {
 
     test('a short answer with no words behind it is dropped', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"saveCompatibility":"Save compatible","canAdd":"maybe",'
-            '"removalCompatibility":null,"canRemove":"no"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","saveCompat":{"adding":{"quote":"Save compatible","answer":"maybe"},"removing":{"quote":null,"answer":"no"}}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1306,11 +1387,7 @@ void main() {
 
     test('update and removal text not in the post is dropped', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"saveCompatibility":"Save compatible",'
-            '"updateNotes":[{"version":null,'
-            '"quote":"Updates are save compatible","answer":"yes"}],'
-            '"removalCompatibility":"Safe to remove"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","saveCompat":{"adding":{"quote":"Save compatible"},"removing":{"quote":"Safe to remove"},"updateNotes":[{"version":null,"quote":"Updates are save compatible","answer":"yes"}]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1328,11 +1405,7 @@ void main() {
       // Keeping the words without the version would turn a note about one
       // release into a note about the mod as it is now.
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","version":"2.0",'
-            '"updateNotes":['
-            '{"version":"1.9","quote":"It is save-compatible","answer":"yes"},'
-            '{"version":"v1.0.1","quote":"It is save-compatible","answer":"yes"}'
-            ']}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"version":"2.0"},"saveCompat":{"updateNotes":[{"version":"1.9","quote":"It is save-compatible","answer":"yes"},{"version":"v1.0.1","quote":"It is save-compatible","answer":"yes"}]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1346,10 +1419,7 @@ void main() {
 
     test('every stored version is written without a leading v', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","version":"v3.0.2",'
-            '"changelog":{"link":null,"entries":{"V3.0.2":"Fixed a crash."}},'
-            '"updateNotes":[{"version":"v.1.0.1",'
-            '"quote":"It is save-compatible","answer":"yes"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"version":"v3.0.2","changelog":{"url":null,"entries":{"V3.0.2":"Fixed a crash."}}},"saveCompat":{"updateNotes":[{"version":"v.1.0.1","quote":"It is save-compatible","answer":"yes"}]}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1368,7 +1438,7 @@ void main() {
     // Each answer carries a download, so the mod is kept for what it offers
     // and the AI-use answer is all that is being tested.
     const download = '"downloads":[{"url":"https://example.com/m.zip",'
-        '"label":"Download","kind":"direct"}]';
+        '"label":"Download","type":"direct"}]';
     const linked = '<a href="https://example.com/m.zip">Download</a>';
 
     Future<LlmAiUse?> aiUseFor(int id, String aiUse, String html) async {
@@ -1386,8 +1456,8 @@ void main() {
           '{"quote":"The optional portraits were generated with DALL·E 3 and '
               'edited by hand. LLMs were used for code assistance.",'
               '"usesAi":true,"uses":['
-              '{"area":"portraits","how":"edited","extent":null,"optional":true},'
-              '{"area":"code","how":"assisted","extent":null,"optional":false}],'
+              '{"area":"portraits","how":"edited","extent":null,"isOptional":true},'
+              '{"area":"code","how":"assisted","extent":null,"isOptional":false}],'
               '"tools":["DALL·E 3"]}',
           '<p>Credits. The optional portraits were generated with DALL·E 3 and '
               'edited by hand. LLMs were used for code assistance.</p>');
@@ -1408,7 +1478,7 @@ void main() {
           151,
           '{"quote":"All the portraits were generated using Severian Void\'s '
               'Stable Diffusion model","usesAi":true,"uses":[{"area":"portraits",'
-              '"how":"generated","extent":"all","optional":false}],'
+              '"how":"generated","extent":"all","isOptional":false}],'
               '"tools":["Stable Diffusion"]}',
           '<p>All the portraits were generated using '
               '<a href="https://example.com/topic=25550">Severian Void\'s</a> '
@@ -1430,7 +1500,7 @@ void main() {
           '{"quote":"The NPC portraits were created using a LoRa (and then '
               'hand-edited by me, poorly).\\nIllustrations were created using '
               'MidJourney.","usesAi":true,"uses":[{"area":"portraits",'
-              '"how":"edited","extent":null,"optional":false}],"tools":[]}',
+              '"how":"edited","extent":null,"isOptional":false}],"tools":[]}',
           '<p>"AI" Generated Content<br>- The NPC portraits were created '
               'using a LoRa (and then hand-edited by me, poorly).<br>- '
               'Illustrations were created using MidJourney.</p>');
@@ -1444,7 +1514,7 @@ void main() {
           '{"quote":null,"startsWith":"AI Generated Content The NPC",'
               '"endsWith":"were created using MidJourney","usesAi":true,'
               '"uses":[{"area":"portraits","how":"edited","extent":null,'
-              '"optional":false}],"tools":["MidJourney"]}',
+              '"isOptional":false}],"tools":["MidJourney"]}',
           '<p>Credits go here.</p><p>"AI" Generated Content<br>- The NPC '
               'portraits were created using a LoRa (and then hand-edited by '
               'me, poorly).<br>- Illustrations were created using '
@@ -1487,7 +1557,7 @@ void main() {
           141,
           '{"quote":"All portraits are AI-generated.","usesAi":true,'
               '"uses":[{"area":"portraits","how":"generated","extent":"all",'
-              '"optional":false}],"tools":[]}',
+              '"isOptional":false}],"tools":[]}',
           '<p>A ship pack with some portraits.</p>');
       expect(aiUse, LlmAiUse.notStated());
     });
@@ -1533,7 +1603,7 @@ void main() {
       final aiUse = await aiUseFor(
           145,
           '{"quote":"No AI Generation.","usesAi":false,"uses":['
-              '{"area":"music","how":null,"extent":null,"optional":false}],'
+              '{"area":"music","how":null,"extent":null,"isOptional":false}],'
               '"tools":[]}',
           '<p>No AI Generation.</p>');
       expect(aiUse, LlmAiUse.notStated());
@@ -1554,8 +1624,8 @@ void main() {
       final aiUse = await aiUseFor(
           147,
           '{"quote":"Most of the art is AI made.","usesAi":true,"uses":['
-              '{"area":"Sprites","how":"upscaled","extent":"MOST","optional":false},'
-              '{"area":"banners","how":"generated","extent":null,"optional":false}],'
+              '{"area":"Sprites","how":"upscaled","extent":"MOST","isOptional":false},'
+              '{"area":"banners","how":"generated","extent":null,"isOptional":false}],'
               '"tools":[]}',
           '<p>Most of the art is AI made.</p>');
       expect(aiUse!.uses, [
@@ -1568,7 +1638,7 @@ void main() {
       final aiUse = await aiUseFor(
           148,
           '{"quote":"Banners were made with AI.","usesAi":true,"uses":['
-              '{"area":"banners","how":"generated","extent":null,"optional":false}],'
+              '{"area":"banners","how":"generated","extent":null,"isOptional":false}],'
               '"tools":[]}',
           '<p>Banners were made with AI.</p>');
       expect(aiUse!.uses, [LlmAiUseEntry(area: AiUseArea.other)]);
@@ -1580,7 +1650,7 @@ void main() {
           149,
           '{"quote":"Illustrations were created using MidJourney.",'
               '"usesAi":true,"uses":[{"area":"illustrations","how":"generated",'
-              '"extent":null,"optional":false}],'
+              '"extent":null,"isOptional":false}],'
               '"tools":["MidJourney","midjourney","Stable Diffusion","Journey",'
               '"Suno"]}',
           '<p>Illustrations were created using MidJourney. Thanks to '
@@ -1604,8 +1674,7 @@ void main() {
   group('source code', () {
     test('a repository link in the post is kept', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"sourceCode":"https://github.com/someone/theirmod"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","sourceCode":{"url":"https://github.com/someone/theirmod"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1618,8 +1687,7 @@ void main() {
 
     test('a link that is not in the post is dropped', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"","role":"main",'
-            '"sourceCode":"https://github.com/someone/guessed"}]}'),
+        _json('{"mods":[{"name":"","role":"main","sourceCode":{"url":"https://github.com/someone/guessed"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1636,9 +1704,7 @@ void main() {
       const zip = 'https://github.com/connortron7/keruvim-shipyards/raw/'
           'master/keruvim%20shipyards%200.6.1.zip';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"sourceCode":"https://github.com/connortron7/Keruvim-Shipyards",'
-            '"downloads":[{"url":"$zip","label":"Download","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$zip","label":"Download","type":"direct"}],"sourceCode":{"url":"https://github.com/connortron7/Keruvim-Shipyards"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1655,8 +1721,7 @@ void main() {
       // link.
       const clone = 'https://github.com/Dhunt05/Guardian-Prototype.git';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"sourceCode":"https://github.com/Dhunt05/Guardian-Prototype"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","sourceCode":{"url":"https://github.com/Dhunt05/Guardian-Prototype"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1670,7 +1735,7 @@ void main() {
     test('the clone link itself is stored as the repository page', () async {
       const clone = 'https://github.com/Dhunt05/Guardian-Prototype.git';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","sourceCode":"$clone"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","sourceCode":{"url":"$clone"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1685,9 +1750,7 @@ void main() {
       const zip = 'https://github.com/connortron7/keruvim-shipyards/raw/'
           'master/mod.zip';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"sourceCode":"https://github.com/someoneelse/otherthing",'
-            '"downloads":[{"url":"$zip","label":"Download","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$zip","label":"Download","type":"direct"}],"sourceCode":{"url":"https://github.com/someoneelse/otherthing"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1701,9 +1764,7 @@ void main() {
       const zip = 'https://github.com/connortron7/keruvim-shipyards/raw/'
           'master/mod.zip';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main",'
-            '"sourceCode":"https://github.com/connortron7",'
-            '"downloads":[{"url":"$zip","label":"Download","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$zip","label":"Download","type":"direct"}],"sourceCode":{"url":"https://github.com/connortron7"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1717,8 +1778,7 @@ void main() {
       const asset =
           'https://github.com/someone/theirmod/releases/download/v1.0/mod.zip';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","sourceCode":"$asset",'
-            '"downloads":[{"url":"$asset","label":"Download","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$asset","label":"Download","type":"direct"}],"sourceCode":{"url":"$asset"}}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1738,7 +1798,7 @@ void main() {
       const resolved =
           'https://drive.google.com/uc?export=download&id=ABC123';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$original","label":"Get it","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$original","label":"Get it","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
 
@@ -1762,7 +1822,7 @@ void main() {
       const dep = 'https://example.com/dependency.zip';
       const real = 'https://example.com/mod.zip';
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$real","label":"Download","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"m","role":"main","downloads":[{"url":"$real","label":"Download","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
 
@@ -1794,7 +1854,7 @@ void main() {
     test('first attempt fails, retry succeeds → retry answer used', () async {
       final client = _FakeLlmClient([
         LlmException('transient'),
-        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(_detail(6, '<a href="https://x.com/a.zip">a</a>'), []);
@@ -1809,7 +1869,7 @@ void main() {
       final client = _FakeLlmClient([
         // Returns (no exception) but the body is not valid JSON.
         _json('this is not json at all'),
-        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       await extractor.extractForTopic(
@@ -1868,7 +1928,7 @@ void main() {
   group('cache / resume', () {
     test('second run on unchanged post makes no new call', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","kind":"direct"}]}]}'),
+        _json('{"mods":[{"name":"a","role":"main","downloads":[{"url":"https://x.com/a.zip","label":"a","type":"direct"}]}]}'),
       ]);
       final extractor = makeExtractor(client);
       final detail = _detail(7, '<a href="https://x.com/a.zip">a</a>');
@@ -1909,10 +1969,7 @@ void main() {
       // The paragraph says things the post never states — summaries are the
       // model's own words, so nothing is dropped for being absent from the post.
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","summary":{'
-            '"sentence":"A ship pack that adds a new faction.",'
-            '"paragraph":"This mod adds several new ships and a small faction."'
-            '}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","description":{"summary":{"sentence":"A ship pack that adds a new faction.","paragraph":"This mod adds several new ships and a small faction."}}}]}'),
       ]);
       final extractor = makeExtractor(client, generateSummaries: true);
       await extractor.extractForTopic(_detail(80, 'Some post text'), []);
@@ -1925,7 +1982,7 @@ void main() {
 
     test('summaries off: a summary in the answer is ignored', () async {
       final client = _FakeLlmClient([
-        _json('{"mods":[{"name":"","role":"main","summary":{"sentence":"x","paragraph":"y"}}]}'),
+        _json('{"mods":[{"name":"","role":"main","description":{"summary":{"sentence":"x","paragraph":"y"}}}]}'),
       ]);
       final extractor = makeExtractor(client); // generateSummaries defaults off
       await extractor.extractForTopic(_detail(81, 'text'), []);
@@ -1934,7 +1991,7 @@ void main() {
 
     test('turning summaries on re-runs a post cached without them', () async {
       final withoutClient = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","version":"1.0"}]}'),
+        _json('{"mods":[{"name":"m","role":"main","release":{"version":"1.0"}}]}'),
       ]);
       final detail = _detail(82, 'text 1.0');
 
@@ -1945,7 +2002,7 @@ void main() {
       // Second pass, summaries on: `description` is out of date, so it calls
       // again.
       final withClient = _FakeLlmClient([
-        _json('{"mods":[{"name":"m","role":"main","summary":{"sentence":"s","paragraph":"p"}}]}'),
+        _json('{"mods":[{"name":"m","role":"main","description":{"summary":{"sentence":"s","paragraph":"p"}}}]}'),
       ]);
       await makeExtractor(withClient, generateSummaries: true)
           .extractForTopic(detail, []);

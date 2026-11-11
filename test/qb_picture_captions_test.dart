@@ -41,7 +41,7 @@ class _FakeModel implements LlmClient {
   Future<LlmResponse> complete(LlmRequest request) async {
     if (request.imageUrls.isEmpty) {
       readCalls.add(request);
-      return const LlmResponse(content: '{"isMod":true,"mods":[]}', model: 'm');
+      return const LlmResponse(content: '{"isRelease":true,"mods":[]}', model: 'm');
     }
     pictureCalls.add(request);
     if (pictureFailure != null) throw pictureFailure!;

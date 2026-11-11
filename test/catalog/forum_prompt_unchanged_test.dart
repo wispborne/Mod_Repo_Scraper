@@ -25,7 +25,7 @@ class _RecordingLlmClient implements LlmClient {
   @override
   Future<LlmResponse> complete(LlmRequest request) async {
     prompts.add(request.userPrompt);
-    return LlmResponse(content: '{"isMod":true,"mods":[]}', totalTokens: 1);
+    return LlmResponse(content: '{"isRelease":true,"mods":[]}', totalTokens: 1);
   }
 }
 

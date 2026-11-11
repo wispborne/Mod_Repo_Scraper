@@ -10,6 +10,7 @@ import '../bot/scraper/qb/bundle_publisher.dart';
 import '../bot/scraper/qb/download_resolver.dart';
 import '../bot/scraper/qb/downloadable_probe_cache.dart';
 import '../bot/scraper/qb/json_data_store.dart';
+import '../bot/scraper/qb/llm/clusters.dart';
 import '../bot/scraper/qb/llm/endpoint_cost.dart';
 import '../bot/scraper/qb/llm/extraction_store.dart';
 import '../bot/scraper/qb/llm/fallback_llm_client.dart';
@@ -1062,13 +1063,18 @@ class ScraperService implements JobRunner {
   /// Walks every topic in the mods index and makes sure each one has LLM
   /// results, whether or not it was scraped this run. A topic whose saved
   /// result is still good costs nothing, so a topic already done during the
-  /// scrape is not paid for twice.
+  /// scrape is not paid for twice. The saved Discord threads are walked the
+  /// same way.
   ///
-  /// The saved Discord threads are walked after the forum topics, the same
-  /// way. When the extractor re-reads every answer older than a cut-off
-  /// ("Run LLM: All"), forum topics and Discord threads are walked as one
-  /// list instead, oldest answer first. So a run stopped by the call limit is
-  /// carried on by the next one, without saving where it stopped.
+  /// Every post is looked at first, to work out which clusters its call
+  /// would ask for. Then the calls that ask for the same clusters run
+  /// together, one group after another, because the model's server reuses
+  /// the start of the prompt from one call to the next. Inside a group,
+  /// forum topics come before Discord threads, as before. When the extractor
+  /// re-reads every answer older than a cut-off ("Run LLM: All"), every call
+  /// asks for every cluster, and posts are taken oldest answer first, forum
+  /// and Discord as one list. So a run stopped by the call limit is carried
+  /// on by the next one, without saving where it stopped.
   Future<_CoverageTally> _llmCoveragePass(
     PostExtractor extractor,
     RunReporter reporter,
@@ -1078,65 +1084,45 @@ class ScraperService implements JobRunner {
     final forum = _CoverageCounts();
     final discord = _CoverageCounts();
     final rereadAll = extractor.rereadBefore != null;
+    final threads = _discordThreadsToCover(reporter);
+
+    reporter.phase(rereadAll ? 'LLM coverage (every post)' : 'LLM coverage');
+    if (rereadAll) {
+      reporter.log('LLM: reading every saved post again, oldest answer first '
+          '(${index.length} forum topics and ${threads.length} Discord '
+          'threads).');
+    }
+
+    final items = <_CoverItem>[
+      for (final summary in index)
+        await _prepareTopic(summary, extractor),
+      for (final thread in threads)
+        await _prepareThread(thread, extractor),
+    ];
+    final ordered = rereadAll
+        ? _oldestAnswerFirst<_CoverItem>(items, (item) => item.oldestAnswer)
+        : items;
+    final grouped = groupedByClusters(ordered, (item) => item.plan);
 
     // A few posts at a time — up to llm_max_concurrent_calls, the same limit
     // the extractor holds everyone to. Most posts are saved answers and cost
     // nothing; the ones that do need a call overlap instead of queueing one
     // behind another. The tallies are safe to bump from the overlapping
     // futures because Dart runs them on one thread.
-    List<DiscordThreadPost> threads;
-    if (rereadAll) {
-      threads = _discordThreadsToCover(reporter);
-      reporter.phase('LLM coverage (every post)');
-      reporter.log('LLM: reading every saved post again, oldest answer first '
-          '(${index.length} forum topics and ${threads.length} Discord '
-          'threads).');
-      final posts = _oldestAnswerFirst<Object>(
-          [...index, ...threads],
-          (post) => post is QbModSummary
-              ? llmStore!.get(post.topicId)?.oldestAnswer
-              : llmStore!
-                  .getDiscord((post as DiscordThreadPost).threadId)
-                  ?.oldestAnswer);
-      var seen = 0;
-      await _fewAtATime(posts, guardrails.llmMaxConcurrentCalls,
-          () => cancel?.isCancelled ?? false, (post) async {
-        final name = post is QbModSummary
-            ? await _coverTopic(post, extractor, forum, index.length, reporter)
-            : await _coverThread(post as DiscordThreadPost, extractor, discord,
-                threads.length, reporter);
-        reporter.progress(++seen, posts.length,
-            item: name, llmCalls: extractor.liveCallCount);
-      });
-      _logForumCoverage(index.length, forum, extractor, reporter);
-    } else {
-      reporter.phase('LLM coverage');
-      await _fewAtATime(index, guardrails.llmMaxConcurrentCalls,
-          () => cancel?.isCancelled ?? false, (summary) async {
-        final name =
-            await _coverTopic(summary, extractor, forum, index.length, reporter);
-        reporter.progress(forum.seen, index.length,
-            item: name, llmCalls: extractor.liveCallCount);
-      });
-      _logForumCoverage(index.length, forum, extractor, reporter);
-
-      // The Discord half: every thread saved in `discord-posts.json` is read
-      // the same way a forum topic is, through the same extractor.
-      threads = _discordThreadsToCover(reporter);
-      if (threads.isNotEmpty) {
-        reporter.phase('LLM coverage (Discord)');
-        await _fewAtATime(threads, guardrails.llmMaxConcurrentCalls,
-            () => cancel?.isCancelled ?? false, (thread) async {
-          final name = await _coverThread(
-              thread, extractor, discord, threads.length, reporter);
-          reporter.progress(discord.seen, threads.length,
-              item: name, llmCalls: extractor.liveCallCount);
-        });
-      }
-    }
+    var seen = 0;
+    await _fewAtATime(grouped, guardrails.llmMaxConcurrentCalls,
+        () => cancel?.isCancelled ?? false, (item) async {
+      final counts = item.thread == null ? forum : discord;
+      final total = item.thread == null ? index.length : threads.length;
+      await _coverItem(item, extractor, counts, total, reporter);
+      reporter.progress(++seen, grouped.length,
+          item: item.name, llmCalls: extractor.liveCallCount);
+    });
+    _logForumCoverage(index.length, forum, extractor, reporter);
     if (threads.isNotEmpty) {
       _logDiscordCoverage(threads.length, discord, reporter);
     }
+    _logClusterReads(extractor, reporter);
 
     if (!(cancel?.isCancelled ?? false)) {
       await _postGuidePass(index, extractor, reporter, cancel);
@@ -1233,44 +1219,88 @@ class ScraperService implements JobRunner {
         'posts miss at least one item of the guide.');
   }
 
-  /// Makes sure one forum topic has LLM results. Returns its title, or null
-  /// when it has no saved post. Counts what happened in [counts].
-  Future<String?> _coverTopic(
-    QbModSummary summary,
+  /// One forum topic, read and ready for the coverage pass: its saved post
+  /// and the download rules' answers, and the clusters its call would ask
+  /// for. No post saved means nothing to send.
+  Future<_CoverItem> _prepareTopic(
+      QbModSummary summary, PostExtractor extractor) async {
+    final detail = await store.loadDetail(summary.topicId);
+    if (detail == null || detail.isPlaceholderDetail) {
+      return _CoverItem(summary: summary, name: summary.title);
+    }
+    final source = SourcePost.fromForumDetail(detail);
+    final candidates = resolver.getCachedCandidates(summary.topicId) ?? const [];
+    return _CoverItem(
+      summary: summary,
+      name: detail.title,
+      source: source,
+      candidates: candidates,
+      plan: extractor.plannedClusters(source, candidates),
+      oldestAnswer: llmStore!.get(summary.topicId)?.oldestAnswer,
+    );
+  }
+
+  /// [_prepareTopic] for a saved Discord thread. Its links go through the
+  /// same download rules a forum topic's do.
+  Future<_CoverItem> _prepareThread(
+      DiscordThreadPost thread, PostExtractor extractor) async {
+    final source = thread.toSourcePost();
+    final candidates = await resolver.resolveForDiscordThread(
+        thread.threadId, source.allLinks);
+    return _CoverItem(
+      thread: thread,
+      name: thread.name,
+      source: source,
+      candidates: candidates,
+      plan: extractor.plannedClusters(source, candidates),
+      oldestAnswer: llmStore!.getDiscord(thread.threadId)?.oldestAnswer,
+    );
+  }
+
+  /// Makes sure one post has LLM results. Counts what happened in [counts].
+  Future<void> _coverItem(
+    _CoverItem item,
     PostExtractor extractor,
     _CoverageCounts counts,
     int total,
     RunReporter reporter,
   ) async {
-    final detail = await store.loadDetail(summary.topicId);
-    if (detail == null || detail.isPlaceholderDetail) {
+    final source = item.source;
+    if (source == null) {
       counts.seen++;
       counts.skipped++;
-      return null;
+      return;
     }
+    final key = source.storeKey;
 
-    // Read the store before the call, not after, so a topic done earlier in
+    // Read the store before the call, not after, so a post done earlier in
     // this run counts as one we already had rather than one this pass made.
-    if (llmStore!.get(summary.topicId) != null) counts.alreadyHadResults++;
+    if (llmStore!.getKey(key) != null) counts.alreadyHadResults++;
 
-    // Once the extractor has stopped calling, keep walking the index so the
-    // count of what is left is right, but don't ask it for work it will
-    // refuse.
+    // Once the extractor has stopped calling, keep walking so the count of
+    // what is left is right, but don't ask it for work it will refuse.
     counts.stopReason ??= _llmStopReason(extractor);
     if (counts.stopReason == null) {
-      final spentACall = await extractor.extractForTopic(
-          detail, resolver.getCachedCandidates(summary.topicId) ?? const []);
+      final spentACall = await extractor.extractFor(source, item.candidates);
       if (spentACall) counts.passCalls++;
     }
 
-    if (llmStore!.get(summary.topicId) == null) counts.withoutResults++;
+    if (llmStore!.getKey(key) == null) counts.withoutResults++;
 
     counts.seen++;
     if (counts.seen % 50 == 0) {
-      reporter.log('LLM: covered ${counts.seen}/$total topics '
+      reporter.log('LLM: covered ${counts.seen}/$total '
+          '${item.thread == null ? 'topics' : 'Discord threads'} '
           '(${counts.passCalls} sent to the LLM so far)...');
     }
-    return detail.title;
+  }
+
+  /// How many posts this run read each cluster for.
+  void _logClusterReads(PostExtractor extractor, RunReporter reporter) {
+    final reads = extractor.clusterReadCounts;
+    if (reads.isEmpty) return;
+    reporter.log('LLM: posts read for each part of the answer: '
+        '${[for (final c in LlmCluster.values) '${c.id} ${reads[c] ?? 0}'].join(', ')}.');
   }
 
   void _logForumCoverage(int total, _CoverageCounts counts,
@@ -1316,41 +1346,6 @@ class ScraperService implements JobRunner {
           'replaces them.');
     }
     return threads;
-  }
-
-  /// Makes sure one saved Discord thread has LLM results, the same way a forum
-  /// topic does. They share the forum's per-run call limit and its limit on
-  /// calls at once, because it is the same extractor. A thread's links go
-  /// through the same download rules a forum topic's do, and the answers are
-  /// cached under `discord:<thread id>`. Returns the thread's name.
-  Future<String> _coverThread(
-    DiscordThreadPost thread,
-    PostExtractor extractor,
-    _CoverageCounts counts,
-    int total,
-    RunReporter reporter,
-  ) async {
-    final source = thread.toSourcePost();
-    if (llmStore!.getDiscord(thread.threadId) != null) {
-      counts.alreadyHadResults++;
-    }
-
-    counts.stopReason ??= _llmStopReason(extractor);
-    if (counts.stopReason == null) {
-      final candidates = await resolver.resolveForDiscordThread(
-          thread.threadId, source.allLinks);
-      final spentACall = await extractor.extractFor(source, candidates);
-      if (spentACall) counts.passCalls++;
-    }
-
-    if (llmStore!.getDiscord(thread.threadId) == null) counts.withoutResults++;
-
-    counts.seen++;
-    if (counts.seen % 50 == 0) {
-      reporter.log('LLM: covered ${counts.seen}/$total Discord threads '
-          '(${counts.passCalls} sent to the LLM so far)...');
-    }
-    return thread.name;
   }
 
   void _logDiscordCoverage(
@@ -1737,4 +1732,28 @@ class _CoverageTally {
 
   _CoverageTally(
       {required this.seen, required this.total, required this.withoutResults});
+}
+
+/// One post the coverage pass has looked at: what it is, its saved post and
+/// download rules' answers, and the clusters its call would ask for (null
+/// when no call is needed). A forum topic with no saved post has no
+/// [source].
+class _CoverItem {
+  final QbModSummary? summary;
+  final DiscordThreadPost? thread;
+  final String name;
+  final SourcePost? source;
+  final List<DownloadCandidate> candidates;
+  final Set<LlmCluster>? plan;
+  final DateTime? oldestAnswer;
+
+  _CoverItem({
+    this.summary,
+    this.thread,
+    required this.name,
+    this.source,
+    this.candidates = const [],
+    this.plan,
+    this.oldestAnswer,
+  });
 }

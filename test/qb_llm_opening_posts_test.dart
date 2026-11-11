@@ -51,9 +51,9 @@ String _oneMod({
   final anchors = startsWith == null || endsWith == null
       ? 'null'
       : '{"startsWith":"$startsWith","endsWith":"$endsWith"}';
-  return '{"isMod":true,"mods":[{"name":"$name","role":"main",'
-      '"downloads":[{"url":"$url","label":"Download","kind":"direct"}],'
-      '"descriptionAnchors":$anchors}]}';
+  return '{"isRelease":true,"mods":[{"name":"$name","role":"main",'
+      '"downloads":[{"url":"$url","label":"Download","type":"direct"}],'
+      '"description":$anchors}]}';
 }
 
 void main() {

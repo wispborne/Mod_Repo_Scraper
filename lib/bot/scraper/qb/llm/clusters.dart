@@ -37,6 +37,15 @@ enum LlmCluster {
   /// The keys this cluster fills on each mod in the new format.
   final List<String> modFields;
 
+  /// Whether this cluster may be asked for without the others. A cluster is
+  /// switched on only once the live-model tests show it reads the same alone
+  /// as with every other cluster (see `test/llm_live/`). While it is off, a
+  /// post with this cluster out of date is read in full.
+  bool get canReadAlone => readAlone.contains(this);
+
+  /// The clusters allowed to be read alone.
+  static const Set<LlmCluster> readAlone = {};
+
   /// The cluster named [id], or null.
   static LlmCluster? byId(String id) {
     for (final c in values) {
@@ -63,4 +72,24 @@ class LlmSharedVersion {
 
   static int forKind(SourceKind kind) =>
       kind == SourceKind.discord ? discord : forum;
+}
+
+/// [items] with the ones whose calls ask for the same clusters next to each
+/// other, so the model's server can reuse the start of the prompt from one
+/// call to the next. [planOf] gives the clusters an item's call asks for, or
+/// null when it needs no call. Items that need no call come first, since
+/// they cost nothing. Then each group comes in the order its first item
+/// does, and inside a group items keep the order they came in.
+List<T> groupedByClusters<T>(
+    List<T> items, Set<LlmCluster>? Function(T item) planOf) {
+  final groups = <String, List<T>>{'': []};
+  for (final item in items) {
+    final plan = planOf(item);
+    final key = plan == null
+        ? ''
+        : [for (final c in LlmCluster.values) if (plan.contains(c)) c.id]
+            .join(',');
+    groups.putIfAbsent(key, () => []).add(item);
+  }
+  return [for (final group in groups.values) ...group];
 }

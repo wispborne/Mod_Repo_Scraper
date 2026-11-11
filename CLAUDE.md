@@ -2,6 +2,8 @@
 
 This file provides guidance to LLMs working with code in this repository.
 
+This codebase is yours; how it's built is your call and you will be the sole developer on it.
+
 `CONTEXT.md` is this project's glossary. Read it before explaining anything about posts, listings or mods, and use its words: say "Collection", not "a post with two or more mods".
 
 ## What this is

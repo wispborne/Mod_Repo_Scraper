@@ -19,7 +19,7 @@ class _CapturingClient {
             jsonEncode({
               'choices': [
                 {
-                  'message': {'content': '{"isMod":true,"mods":[]}'},
+                  'message': {'content': '{"isRelease":true,"mods":[]}'},
                   'finish_reason': 'stop',
                 }
               ],
@@ -135,19 +135,22 @@ void main() {
       final s = ExtractionPrompt.buildResponseSchema();
       expect(s['type'], 'object');
       expect(s['additionalProperties'], false);
-      expect(s['required'], containsAll(['isMod', 'mods']));
+      expect(s['required'], containsAll(['isRelease', 'mods']));
 
       final props = s['properties'] as Map<String, dynamic>;
-      expect((props['isMod'] as Map)['type'], 'boolean');
+      expect((props['isRelease'] as Map)['type'], 'boolean');
 
       final item = ((props['mods'] as Map)['items']) as Map<String, dynamic>;
       expect(item['additionalProperties'], false);
       // Every property is required (what "strict" needs).
       final itemProps = (item['properties'] as Map).keys.toSet();
       expect((item['required'] as List).toSet(), itemProps);
-      // A nullable field is a union type, not a bare string.
-      expect((itemProps).contains('version'), isTrue);
-      expect(((item['properties'] as Map)['version'] as Map)['type'],
+      // An object a post may say nothing about is a union with null.
+      expect(itemProps.contains('release'), isTrue);
+      expect(((item['properties'] as Map)['release'] as Map)['type'],
+          ['object', 'null']);
+      final release = (item['properties'] as Map)['release'] as Map;
+      expect(((release['properties'] as Map)['version'] as Map)['type'],
           ['string', 'null']);
     });
 
@@ -156,14 +159,16 @@ void main() {
       final withSum =
           ExtractionPrompt.buildResponseSchema(includeSummary: true);
 
-      List<String> itemFields(Map<String, dynamic> schema) {
+      List<String> descriptionFields(Map<String, dynamic> schema) {
         final props = schema['properties'] as Map<String, dynamic>;
         final item = (props['mods'] as Map)['items'] as Map<String, dynamic>;
-        return (item['properties'] as Map).keys.cast<String>().toList();
+        final description =
+            (item['properties'] as Map)['description'] as Map<String, dynamic>;
+        return (description['properties'] as Map).keys.cast<String>().toList();
       }
 
-      expect(itemFields(without), isNot(contains('summary')));
-      expect(itemFields(withSum), contains('summary'));
+      expect(descriptionFields(without), isNot(contains('summary')));
+      expect(descriptionFields(withSum), contains('summary'));
     });
   });
 }

@@ -19,7 +19,7 @@
 - [x] 3.2 Convert schema 6 entries on load instead of skipping them. Give every cluster a record at version 0 with the entry's old time, model and endpoint, so every cluster is out of date. On load, clean `&nbsp;` as today, convert, then apply `withoutFilesGuessedForAnotherMod`
 - [x] 3.3 Copy the old file to `llm-extraction-cache.v6.json` once, before the first save in the new format
 - [x] 3.4 Replace `isFresh` / `isFreshKey` with a per-cluster check that returns the set of out-of-date clusters for a post. On a post with no mods, every cluster but `mods` does not apply and is never out of date
-- [ ] 3.5 Replace `put` with a save that merges a partial answer into the saved entry. Update only the records for the requested clusters
+- [x] 3.5 Replace `put` with a save that merges a partial answer into the saved entry. Update only the records for the requested clusters
 - [x] 3.6 Delete `moveFingerprint` and the older-fingerprint code in `_extract`. A converted entry's old fingerprint never matches, so the post is read in full
 - [x] 3.7 Test: conversion on load, the backup copy, a converted entry with every cluster out of date, readers seeing the converted answer before it is read again
 - [x] 3.8 Update `useReleaseFiles`, `dropTopics` and `dropDiscordThreads` for the new entry format. `useReleaseFiles` rewrites saved downloads and must leave every cluster record as it was
@@ -54,27 +54,27 @@
 
 ## 6. The prompt, from cluster definitions
 
-- [ ] 6.1 Define the eleven clusters in code: id, version, expected answer format, instructions, part of the schema, check function, and whether the cluster may be read alone. Disable reading alone for every cluster at first
-- [ ] 6.2 Move each rule of today's prompt into its cluster's definition, changing only the field names. Put the opening and the hard rules in the shared part with `sharedVersion` and `discordSharedVersion`. Add the one sentence that says when an entry's `types` holds both `mod` and `tool`
-- [ ] 6.3 Build the expected answer format and schema for any set of clusters, in a fixed order. Build two versions of the instructions: all clusters' instructions followed by the answer format and a line naming the requested clusters, and only the requested clusters' instructions. Put the three rules that refer to two clusters (design decision 4) in the shared part of the second version, and write out how a conflict's name is written instead of pointing at the requirements guidance
-- [ ] 6.4 Rename the answer field `link` to `linkNumber`. The links list stays numbered from 1
-- [ ] 6.5 Read the nested answer in `post_extractor.dart` (`_parseAnswer` and the checks), including `types` defaulting to `["mod"]`. Keep only the requested clusters' fields and ignore the rest. Keep `withoutNonBreakingSpacesInside` on the whole answer, for partial answers too
-- [ ] 6.6 Regenerate `test/catalog/golden/forum_prompt.txt` and update `forum_prompt_unchanged_test.dart`
-- [ ] 6.7 Test that the prompt for all eleven clusters includes each cluster's instructions once. Test that a `conflicts`-only call's answer format and schema include no other cluster's fields. Test that with full instructions every call starts with the same text up to the answer format. Test that instructions for only the requested clusters still include the rules that refer to two clusters
-- [ ] 6.8 Update `test/qb_llm_post_extractor_test.dart` and the other canned-answer tests to the new answer format
+- [x] 6.1 Define the eleven clusters in code: id, version, expected answer format, instructions, part of the schema, check function, and whether the cluster may be read alone. Disable reading alone for every cluster at first
+- [x] 6.2 Move each rule of today's prompt into its cluster's definition, changing only the field names. Put the opening and the hard rules in the shared part with `sharedVersion` and `discordSharedVersion`. Add the one sentence that says when an entry's `types` holds both `mod` and `tool`
+- [x] 6.3 Build the expected answer format and schema for any set of clusters, in a fixed order. Build two versions of the instructions: all clusters' instructions followed by the answer format and a line naming the requested clusters, and only the requested clusters' instructions. Put the three rules that refer to two clusters (design decision 4) in the shared part of the second version, and write out how a conflict's name is written instead of pointing at the requirements guidance
+- [x] 6.4 Rename the answer field `link` to `linkNumber`. The links list stays numbered from 1
+- [x] 6.5 Read the nested answer in `post_extractor.dart` (`_parseAnswer` and the checks), including `types` defaulting to `["mod"]`. Keep only the requested clusters' fields and ignore the rest. Keep `withoutNonBreakingSpacesInside` on the whole answer, for partial answers too
+- [x] 6.6 Regenerate `test/catalog/golden/forum_prompt.txt` and update `forum_prompt_unchanged_test.dart`
+- [x] 6.7 Test that the prompt for all eleven clusters includes each cluster's instructions once. Test that a `conflicts`-only call's answer format and schema include no other cluster's fields. Test that with full instructions every call starts with the same text up to the answer format. Test that instructions for only the requested clusters still include the rules that refer to two clusters
+- [x] 6.8 Update `test/qb_llm_post_extractor_test.dart` and the other canned-answer tests to the new answer format
 - [ ] 6.9 Run the live-model tests with every cluster in every call. Fix any field names that differ between the prompt and the reader
 
 ## 7. Reading a post for some clusters only
 
-- [ ] 7.1 In `extractForTopic` and the code that reads Discord threads, determine which clusters are out of date. Use the saved number of entries (none, one, two or more) to choose which clusters to request, following the table in `design.md`
-- [ ] 7.2 Send a partial call using either instruction format from 6.3, picked by a setting until 8.2 decides. Read the answer as an object with no `mods` list. Merge it into the saved entry
-- [ ] 7.3 After a call that requested `mods` but not all clusters, count the mods the model named, before any mod is dropped. Make a second call for all clusters if the number differs from the saved one. If the second call cannot run (call limit, stop or failure), save nothing from the first call
-- [ ] 7.4 Run the rule that drops a mod with nothing in it (`isEmpty`) only on the merged answer, or on a full call's answer
-- [ ] 7.5 Make "Run LLM: All" read every cluster and order posts by their oldest cluster time
-- [ ] 7.6 Make the coverage pass group posts by the set of clusters each call will ask for, finishing one group before the next. Inside a group keep today's order
-- [ ] 7.7 Add the number of posts read for each cluster to the end-of-run report. Log anything counted as a run error with `RunReporter.error`, so it appears in the run page's error list
-- [ ] 7.8 Tests with a fake client: a new post asks for all clusters; one stale cluster on a one-mod post asks for it alone; a multi-entry post is read in full; a post with no mods makes no call for `conflicts` and counts nothing as still to read; a mod with no download on a post with no mods leads to a full call; a changed count makes a second call; a changed name alone does not; a second call that cannot run leaves the saved answer as it was; a one-mod post whose mod has no downloads keeps it after a `mods`-only call; a cluster not allowed alone causes a full read; calls asking for the same clusters run together
-- [ ] 7.9 Test that `llm_max_topics` counts each call once
+- [x] 7.1 In `extractForTopic` and the code that reads Discord threads, determine which clusters are out of date. Use the saved number of entries (none, one, two or more) to choose which clusters to request, following the table in `design.md`
+- [x] 7.2 Send a partial call using either instruction format from 6.3, picked by a setting until 8.2 decides. Read the answer as an object with no `mods` list. Merge it into the saved entry
+- [x] 7.3 After a call that requested `mods` but not all clusters, count the mods the model named, before any mod is dropped. Make a second call for all clusters if the number differs from the saved one. If the second call cannot run (call limit, stop or failure), save nothing from the first call
+- [x] 7.4 Run the rule that drops a mod with nothing in it (`isEmpty`) only on the merged answer, or on a full call's answer
+- [x] 7.5 Make "Run LLM: All" read every cluster and order posts by their oldest cluster time
+- [x] 7.6 Make the coverage pass group posts by the set of clusters each call will ask for, finishing one group before the next. Inside a group keep today's order
+- [x] 7.7 Add the number of posts read for each cluster to the end-of-run report. Log anything counted as a run error with `RunReporter.error`, so it appears in the run page's error list
+- [x] 7.8 Tests with a fake client: a new post asks for all clusters; one stale cluster on a one-mod post asks for it alone; a multi-entry post is read in full; a post with no mods makes no call for `conflicts` and counts nothing as still to read; a mod with no download on a post with no mods leads to a full call; a changed count makes a second call; a changed name alone does not; a second call that cannot run leaves the saved answer as it was; a one-mod post whose mod has no downloads keeps it after a `mods`-only call; a cluster not allowed alone causes a full read; calls asking for the same clusters run together
+- [x] 7.9 Test that `llm_max_topics` counts each call once
 
 ## 8. Checking it against the real model
 

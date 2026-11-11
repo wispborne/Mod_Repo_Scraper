@@ -85,9 +85,8 @@ class _RawMod {
   final String name;
   final String role;
 
-  /// True when this is a program run beside the game (a mod manager, a
-  /// launcher, an editor) rather than something loaded into it.
-  final bool isTool;
+  /// `mod`, `tool` or both, as the model answered.
+  final List<String> types;
 
   /// Other names the post uses for this mod, before they are checked against
   /// the author's words.
@@ -143,7 +142,7 @@ class _RawMod {
   _RawMod({
     required this.name,
     required this.role,
-    this.isTool = false,
+    this.types = const [],
     this.nicknames = const [],
     this.requires,
     required this.downloads,
@@ -228,7 +227,9 @@ class _ReadPosts {
 }
 
 /// The model's answer: the list of mods it found for the thread, and its call
-/// on whether the thread is a downloadable mod release at all.
+/// on whether the thread is a downloadable mod release at all. An answer to a
+/// call that did not ask for `mods` is one mod's fields, so [mods] holds that
+/// one mod and [isMod] is not read from it.
 class _LlmAnswer {
   final List<_RawMod> mods;
   final bool isMod;
@@ -304,7 +305,16 @@ class PostExtractor {
   /// answer or a changed post.
   final DateTime? rereadBefore;
 
+  /// How a call that asks for some clusters but not all of them gives its
+  /// instructions. See [PromptInstructions].
+  final PromptInstructions instructions;
+
+  /// The clusters that may be asked for without the others. Defaults to
+  /// [LlmCluster.readAlone]; the tests give their own.
+  final Set<LlmCluster> readAlone;
+
   final Lock _lock = Lock();
+  final Map<LlmCluster, int> _clusterReads = {};
   int _consecutiveFailures = 0;
   bool _bailed = false;
   int _processed = 0;
@@ -337,6 +347,8 @@ class PostExtractor {
     this.pictureCaptions,
     this.captioner,
     this.rereadBefore,
+    this.instructions = PromptInstructions.everyCluster,
+    this.readAlone = LlmCluster.readAlone,
     Logger? logger,
   })  : _client = client,
         _store = store,
@@ -365,6 +377,10 @@ class PostExtractor {
   int _changelogCut = 0;
   int _changelogCopied = 0;
   int _changelogDropped = 0;
+
+  /// How many posts this run read each cluster for, counting only calls that
+  /// answered. A call that asks for every cluster counts once for each.
+  Map<LlmCluster, int> get clusterReadCounts => Map.unmodifiable(_clusterReads);
 
   /// The client used to send posts. Other small jobs in the same run use
   /// this client to share its fallback and delay between calls.
@@ -450,6 +466,51 @@ class PostExtractor {
     }
   }
 
+  /// The clusters a call for [source] would ask for now, or null when every
+  /// cluster that applies is fresh and no call is needed. Makes no call and
+  /// spends nothing. The coverage pass uses it to run calls that ask for the
+  /// same clusters together.
+  Set<LlmCluster>? plannedClusters(
+      SourcePost source, List<DownloadCandidate> ruleCandidates) {
+    if (source.isPlaceholder || testMode) return null;
+    final read = _ReadPosts.of(source);
+    final prompts = _buildUserPrompt(source, read, ruleCandidates);
+    final stale = _staleFor(source, prompts.fingerprinted);
+    return stale.isEmpty ? null : _clustersToAsk(stale);
+  }
+
+  StaleClusters _staleFor(SourcePost source, String fingerprinted) =>
+      _store.staleClusters(
+        source.storeKey,
+        fingerprint: _fingerprintOf(source, fingerprinted),
+        kind: source.kind,
+        generateSummaries: generateSummaries,
+        rereadBefore: rereadBefore,
+      );
+
+  /// The fingerprint excludes picture descriptions, so changing them does
+  /// not cause another post read. It also excludes Discord URL signatures,
+  /// which change on every fetch.
+  static String _fingerprintOf(SourcePost source, String fingerprinted) =>
+      LlmExtractionStore.computeFingerprint(source.kind == SourceKind.discord
+          ? LlmExtractionStore.withoutDiscordSignatures(fingerprinted)
+          : fingerprinted);
+
+  /// Which clusters one call asks for, given the ones out of date.
+  ///
+  /// The saved number of mods decides it. A post with two or more entries is
+  /// always read in full, so an answer never has to be matched to a mod by
+  /// name. A post with one mod is asked for just its out-of-date clusters,
+  /// and a post with no mods for `mods` alone (the others do not apply) —
+  /// but only when every one of them may be read alone ([readAlone]);
+  /// otherwise the post is read in full.
+  Set<LlmCluster> _clustersToAsk(StaleClusters stale) {
+    final count = stale.savedCount;
+    if (stale.isAll || count == null || count > 1) return LlmCluster.all;
+    if (!stale.clusters.every(readAlone.contains)) return LlmCluster.all;
+    return stale.clusters;
+  }
+
   Future<bool> _extract(
     SourcePost source,
     List<DownloadCandidate> ruleCandidates,
@@ -457,14 +518,7 @@ class PostExtractor {
     final read = _ReadPosts.of(source);
     final prompts = _buildUserPrompt(source, read, ruleCandidates);
     final userPrompt = prompts.sent;
-
-    // The fingerprint excludes picture descriptions, so changing them does
-    // not cause another post read. It also excludes Discord URL signatures,
-    // which change on every fetch.
-    final fingerprint = LlmExtractionStore.computeFingerprint(
-        source.kind == SourceKind.discord
-            ? LlmExtractionStore.withoutDiscordSignatures(prompts.fingerprinted)
-            : prompts.fingerprinted);
+    final fingerprint = _fingerprintOf(source, prompts.fingerprinted);
 
     // Already done (also lets interrupted runs pick up here): skip the call.
     //
@@ -476,17 +530,12 @@ class PostExtractor {
     //
     // An answer older than [rereadBefore] is out of date even if its
     // fingerprint matches.
-    final stale = _store.staleClusters(
-      source.storeKey,
-      fingerprint: fingerprint,
-      kind: source.kind,
-      generateSummaries: generateSummaries,
-      rereadBefore: rereadBefore,
-    );
+    final stale = _staleFor(source, prompts.fingerprinted);
     if (stale.isEmpty) {
       _log.fine('LLM store hit for ${source.label}');
       return false;
     }
+    final asked = _clustersToAsk(stale);
 
     // Wait for a turn. Callers fire a read per topic without waiting for the
     // answers, so this is the one place that keeps the calls to
@@ -509,64 +558,153 @@ class PostExtractor {
         return false;
       }
 
-      await _callAndStore(source, read, ruleCandidates, userPrompt, fingerprint);
+      await _callAndStore(
+          source, read, ruleCandidates, userPrompt, fingerprint, asked);
       return true;
     } finally {
       _slots.release();
     }
   }
 
-  /// The live half of [extractForTopic]: one call to the model, the answer
-  /// checked against the post and put in the store. Runs inside a
+  /// The request for a call asking for [asked].
+  LlmRequest _requestFor(String userPrompt, Set<LlmCluster> asked) =>
+      LlmRequest(
+        systemPrompt: ExtractionPrompt.buildSystemPrompt(
+          clusters: asked,
+          includeSummary: generateSummaries,
+          instructions: instructions,
+        ),
+        userPrompt: userPrompt,
+        temperature: ExtractionPrompt.temperature,
+        maxTokens: maxTokens ?? ExtractionPrompt.maxTokens,
+        // The client only sends this when structured output is on; it does not
+        // affect the cache key, so turning structured output on/off does not
+        // re-run stored posts.
+        jsonSchema: ExtractionPrompt.buildResponseSchema(
+            clusters: asked, includeSummary: generateSummaries),
+      );
+
+  /// One call asking for [asked], with its retries, or null when it failed
+  /// (the failure is recorded). Counts each asked cluster as read.
+  Future<_Attempt?> _ask(
+      SourcePost source, String userPrompt, Set<LlmCluster> asked) async {
+    final attempt =
+        await _callWithRetry(_requestFor(userPrompt, asked), source.label, asked);
+    if (attempt == null) {
+      await _recordFailure();
+      _log.warning('LLM extraction failed for ${source.label}; using '
+          'rule-based results instead');
+      return null;
+    }
+    await _recordSuccess();
+    await _lock.synchronized(() {
+      for (final c in asked) {
+        _clusterReads[c] = (_clusterReads[c] ?? 0) + 1;
+      }
+    });
+    _log.info('LLM ok for ${source.label} '
+        '${asked.length == LlmCluster.values.length ? '' : '(${asked.map((c) => c.id).join(', ')}) '}'
+        '(${attempt.response.usageSummary})');
+    return attempt;
+  }
+
+  /// The live half of [extractForTopic]: one call to the model for [asked],
+  /// the answer checked against the post and put in the store. Runs inside a
   /// [_CallSlots] slot, after the budget was spent on it.
+  ///
+  /// A call that asks for every cluster replaces the saved answer. A call
+  /// that asks for fewer is joined to the saved answer, cluster by cluster:
+  /// the post has one mod (or none), so the new fields belong to that mod.
+  /// When such a call asked for `mods` and the model named a different number
+  /// of mods than were saved, a second call asks for every cluster; when that
+  /// call cannot be made, nothing from the first is saved and `mods` stays
+  /// out of date.
   Future<void> _callAndStore(
     SourcePost source,
     _ReadPosts read,
     List<DownloadCandidate> ruleCandidates,
     String userPrompt,
     String fingerprint,
+    Set<LlmCluster> asked,
   ) async {
-    final request = LlmRequest(
-      systemPrompt:
-          ExtractionPrompt.buildSystemPrompt(includeSummary: generateSummaries),
-      userPrompt: userPrompt,
-      temperature: ExtractionPrompt.temperature,
-      maxTokens: maxTokens ?? ExtractionPrompt.maxTokens,
-      // The client only sends this when structured output is on; it does not
-      // affect the cache key, so turning structured output on/off does not
-      // re-run stored posts.
-      jsonSchema:
-          ExtractionPrompt.buildResponseSchema(includeSummary: generateSummaries),
-    );
+    final attempt = await _ask(source, userPrompt, asked);
+    if (attempt == null) return;
 
-    final attempt = await _callWithRetry(request, source.label);
-    if (attempt == null) {
-      await _recordFailure();
-      _log.warning(
-          'LLM extraction failed for ${source.label}; using rule-based results instead');
+    final everything = asked.length == LlmCluster.values.length;
+    final saved = _store.getKey(source.storeKey);
+    if (everything || saved == null) {
+      await _saveFull(source, read, ruleCandidates, fingerprint, attempt);
       return;
     }
-    await _recordSuccess();
-    _log.info('LLM ok for ${source.label} '
-        '(${attempt.response.usageSummary})');
 
-    final postUrls = _postUrls(source, read.combined, ruleCandidates);
-    final postImages = _postImages(source);
-    final postRepoUrls = _postRepoUrls(source, read.combined, ruleCandidates);
+    // Counted before any mod is dropped for having nothing in it: a post
+    // with no saved mods whose new answer names one with no download must
+    // still get its full read.
+    if (asked.contains(LlmCluster.mods) &&
+        attempt.answer.mods.length != saved.savedMods.length) {
+      _log.info('The number of mods on ${source.label} changed '
+          '(${saved.savedMods.length} saved, ${attempt.answer.mods.length} '
+          'now); reading every part again.');
+      if (_stopAsked || !await _reserveSlot()) {
+        _log.info('No call left for the full read of ${source.label}; its '
+            'saved answer is kept and it is read in full next time.');
+        return;
+      }
+      final full = await _ask(source, userPrompt, LlmCluster.all);
+      if (full == null) return;
+      await _saveFull(source, read, ruleCandidates, fingerprint, full);
+      return;
+    }
+
     final checked = _checkAgainstPost(source.label, attempt.answer, read,
-        postUrls, postImages, postRepoUrls,
-        truncated: attempt.response.wasTruncated, postTitle: source.title);
-    final mods = await _resolveMods(checked, ruleCandidates);
+        _postUrls(source, read.combined, ruleCandidates),
+        _postImages(source),
+        _postRepoUrls(source, read.combined, ruleCandidates),
+        truncated: attempt.response.wasTruncated,
+        postTitle: source.title,
+        dropEmpty: false);
+    final fresh = await _resolveMods(checked, ruleCandidates);
+    final merged = [
+      for (var i = 0; i < fresh.length && i < saved.savedMods.length; i++)
+        mergeClusters(saved.savedMods[i], fresh[i], asked),
+    ];
+    // Which mods are kept is decided now that every cluster is in.
+    final kept = [for (final m in merged) if (!hasNothingToPublish(m)) m];
 
-    final now = DateTime.now().toUtc();
-    LlmClusterRecord recordFor(LlmCluster cluster) => LlmClusterRecord(
-          version: cluster.version,
-          answeredAt: now,
-          model: attempt.response.model,
-          endpoint: attempt.response.endpoint,
-          usesSummaries:
-              cluster == LlmCluster.description ? generateSummaries : null,
-        );
+    await _store.putKey(
+      source.storeKey,
+      LlmStoreEntry(
+        postFingerprint: fingerprint,
+        sharedVersion: LlmSharedVersion.forKind(source.kind),
+        savedMods: kept,
+        isRelease: asked.contains(LlmCluster.mods)
+            ? attempt.answer.isMod
+            : saved.isRelease,
+        clusters: {
+          ...saved.clusters,
+          for (final c in asked) c: _recordFor(c, attempt.response),
+        },
+        stats: attempt.response.stats,
+      ),
+    );
+  }
+
+  /// Saves the answer to a call that asked for every cluster, in place of
+  /// whatever was saved.
+  Future<void> _saveFull(
+    SourcePost source,
+    _ReadPosts read,
+    List<DownloadCandidate> ruleCandidates,
+    String fingerprint,
+    _Attempt attempt,
+  ) async {
+    final checked = _checkAgainstPost(source.label, attempt.answer, read,
+        _postUrls(source, read.combined, ruleCandidates),
+        _postImages(source),
+        _postRepoUrls(source, read.combined, ruleCandidates),
+        truncated: attempt.response.wasTruncated,
+        postTitle: source.title);
+    final mods = await _resolveMods(checked, ruleCandidates);
     await _store.putKey(
       source.storeKey,
       LlmStoreEntry(
@@ -574,11 +712,23 @@ class PostExtractor {
         sharedVersion: LlmSharedVersion.forKind(source.kind),
         savedMods: mods,
         isRelease: attempt.answer.isMod,
-        clusters: {for (final c in LlmCluster.values) c: recordFor(c)},
+        clusters: {
+          for (final c in LlmCluster.values) c: _recordFor(c, attempt.response),
+        },
         stats: attempt.response.stats,
       ),
     );
   }
+
+  LlmClusterRecord _recordFor(LlmCluster cluster, LlmResponse response) =>
+      LlmClusterRecord(
+        version: cluster.version,
+        answeredAt: DateTime.now().toUtc(),
+        model: response.model,
+        endpoint: response.endpoint,
+        usesSummaries:
+            cluster == LlmCluster.description ? generateSummaries : null,
+      );
 
   // ---------------------------------------------------------------------------
   // Prompt building
@@ -692,14 +842,15 @@ class PostExtractor {
   /// compliant server can't return unparseable JSON.
   static const _parseRetryTemperature = 0.4;
 
-  Future<_Attempt?> _callWithRetry(LlmRequest request, String where) async {
+  Future<_Attempt?> _callWithRetry(
+      LlmRequest request, String where, Set<LlmCluster> asked) async {
     // Bumped only after a parse failure, so a network/server retry keeps the
     // original (deterministic) settings.
     var req = request;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         final response = await _client.complete(req);
-        final answer = _parseAnswer(response.content);
+        final answer = _parseAnswer(response.content, asked);
         return _Attempt(response, answer);
       } on LlmException catch (e) {
         // The call itself failed (network, bad status, timeout, empty answer).
@@ -732,7 +883,9 @@ class PostExtractor {
   // Parsing the model's answer
   // ---------------------------------------------------------------------------
 
-  _LlmAnswer _parseAnswer(String content) {
+  /// Reads the model's answer to a call that asked for [asked]. Only the
+  /// asked clusters' fields are read; anything else in the answer is ignored.
+  _LlmAnswer _parseAnswer(String content, Set<LlmCluster> asked) {
     final cleaned = _extractJsonObject(content);
     // The model sometimes copies a post's `&nbsp;` along with its words.
     final decoded = withoutNonBreakingSpacesInside(jsonDecode(cleaned));
@@ -740,39 +893,52 @@ class PostExtractor {
       throw const FormatException('Answer is not a JSON object');
     }
 
+    // A call that did not ask for `mods` is about a post with one mod, and
+    // its answer is that mod's fields.
+    if (!asked.contains(LlmCluster.mods)) {
+      return _LlmAnswer([_parseMod(decoded, asked)]);
+    }
+
     final mods = <_RawMod>[];
     final rawMods = decoded['mods'];
     if (rawMods is List) {
       for (final m in rawMods) {
         if (m is! Map<String, dynamic>) continue;
-        mods.add(_parseMod(m));
+        mods.add(_parseMod(m, asked));
       }
     }
     // Absent or non-bool = assume it is a mod. We never drop a thread on a
     // missing judgment; the bundle filter also requires no version tag before
     // dropping anything.
-    final rawIsMod = decoded['isMod'];
-    final isMod = rawIsMod is bool ? rawIsMod : true;
-    return _LlmAnswer(mods, isMod: isMod);
+    final rawIsRelease = decoded['isRelease'];
+    return _LlmAnswer(mods, isMod: rawIsRelease is bool ? rawIsRelease : true);
   }
 
-  _RawMod _parseMod(Map<String, dynamic> m) {
+  _RawMod _parseMod(Map<String, dynamic> m, Set<LlmCluster> asked) {
     String? asString(Object? v) =>
         v is String && v.trim().isNotEmpty ? v.trim() : null;
+    Map<String, dynamic>? asMap(Object? v) =>
+        v is Map<String, dynamic> ? v : null;
+    List<String> names(Object? raw) => [
+          if (raw is List)
+            for (final n in raw)
+              if (asString(n) case final name?) name,
+        ];
+    bool wants(LlmCluster cluster) => asked.contains(cluster);
 
     // A download is the number of a link in the prompt's list, or an address
-    // the list does not have. The address and label shape the model answered
-    // in before links were numbered is still read.
+    // the list does not have. A label given with an address is still read.
     final downloads = <_RawDownload>[];
-    final rawDownloads = m['downloads'];
+    final rawDownloads = wants(LlmCluster.mods) ? m['downloads'] : null;
     if (rawDownloads is List) {
-      for (final d in rawDownloads) {
+      final raw = rawDownloads;
+      for (final d in raw) {
         if (d is! Map<String, dynamic>) continue;
-        final link = _linkNumber(d['linkNumber'] ?? d['link']);
+        final link = _linkNumber(d['linkNumber']);
         final url = asString(d['url']) ?? '';
         if (link == null && url.isEmpty) continue;
         final label = d['label'];
-        final type = d['type'] ?? d['kind'];
+        final type = d['type'];
         downloads.add(_RawDownload(
           url,
           label is String ? label.trim() : '',
@@ -783,43 +949,40 @@ class PostExtractor {
     }
 
     // Each entry is copied notes or the two ends of longer notes. A map of
-    // version to copied notes, the shape before entries were pointed at, is
-    // still read.
-    String? changelogLink;
+    // version to copied notes is still read.
+    final release = wants(LlmCluster.release) ? asMap(m['release']) : null;
+    final changelog = asMap(release?['changelog']);
     final changelogEntries = <_RawChangelogEntry>[];
-    final changelog = m['changelog'];
-    if (changelog is Map<String, dynamic>) {
-      changelogLink = asString(changelog['link']);
-      final rawEntries = changelog['entries'];
-      if (rawEntries is List) {
-        for (final e in rawEntries) {
-          if (e is! Map) continue;
-          final version = asString(e['version']);
-          if (version == null) continue;
-          changelogEntries.add(_RawChangelogEntry(
-            version,
-            text: asString(e['text']),
-            startsWith: asString(e['startsWith']),
-            endsWith: asString(e['endsWith']),
-          ));
-        }
-      } else if (rawEntries is Map) {
-        for (final e in rawEntries.entries) {
-          final version = e.key;
-          final text = asString(e.value);
-          if (version is String && version.trim().isNotEmpty && text != null) {
-            changelogEntries.add(_RawChangelogEntry(version.trim(), text: text));
-          }
+    final rawEntries = changelog?['entries'];
+    if (rawEntries is List) {
+      for (final e in rawEntries) {
+        if (e is! Map) continue;
+        final version = asString(e['version']);
+        if (version == null) continue;
+        changelogEntries.add(_RawChangelogEntry(
+          version,
+          text: asString(e['quote']),
+          startsWith: asString(e['startsWith']),
+          endsWith: asString(e['endsWith']),
+        ));
+      }
+    } else if (rawEntries is Map) {
+      for (final e in rawEntries.entries) {
+        final version = e.key;
+        final text = asString(e.value);
+        if (version is String && version.trim().isNotEmpty && text != null) {
+          changelogEntries.add(_RawChangelogEntry(version.trim(), text: text));
         }
       }
     }
 
     // Each is an address and a few words naming it. A plain address is still
-    // read, which is how the model answered before it was asked for a label.
+    // read.
     final supportLinks = <LlmSupportLink>[];
-    final rawSupport = m['supportLinks'];
+    final rawSupport = wants(LlmCluster.supportLinks) ? m['supportLinks'] : null;
     if (rawSupport is List) {
-      for (final s in rawSupport) {
+      final raw = rawSupport;
+      for (final s in raw) {
         final u = s is Map ? asString(s['url']) : asString(s);
         if (u == null) continue;
         supportLinks.add(LlmSupportLink.fromUrl(u,
@@ -827,59 +990,43 @@ class PostExtractor {
       }
     }
 
-    List<String> names(Object? raw) => [
-          if (raw is List)
-            for (final n in raw)
-              if (asString(n) case final name?) name,
-        ];
-    final needs = names(m['needs']);
-    final optionalNeeds = names(m['optionalNeeds']);
+    final requirements =
+        wants(LlmCluster.requirements) ? asMap(m['requirements']) : null;
+    final rawConflicts = wants(LlmCluster.conflicts) ? m['conflicts'] : null;
     final conflicts = [
-      if (m['conflicts'] case final List raw)
-        for (final c in raw)
+      if (rawConflicts is List)
+        for (final c in rawConflicts)
           if (c is Map)
             if ((asString(c['name']), asString(c['quote']))
                 case (final name?, final quote?))
               LlmConflict(
                 name: name,
                 quote: quote,
-                type: _conflictType(asString(c['type'] ?? c['kind'])),
+                type: _conflictType(asString(c['type'])),
               ),
     ];
 
-    final nicknames = <String>[];
-    final rawNicknames = m['nicknames'];
-    if (rawNicknames is List) {
-      for (final n in rawNicknames) {
-        final name = asString(n);
-        if (name != null) nicknames.add(name);
-      }
-    }
-
+    final description =
+        wants(LlmCluster.description) ? asMap(m['description']) : null;
     LlmModSummary? summary;
-    final rawSummary = generateSummaries ? m['summary'] : null;
-    if (rawSummary is Map<String, dynamic>) {
+    final rawSummary = generateSummaries ? asMap(description?['summary']) : null;
+    if (rawSummary != null) {
       final sentence = asString(rawSummary['sentence']);
       final paragraph = asString(rawSummary['paragraph']);
       if (sentence != null || paragraph != null) {
         summary = LlmModSummary(sentence: sentence, paragraph: paragraph);
       }
     }
-
     _Anchors? anchors;
-    final rawAnchors = m['descriptionAnchors'];
-    if (rawAnchors is Map<String, dynamic>) {
-      final startsWith = asString(rawAnchors['startsWith']);
-      final endsWith = asString(rawAnchors['endsWith']);
-      if (startsWith != null && endsWith != null) {
-        anchors =
-            _Anchors(startsWith: startsWith, endsWith: endsWith);
-      }
+    final startsWith = asString(description?['startsWith']);
+    final endsWith = asString(description?['endsWith']);
+    if (startsWith != null && endsWith != null) {
+      anchors = _Anchors(startsWith: startsWith, endsWith: endsWith);
     }
 
     _RawAiUse? aiUse;
-    final rawAiUse = m['aiUse'];
-    if (rawAiUse is Map<String, dynamic>) {
+    final rawAiUse = wants(LlmCluster.aiUse) ? asMap(m['aiUse']) : null;
+    if (rawAiUse != null) {
       final usesAi = rawAiUse['usesAi'];
       final rawUses = rawAiUse['uses'];
       final rawTools = rawAiUse['tools'];
@@ -893,8 +1040,7 @@ class PostExtractor {
             for (final u in rawUses)
               if (u is Map)
                 _RawAiUseEntry(asString(u['area']), asString(u['how']),
-                    asString(u['extent']),
-                    u['isOptional'] == true || u['optional'] == true),
+                    asString(u['extent']), u['isOptional'] == true),
         ],
         [
           if (rawTools is List)
@@ -904,24 +1050,32 @@ class PostExtractor {
       );
     }
 
+    final saves = wants(LlmCluster.saveCompat) ? asMap(m['saveCompat']) : null;
+    final adding = asMap(saves?['adding']);
+    final removing = asMap(saves?['removing']);
+    final sourceCode =
+        wants(LlmCluster.sourceCode) ? asMap(m['sourceCode']) : null;
+
     return _RawMod(
-      name: asString(m['name']) ?? '',
-      role: LlmModRole.orMain(asString(m['role'])),
-      isTool: m['isTool'] == true,
-      nicknames: nicknames,
-      requires: asString(m['requires']),
+      name: wants(LlmCluster.mods) ? asString(m['name']) ?? '' : '',
+      role: LlmModRole.orMain(
+          wants(LlmCluster.mods) ? asString(m['role']) : null),
+      types: wants(LlmCluster.mods) ? names(m['types']) : const [],
+      nicknames:
+          wants(LlmCluster.nicknames) ? names(m['nicknames']) : const [],
+      requires: wants(LlmCluster.mods) ? asString(m['parentMod']) : null,
       downloads: downloads,
-      image: asString(m['image']),
-      changelogLink: changelogLink,
+      image: wants(LlmCluster.image) ? asString(m['imageUrl']) : null,
+      changelogLink: asString(changelog?['url']),
       changelogEntries: changelogEntries,
-      version: asString(m['version']),
+      version: asString(release?['version']),
       supportLinks: supportLinks,
-      license: asString(m['license']),
-      sourceCode: asString(m['sourceCode']),
-      saveCompatibility: asString(m['saveCompatibility']),
+      license: asString(sourceCode?['license']),
+      sourceCode: asString(sourceCode?['url']),
+      saveCompatibility: asString(adding?['quote']),
       updateNotes: [
-        for (final note in (m['updateNotes'] is List
-            ? m['updateNotes'] as List
+        for (final note in (saves?['updateNotes'] is List
+            ? saves!['updateNotes'] as List
             : const []))
           if (note is Map && asString(note['quote']) != null)
             LlmUpdateNote(
@@ -930,12 +1084,12 @@ class PostExtractor {
               answer: _saveAnswer(asString(note['answer'])),
             ),
       ],
-      removalCompatibility: asString(m['removalCompatibility']),
-      canAdd: _saveAnswer(asString(m['canAdd'])),
-      canRemove: _saveAnswer(asString(m['canRemove'])),
+      removalCompatibility: asString(removing?['quote']),
+      canAdd: _saveAnswer(asString(adding?['answer'])),
+      canRemove: _saveAnswer(asString(removing?['answer'])),
       summary: summary,
-      needs: needs,
-      optionalNeeds: optionalNeeds,
+      needs: names(requirements?['required']),
+      optionalNeeds: names(requirements?['optional']),
       conflicts: conflicts,
       descriptionAnchors: anchors,
       aiUse: aiUse,
@@ -1054,6 +1208,7 @@ class PostExtractor {
     List<Uri> postRepoUrls, {
     required bool truncated,
     required String postTitle,
+    bool dropEmpty = true,
   }) {
     // All the text we showed the model — the thread title, post text (including
     // image alt text), link URLs, and link labels. Facts can sit in the title,
@@ -1068,7 +1223,7 @@ class PostExtractor {
       final c = _checkMod(where, mod, read.combined.links, postUrls, postImages,
           postRepoUrls, corpus, postTexts, authorWords,
           truncated: truncated, postTitle: postTitle);
-      if (!c.isEmpty) checked.add(c);
+      if (!dropEmpty || !c.isEmpty) checked.add(c);
     }
     return checked;
   }
@@ -1237,7 +1392,7 @@ class PostExtractor {
     return _CheckedMod(
       name: mod.name,
       role: mod.role,
-      isTool: mod.isTool,
+      types: mod.types,
       nicknames: _groundNicknames(where, mod.nicknames, authorWords),
       requires: mod.requires,
       downloads: downloads,
@@ -2099,7 +2254,7 @@ class PostExtractor {
       name: g.name,
       role: g.role,
       parentMod: g.requires,
-      types: g.isTool ? const [LlmModType.tool] : const [LlmModType.mod],
+      types: LlmModType.clean(g.types),
       downloads: downloads,
       // Absent when the post uses no other name, which is most posts.
       nicknames: g.nicknames.isEmpty ? null : g.nicknames,
@@ -2160,15 +2315,7 @@ class PostExtractor {
 
     final read = _ReadPosts.of(source);
     final userPrompt = _buildUserPrompt(source, read, ruleCandidates).sent;
-    final request = LlmRequest(
-      systemPrompt:
-          ExtractionPrompt.buildSystemPrompt(includeSummary: generateSummaries),
-      userPrompt: userPrompt,
-      temperature: ExtractionPrompt.temperature,
-      maxTokens: maxTokens ?? ExtractionPrompt.maxTokens,
-      jsonSchema:
-          ExtractionPrompt.buildResponseSchema(includeSummary: generateSummaries),
-    );
+    final request = _requestFor(userPrompt, LlmCluster.all);
 
     // Live call, no saved answers, nothing written to disk.
     String? rawAnswer;
@@ -2178,7 +2325,7 @@ class PostExtractor {
     try {
       response = await _client.complete(request);
       rawAnswer = response.content;
-      answer = _parseAnswer(rawAnswer);
+      answer = _parseAnswer(rawAnswer, LlmCluster.all);
     } catch (e) {
       error = e.toString();
       _log.warning('Test-mode call failed for ${source.label}: $e');
@@ -2222,7 +2369,7 @@ class PostExtractor {
             .map((m) => {
                   'name': m.name,
                   'role': m.role,
-                  if (m.isTool) 'types': [LlmModType.tool],
+                  if (m.types.isNotEmpty) 'types': m.types,
                   if (m.nicknames.isNotEmpty) 'nicknames': m.nicknames,
                   if (m.requires != null) 'parentMod': m.requires,
                   'downloads': m.downloads
@@ -2275,9 +2422,8 @@ class _CheckedMod {
   final String name;
   final String role;
 
-  /// True when this is a program run beside the game (a mod manager, a
-  /// launcher, an editor) rather than something loaded into it.
-  final bool isTool;
+  /// `mod`, `tool` or both, as the model answered.
+  final List<String> types;
 
   /// Other names the author writes for this mod, once found in their words.
   final List<String> nicknames;
@@ -2321,7 +2467,7 @@ class _CheckedMod {
   _CheckedMod({
     required this.name,
     required this.role,
-    this.isTool = false,
+    this.types = const [],
     this.nicknames = const [],
     this.requires,
     required this.downloads,
@@ -2396,3 +2542,47 @@ class _CallSlots {
     }
   }
 }
+
+/// [saved] with the fields of the clusters in [asked] taken from [fresh]. The
+/// two are the same mod: a call that does not ask for every cluster is only
+/// made for a post with one mod, or none.
+LlmMod mergeClusters(LlmMod saved, LlmMod fresh, Set<LlmCluster> asked) {
+  T pick<T>(LlmCluster cluster, T savedValue, T freshValue) =>
+      asked.contains(cluster) ? freshValue : savedValue;
+  final mods = asked.contains(LlmCluster.mods);
+  return LlmMod(
+    name: mods ? fresh.name : saved.name,
+    role: mods ? fresh.role : saved.role,
+    parentMod: mods ? fresh.parentMod : saved.parentMod,
+    types: mods ? fresh.types : saved.types,
+    downloads: mods ? fresh.downloads : saved.downloads,
+    nicknames: pick(LlmCluster.nicknames, saved.nicknames, fresh.nicknames),
+    imageUrl: pick(LlmCluster.image, saved.imageUrl, fresh.imageUrl),
+    release: pick(LlmCluster.release, saved.release, fresh.release),
+    saveCompat: pick(LlmCluster.saveCompat, saved.saveCompat, fresh.saveCompat),
+    requirements:
+        pick(LlmCluster.requirements, saved.requirements, fresh.requirements),
+    conflicts: pick(LlmCluster.conflicts, saved.conflicts, fresh.conflicts),
+    aiUse: pick(LlmCluster.aiUse, saved.aiUse, fresh.aiUse),
+    sourceCode: pick(LlmCluster.sourceCode, saved.sourceCode, fresh.sourceCode),
+    supportLinks:
+        pick(LlmCluster.supportLinks, saved.supportLinks, fresh.supportLinks),
+    description:
+        pick(LlmCluster.description, saved.description, fresh.description),
+  );
+}
+
+/// True when [mod] has nothing worth keeping: no download and no other
+/// extracted info. A name, other names, a picture, a place in the post and
+/// what the author says about AI do not count — they describe a mod, they do
+/// not make an otherwise-empty entry worth keeping. The same rule a full
+/// answer's mods pass through before they are saved.
+bool hasNothingToPublish(LlmMod mod) =>
+    mod.downloads.isEmpty &&
+    (mod.release == null || mod.release!.isEmpty) &&
+    (mod.supportLinks == null || mod.supportLinks!.isEmpty) &&
+    (mod.sourceCode == null || mod.sourceCode!.isEmpty) &&
+    (mod.saveCompat == null || mod.saveCompat!.isEmpty) &&
+    (mod.requirements == null || mod.requirements!.isEmpty) &&
+    (mod.conflicts == null || mod.conflicts!.isEmpty) &&
+    (mod.summary == null || mod.summary!.isEmpty);

@@ -49,13 +49,13 @@ class _FakeLlm implements LlmClient {
         .firstWhere((t) => request.userPrompt.contains('${t.$1} by'));
     return LlmResponse(
       content: jsonEncode({
-        'isMod': true,
+        'isRelease': true,
         'mods': [
           {
             'name': name,
             'role': 'main',
             'downloads': [],
-            'needs': needs,
+            'requirements': {'required': needs},
           },
         ],
       }),
