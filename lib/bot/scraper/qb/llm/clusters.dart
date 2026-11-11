@@ -43,13 +43,24 @@ enum LlmCluster {
   /// post with this cluster out of date is read in full.
   bool get canReadAlone => readAlone.contains(this);
 
-  /// The clusters allowed to be read alone.
-  ///
-  /// `conflicts`: on 25 one-mod posts, three reads alone each differed from a
-  /// full read on one post only, where the read alone found a real conflict
-  /// the full read missed (topic 19830, Nexerelin's random mode). Its live
-  /// tests pass both ways.
-  static const Set<LlmCluster> readAlone = {LlmCluster.conflicts};
+  /// The clusters allowed to be read alone, checked with
+  /// `tool/compare_partial_reads.dart` on the production model (Qwen 3.8
+  /// Flash Next), three reads alone against two full reads of 27 one-mod
+  /// posts:
+  /// - `conflicts`: differed on 2 posts, both better than the full read
+  ///   (topic 19830's real Nexerelin conflict, which the full read missed, and
+  ///   topic 33745 naming the mod rather than its option).
+  /// - `sourceCode`: differed on 1 post, a license the two full reads also
+  ///   disagree on.
+  /// - `supportLinks`: differed on 1 or 2 posts, only in a button's label.
+  /// Their live tests pass both ways. The others came out clearly worse alone:
+  /// `image` picked a different picture on 9 or 10 posts, and `requirements`
+  /// dropped optional mods.
+  static const Set<LlmCluster> readAlone = {
+    LlmCluster.conflicts,
+    LlmCluster.sourceCode,
+    LlmCluster.supportLinks,
+  };
 
   /// The cluster named [id], or null.
   static LlmCluster? byId(String id) {
