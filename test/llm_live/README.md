@@ -43,8 +43,11 @@ them. A cluster may go into `LlmCluster.readAlone` only once its tests pass
 both ways.
 
 `tool/compare_partial_reads.dart` does the same over every saved post: it
-reads each one in full twice, then reads one cluster alone several times, and
-reports how often the answers differ and how long the calls take.
+reads each one in full twice, then reads each named cluster (or `all`) alone
+three times, and reports how often the answers differ and how long the calls
+take. It reads the same `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_TOKEN` as
+these tests. A post whose call failed is named and left out of the count, so
+an overloaded server cannot look like a perfect match.
 
 ## When one fails
 
