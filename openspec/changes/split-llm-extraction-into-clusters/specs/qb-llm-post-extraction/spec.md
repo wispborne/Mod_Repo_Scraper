@@ -67,11 +67,11 @@ The system SHALL, in the call that asks for the `mods` cluster, ask the LLM to p
 - **THEN** the download is kept with that address and an empty link text, after the usual check that the address is in the post
 
 ### Requirement: The LLM output is a list of mods for the thread
-When the feature is enabled, the system SHALL shape a thread's LLM output as a `mods` list, always — one entry for a single-mod thread, and one entry per mod when a thread carries several mods or a main mod with add-ons. Each mod SHALL carry: a `name`; a `role` of `main`, `addon`, `separate`, or `variant`; a `parentMod` naming the mod an add-on needs (else null); a `types` list; its grouped `downloads`; and the mod's other facts in the objects that `llm-answer-format` names (`release`, `saveCompat`, `requirements`, `conflicts`, `aiUse`, `sourceCode`, `supportLinks`, `description`, and `nicknames` and `imageUrl`). A thread that produced no LLM output SHALL have no `llm` field.
+When the feature is enabled, the system SHALL write a thread's LLM output as a `mods` list, always — one entry for a single-mod thread, and one entry per mod when a thread carries several mods or a main mod with add-ons. Each mod SHALL carry: a `name`; a `role` of `main`, `addon`, `separate`, or `variant`; a `parentMod` naming the mod an add-on needs (else null); a `types` list; its grouped `downloads`; and the rest of the mod's extracted info in the objects that `llm-answer-format` names (`release`, `saveCompat`, `requirements`, `conflicts`, `aiUse`, `sourceCode`, `supportLinks`, `description`, and `nicknames` and `imageUrl`). A thread that produced no LLM output SHALL have no `llm` field.
 
 #### Scenario: Single-mod thread
 - **WHEN** a thread describes exactly one mod
-- **THEN** the `mods` list SHALL contain exactly one entry, with `role` `main`, holding that mod's downloads and facts
+- **THEN** the `mods` list SHALL contain exactly one entry, with `role` `main`, holding that mod's downloads and extracted info
 
 #### Scenario: Thread with a main mod and an add-on
 - **WHEN** a thread offers a main mod and a separate optional add-on that needs it
@@ -81,9 +81,9 @@ When the feature is enabled, the system SHALL shape a thread's LLM output as a `
 - **WHEN** a post mentions another mod that is only recommended, linked as a successor, or required but hosted elsewhere (for example a post that links to a successor mod and recommends a separate tool)
 - **THEN** that other mod SHALL NOT be a `mods` entry; only mods actually downloadable from this thread SHALL be listed
 
-#### Scenario: Each mod owns its own facts
+#### Scenario: Each mod owns its own extracted info
 - **WHEN** a thread carries two mods with different versions
-- **THEN** each `mods` entry SHALL carry its own `release.version` and other facts, not a single set shared across the thread
+- **THEN** each `mods` entry SHALL carry its own `release.version` and other extracted info, not a single set shared across the thread
 
 ### Requirement: Each mod may carry its own post image
 The system SHALL allow each mod in the `mods` list an optional `imageUrl` for a picture from the post that clearly belongs to that mod. The value SHALL use the same `ext:<url>` form as the thread's `thumbnailPath`. The system SHALL give the LLM the URL and alt text of the post's images, excluding badges and spinners. It SHALL ask the LLM to pick an image only when one clearly belongs to a specific mod. An `imageUrl` that is not one of the post's images SHALL be dropped. The stored value SHALL be the exact scraped URL, not the model's copy. A mod without a clearly associated image SHALL have no `imageUrl` field. An image alone SHALL NOT be enough to keep an otherwise-empty mod.

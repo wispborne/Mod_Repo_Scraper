@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: LLM results are stored on disk as cache, source of truth, and resume point
-The system SHALL keep one on-disk store keyed by topicId (and by `discord:<thread id>` for a Discord thread) with a fingerprint of the post as sent to the model (the reduced post content and the rule-link hints, without picture descriptions or Discord address signatures) and a schema version, reusing the resolver's cache pattern. Each entry SHALL hold the finished per-post result (the mods with their downloads and facts), so the bundle publisher reads from this store. Each entry SHALL also hold the shared prompt version used to read it. For each cluster that has been read, the entry SHALL hold that cluster's version and the time, model and endpoint of the call that read it. The system SHALL skip the network call for a cluster whose saved versions and fingerprint match. The system SHALL save the store as the run progresses, using one writer that finishes each write before starting the next. After an interruption, the restarted run SHALL call the LLM only for unfinished work. An entry saved under an older schema version that the system knows how to convert SHALL be converted on load and SHALL NOT be skipped.
+The system SHALL keep one on-disk store keyed by topicId (and by `discord:<thread id>` for a Discord thread) with a fingerprint of the post as sent to the model (the reduced post content and the rule-link hints, without picture descriptions or Discord address signatures) and a schema version, reusing the resolver's cache pattern. Each entry SHALL hold the finished per-post result (the mods with their downloads and extracted info), so the bundle publisher reads from this store. Each entry SHALL also hold the shared prompt version used to read it. For each cluster that has been read, the entry SHALL hold that cluster's version and the time, model and endpoint of the call that read it. The system SHALL skip the network call for a cluster whose saved versions and fingerprint match. The system SHALL save the store as the run progresses, using one writer that finishes each write before starting the next. After an interruption, the restarted run SHALL call the LLM only for unfinished work. An entry saved under an older schema version that the system knows how to convert SHALL be converted on load and SHALL NOT be skipped.
 
 #### Scenario: Repeat run uses the store
 - **WHEN** a topic's post content and every prompt version are unchanged since the last run
@@ -25,4 +25,4 @@ The system SHALL keep one on-disk store keyed by topicId (and by `discord:<threa
 
 #### Scenario: An entry in the previous format
 - **WHEN** the store file holds entries saved under the previous schema version
-- **THEN** they are converted and kept, and no entry is dropped for its schema version
+- **THEN** they are converted and kept, no entry is dropped for its schema version, and every cluster of every converted entry is out of date
