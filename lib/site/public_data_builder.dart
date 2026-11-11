@@ -17,7 +17,7 @@ import '../bot/scraper/qb/llm/picture_captioner.dart';
 import '../bot/scraper/qb/models/post_extraction.dart';
 import '../bot/scraper/scraped_mod.dart';
 import '../catalog/discord_posts.dart';
-import '../catalog/fact_choice.dart';
+import '../catalog/extracted_info_choice.dart';
 import '../catalog/listing.dart';
 import '../catalog/mod_catalog.dart';
 import '../catalog/source_post.dart';
@@ -46,7 +46,7 @@ import 'release_state_store.dart';
 import 'requirement_names.dart';
 import 'summary_text.dart';
 
-/// One catalog mod with its forum thread and its facts looked up.
+/// One catalog mod with its forum thread and its extracted info looked up.
 class _JoinedMod {
   final ScrapedMod mod;
   final String id;
@@ -62,12 +62,12 @@ class _JoinedMod {
   /// The name a reader sees. See [PublicDataBuilder._shownNameFor].
   final String shownName;
 
-  /// The mod's facts, put together from the LLM's answers for each of its
-  /// source posts. Null when none of them has one.
-  final LlmMod? facts;
+  /// The mod's extracted info, put together from the LLM's answers for each
+  /// of its source posts. Null when none of them has one.
+  final LlmMod? info;
 
-  /// The answer that supplied each field in [facts], by LLM field name.
-  final Map<String, FactOrigin> factSources;
+  /// The answer that supplied each field in [info], by LLM field name.
+  final Map<String, ExtractedInfoOrigin> extractedInfoSources;
 
   /// The LLM's answer for the mod's Discord thread, when it has one. A
   /// Discord-only mod's add-ons are read off it.
@@ -82,8 +82,8 @@ class _JoinedMod {
     required this.shownName,
     this.topicId,
     this.partOfThreadTitle,
-    this.facts,
-    this.factSources = const {},
+    this.info,
+    this.extractedInfoSources = const {},
     this.discordAnswer,
     this.discordThreadId,
   });
@@ -201,10 +201,10 @@ class PublicSiteData {
   /// which mod it was matched to and how. Written to the viewer's report.
   final Map<String, RequirementNameSeen> requirementNames;
 
-  /// Where each published fact of each mod came from, by mod id and then by
-  /// published field name. Saved for the viewer as `fact-sources.json`; never
+  /// Where each published piece of extracted info of each mod came from, by mod id and then by
+  /// published field name. Saved for the viewer as `extracted-info-sources.json`; never
   /// published.
-  final Map<String, Map<String, FactOrigin>> factSources;
+  final Map<String, Map<String, ExtractedInfoOrigin>> extractedInfoSources;
 
   /// What each mod is, by mod id, as the LLM read it: `mod`, `tool` or both.
   /// A mod the LLM has not read has no entry. `mods.json` leaves out a plain
@@ -221,7 +221,7 @@ class PublicSiteData {
     this.unmatchedNeeds = const {},
     this.requiredMods = const [],
     this.requirementNames = const {},
-    this.factSources = const {},
+    this.extractedInfoSources = const {},
     this.types = const {},
   });
 }
@@ -376,11 +376,11 @@ class PublicDataBuilder {
         : postsRead.putIfAbsent(
             topicId, () => _ReadPost(bundle?.details[topicId]));
 
-    // Every mod's thread and facts first, so the releases — which are filed
+    // Every mod's thread and extracted info first, so the releases — which are filed
     // against a forum topic — can be handed to the right mod.
     final joined = <_JoinedMod>[];
     final takenIds = <String>{};
-    final missingFacts = <String>[];
+    final missingInfo = <String>[];
     for (final catalogMod in mods) {
       final mod = catalogMod.mod;
       final id = catalogMod.id;
@@ -395,13 +395,13 @@ class PublicDataBuilder {
       final topicId = forumPost?.id;
       final thread = topicId == null ? null : threads[topicId];
       final discordPost = catalogMod.discordPost;
-      final chosen = _factsFor(catalogMod, threads, discordAnswers,
-          onMissing: (post) => missingFacts.add('"$id" ($post)'));
-      final facts = chosen?.facts;
+      final chosen = _extractedInfoFor(catalogMod, threads, discordAnswers,
+          onMissing: (post) => missingInfo.add('"$id" ($post)'));
+      final info = chosen?.info;
       joined.add(_JoinedMod(
         mod: mod,
         id: id,
-        shownName: _shownNameFor(mod, facts),
+        shownName: _shownNameFor(mod, info),
         topicId: topicId,
         // A mod the LLM read off a thread that holds others: the thread is not
         // about it, so its page says which thread it came from. A Discord post
@@ -414,8 +414,8 @@ class PublicDataBuilder {
                     _ => null,
                   }
                 : null),
-        facts: facts,
-        factSources: chosen?.sources ?? const {},
+        info: info,
+        extractedInfoSources: chosen?.sources ?? const {},
         discordAnswer: discordPost == null ? null : discordAnswers[discordPost.id],
         discordThreadId: discordPost?.id,
       ));
@@ -425,13 +425,13 @@ class PublicDataBuilder {
     // one of them: both are built from the same saved answers. One missing
     // means the catalog was built from newer answers than the bundle — a run
     // that saved LLM answers and died before publishing the bundle, then a
-    // merge. Those mods go out without the LLM's facts until the bundle is
+    // merge. Those mods go out without the LLM's extracted info until the bundle is
     // rebuilt, so it is said rather than left to be noticed on the site.
-    if (missingFacts.isNotEmpty) {
-      _log.warning('${missingFacts.length} mods name an LLM answer the bundle '
-          "does not have, so their pages are built without the LLM's facts "
+    if (missingInfo.isNotEmpty) {
+      _log.warning('${missingInfo.length} mods name an LLM answer the bundle '
+          "does not have, so their pages are built without the LLM's extracted info "
           '(downloads, version, save notes): '
-          '${missingFacts.take(5).join(', ')}${missingFacts.length > 5 ? ' and more' : ''}. '
+          '${missingInfo.take(5).join(', ')}${missingInfo.length > 5 ? ' and more' : ''}. '
           'The catalog was built from newer LLM answers than the bundle; '
           'rebuilding the bundle puts it right.');
     }
@@ -448,7 +448,7 @@ class PublicDataBuilder {
 
     final listRecords = <PublicMod>[];
     final details = <String, PublicModDetail>{};
-    final factSources = <String, Map<String, FactOrigin>>{};
+    final extractedInfoSources = <String, Map<String, ExtractedInfoOrigin>>{};
     final types = <String, List<String>>{};
 
     for (final entry in joined) {
@@ -465,7 +465,7 @@ class PublicDataBuilder {
 
       // Already read, if anything else on this thread has asked for it.
       final post = postsOf(topicId);
-      final chosen = entry.facts;
+      final chosen = entry.info;
       if (chosen?.types case final read?) types[id] = read;
       final ownSection = _sectionAbout(chosen, post);
       // A Discord-only mod's add-ons are on its Discord thread's answer.
@@ -512,7 +512,7 @@ class PublicDataBuilder {
         addonSource: addonSource,
         requirements: requirements,
       );
-      factSources[id] = _factOriginsFor(
+      extractedInfoSources[id] = _factOriginsFor(
         entry: entry,
         record: record,
         detail: details[id]!,
@@ -563,7 +563,7 @@ class PublicDataBuilder {
       unmatchedNeeds: Map.of(requirements.unmatched),
       requiredMods: _requiredMods(joined, listRecords),
       requirementNames: Map.of(requirements.seen),
-      factSources: factSources,
+      extractedInfoSources: extractedInfoSources,
       types: types,
     );
   }
@@ -572,8 +572,8 @@ class PublicDataBuilder {
   static RequiredModNames _namesOf(_JoinedMod entry) => RequiredModNames(
         id: entry.id,
         shownName: entry.shownName,
-        names: [entry.mod.name, if (entry.facts?.name case final name?) name],
-        nicknames: entry.facts?.nicknames ?? const [],
+        names: [entry.mod.name, if (entry.info?.name case final name?) name],
+        nicknames: entry.info?.nicknames ?? const [],
       );
 
   /// The mods other mods need. See [PublicSiteData.requiredMods].
@@ -658,16 +658,16 @@ class PublicDataBuilder {
     return forumPosts.firstWhere((post) => post.id == linked, orElse: () => forumPosts.first);
   }
 
-  /// The mod's facts: the LLM's answer for each of its source posts, looked up
+  /// The mod's extracted info: the LLM's answer for each of its source posts, looked up
   /// by the post's id and the LLM's name for the mod, and put together by
-  /// [chooseFacts] — the forum's answer first, Discord's filling its gaps.
-  static ChosenFacts? _factsFor(
+  /// [chooseExtractedInfo] — the forum's answer first, Discord's filling its gaps.
+  static ChosenExtractedInfo? _extractedInfoFor(
     CatalogMod catalogMod,
     Map<String, QbModSummary> threads,
     Map<String, DiscordThreadAnswer> discordAnswers, {
     void Function(String post)? onMissing,
   }) {
-    final sources = <FactSource>[];
+    final sources = <ExtractedInfoSource>[];
     for (final post in catalogMod.sourcePosts) {
       final name = post.llmModName;
       if (name == null) continue;
@@ -676,7 +676,7 @@ class PublicDataBuilder {
           final thread = threads[post.id];
           final llmMod = _named(thread?.llm?.mods, name);
           if (llmMod != null) {
-            sources.add(FactSource(llmMod, SourceKind.forum,
+            sources.add(ExtractedInfoSource(llmMod, SourceKind.forum,
                 postedAt: parseForumDate(thread?.lastPostDate), ref: post.ref));
           } else {
             onMissing?.call(post.ref.key);
@@ -684,7 +684,7 @@ class PublicDataBuilder {
         case SourceKind.discord:
           final llmMod = _named(discordAnswers[post.id]?.mods, name);
           if (llmMod != null) {
-            sources.add(FactSource(llmMod, SourceKind.discord, ref: post.ref));
+            sources.add(ExtractedInfoSource(llmMod, SourceKind.discord, ref: post.ref));
           } else {
             onMissing?.call(post.ref.key);
           }
@@ -692,16 +692,16 @@ class PublicDataBuilder {
           break;
       }
     }
-    return chooseFactsWithSources(sources);
+    return chooseExtractedInfoWithSources(sources);
   }
 
   /// Where each published field of one mod came from, by published field name
   /// (`modVersion`, `license`, `description`…). The LLM's fields take their
-  /// source from [chooseFactsWithSources]; the rest follow the same choices
+  /// source from [chooseExtractedInfoWithSources]; the rest follow the same choices
   /// [_listRecord] and [_detailRecord] make. A field with nothing published
   /// has no entry. Fields not listed here (the gallery, the dates, the
   /// same-name mods) have no source recorded.
-  Map<String, FactOrigin> _factOriginsFor({
+  Map<String, ExtractedInfoOrigin> _factOriginsFor({
     required _JoinedMod entry,
     required PublicMod record,
     required PublicModDetail detail,
@@ -712,20 +712,20 @@ class PublicDataBuilder {
     required QbModSummary? addonSource,
   }) {
     final mod = entry.mod;
-    final chosen = entry.facts;
-    final llm = entry.factSources;
-    final out = <String, FactOrigin>{};
+    final chosen = entry.info;
+    final llm = entry.extractedInfoSources;
+    final out = <String, ExtractedInfoOrigin>{};
     final forum = entry.topicId == null
         ? null
-        : FactOrigin.post(SourcePostRef(kind: SourceKind.forum, id: entry.topicId!));
+        : ExtractedInfoOrigin.post(SourcePostRef(kind: SourceKind.forum, id: entry.topicId!));
     final discordThread = _discordThreadIdIn(record.discordUrl) ?? entry.discordThreadId;
     final discord = discordThread == null
         ? null
-        : FactOrigin.post(SourcePostRef(kind: SourceKind.discord, id: discordThread));
+        : ExtractedInfoOrigin.post(SourcePostRef(kind: SourceKind.discord, id: discordThread));
     // The post the mod was read from: its forum topic, else its Discord thread.
     final ownPost = forum ?? discord;
 
-    void put(String field, FactOrigin? origin, bool published) {
+    void put(String field, ExtractedInfoOrigin? origin, bool published) {
       if (origin != null && published) out[field] = origin;
     }
 
@@ -737,22 +737,22 @@ class PublicDataBuilder {
           _ => true,
         };
 
-    put('name', FactOrigin.merged, has(record.name));
+    put('name', ExtractedInfoOrigin.merged, has(record.name));
     final shownByLlm = chosen != null &&
         chosen.name.trim().isNotEmpty &&
         modNamesMatch(chosen.name.trim(), mod.name) &&
         displayName(chosen.name.trim()).isNotEmpty;
-    put('displayName', shownByLlm ? llm['name'] : FactOrigin.merged, has(record.displayName));
-    put('authors', FactOrigin.merged, has(record.authors));
-    put('categories', FactOrigin.merged, has(record.categories));
-    put('rawCategories', FactOrigin.merged, has(detail.rawCategories));
-    put('forumUrl', FactOrigin.merged, has(record.forumUrl));
-    put('discordUrl', FactOrigin.merged, has(record.discordUrl));
-    put('nexusUrl', FactOrigin.merged, has(record.nexusUrl));
+    put('displayName', shownByLlm ? llm['name'] : ExtractedInfoOrigin.merged, has(record.displayName));
+    put('authors', ExtractedInfoOrigin.merged, has(record.authors));
+    put('categories', ExtractedInfoOrigin.merged, has(record.categories));
+    put('rawCategories', ExtractedInfoOrigin.merged, has(detail.rawCategories));
+    put('forumUrl', ExtractedInfoOrigin.merged, has(record.forumUrl));
+    put('discordUrl', ExtractedInfoOrigin.merged, has(record.discordUrl));
+    put('nexusUrl', ExtractedInfoOrigin.merged, has(record.nexusUrl));
 
     final gameFromMerge = _namesAVersion(mod.gameVersionReq) && has(mod.gameVersionReq);
-    put('gameVersion', gameFromMerge ? FactOrigin.merged : forum, has(record.gameVersion));
-    put('modVersion', has(chosen?.version) ? llm['release.version'] : FactOrigin.merged, has(record.modVersion));
+    put('gameVersion', gameFromMerge ? ExtractedInfoOrigin.merged : forum, has(record.gameVersion));
+    put('modVersion', has(chosen?.version) ? llm['release.version'] : ExtractedInfoOrigin.merged, has(record.modVersion));
 
     // The picture: the LLM's pick, the announcement's (the merge), or one of
     // the forum post's own (a rated or first screenshot, or the avatar).
@@ -764,18 +764,18 @@ class PublicDataBuilder {
         : shown == stripExternalPrefix(chosen?.imageUrl)
             ? llm['imageUrl']
             : shown == announced
-                ? FactOrigin.merged
+                ? ExtractedInfoOrigin.merged
                 : forum;
     put('imageUrl', picture, has(shown));
-    put('announcementImageUrl', FactOrigin.merged, has(record.announcementImageUrl));
+    put('announcementImageUrl', ExtractedInfoOrigin.merged, has(record.announcementImageUrl));
 
     // The summary under the name, in the order _listRecord tries them.
     final section = llm['description'] ?? forum;
-    final FactOrigin? summary;
+    final ExtractedInfoOrigin? summary;
     if (summaryOfExcerpt(plainWordsOf(ownSection)) != null) {
       summary = section;
     } else if (usableSummary(mod.summary) != null) {
-      summary = FactOrigin.merged;
+      summary = ExtractedInfoOrigin.merged;
     } else if (summaryOfDiscordPost(discordPosts.firstTextFor(record.discordUrl)) != null) {
       summary = discord;
     } else {
@@ -784,19 +784,19 @@ class PublicDataBuilder {
     put('summary', summary, has(record.summary));
     put('aiSummary', llm['description.summary'], has(record.aiSummary));
 
-    final FactOrigin? description = detail.descriptionIsForumPost
+    final ExtractedInfoOrigin? description = detail.descriptionIsForumPost
         ? (_isSharedThread(thread) ? section : forum)
         : detail.descriptionIsGenerated
             ? llm['description.summary']
-            : FactOrigin.merged;
+            : ExtractedInfoOrigin.merged;
     put('description', description, has(detail.description));
     put('aiDescription', llm['description.summary'], has(detail.aiDescription));
 
-    final FactOrigin downloads = (chosen?.downloads.isNotEmpty ?? false)
-        ? (llm['downloads'] ?? FactOrigin.merged)
+    final ExtractedInfoOrigin downloads = (chosen?.downloads.isNotEmpty ?? false)
+        ? (llm['downloads'] ?? ExtractedInfoOrigin.merged)
         : threadDownloads.isNotEmpty
-            ? FactOrigin.rules
-            : FactOrigin.merged;
+            ? ExtractedInfoOrigin.rules
+            : ExtractedInfoOrigin.merged;
     put('downloads', downloads, has(detail.downloads));
     put('bestDownload', downloads, has(record.bestDownload));
 
@@ -819,8 +819,8 @@ class PublicDataBuilder {
 
     final addonsFrom = thread != null ? forum : (addonSource != null ? discord : null);
     put('addons', addonsFrom, has(detail.addons));
-    put('releases', FactOrigin.rules, has(detail.releases));
-    put('lastReleaseDate', FactOrigin.rules, has(record.lastReleaseDate));
+    put('releases', ExtractedInfoOrigin.rules, has(detail.releases));
+    put('lastReleaseDate', ExtractedInfoOrigin.rules, has(record.lastReleaseDate));
     put('partOfThreadTitle', ownPost, has(record.partOfThreadTitle));
     put('threadLastPostOn', forum, has(record.threadLastPostOn));
     return out;
@@ -948,11 +948,11 @@ class PublicDataBuilder {
     for (final release in threadReleases) {
       final owner = modsByTopic['${release.topicId}'];
       if (owner == null) continue;
-      final facts = owner.facts;
+      final info = owner.info;
       final currentVersion =
-          _firstNonEmpty([facts?.version, owner.mod.modVersion]);
+          _firstNonEmpty([info?.version, owner.mod.modVersion]);
       final note = updateNoteFor(
-        facts?.saveCompat?.updateNotes,
+        info?.saveCompat?.updateNotes,
         version: release.newVersion,
         isCurrent: sameVersion(release.newVersion, currentVersion),
       );

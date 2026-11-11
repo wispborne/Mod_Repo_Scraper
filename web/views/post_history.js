@@ -116,11 +116,11 @@ function historyEndsHere(history) {
   ]);
 }
 
-/// A link to What changed on the Facts tab, searched for the topic's title
+/// A link to What changed on the Extracted info tab, searched for the topic's title
 /// with the topic's row already open.
 function compareLink({ b, title, topicId }, text) {
   return el('a', {
-    href: buildHash(['changes'], { tab: 'facts', b, q: title, open: `topic:${topicId}` }),
+    href: buildHash(['changes'], { tab: 'info', b, q: title, open: `topic:${topicId}` }),
     text,
   });
 }

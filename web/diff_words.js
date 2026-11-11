@@ -2,7 +2,7 @@
 // that changed inside two values, and which words changed between two texts.
 // No DOM here, so Node can test it (test/web/diff_words_test.mjs).
 
-/// Plain names for the catalog's own field names. The Facts tab's fields
+/// Plain names for the catalog's own field names. The Extracted info tab's fields
 /// already arrive in plain words and pass through unchanged.
 const FIELD_LABELS = {
   authorsList: 'authors',

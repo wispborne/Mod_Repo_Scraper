@@ -112,7 +112,7 @@ void main() {
       );
 
   /// What the catalog makes of merged mods on threads of one mod each: the
-  /// mod's own id, and a forum link naming the LLM mod its facts are read
+  /// mod's own id, and a forum link naming the LLM mod its extracted info is read
   /// from — the one with its name, else the thread's only main mod, else its
   /// only mod. The listing step's own rules are tested in
   /// `test/catalog/source_post_listings_test.dart`; these tests are about what
@@ -561,7 +561,7 @@ void main() {
     });
 
     test('is not shown where it is a different name from the title', () {
-      // The thread's one main mod, so its facts are this mod's, but "Red" is
+      // The thread's one main mod, so its extracted info is this mod's, but "Red" is
       // not a tidier spelling of "Red - the Oculian Armada".
       final mod = builtWith('Red - the Oculian Armada (0.10.2-RC4) Mod', [
         LlmMod(name: 'Red', role: LlmModRole.main),
@@ -1992,7 +1992,7 @@ void main() {
       expect(tithes.discordUrl, contains('/101/'));
     });
 
-    test("every mod on the thread gets its own facts, not a sibling's", () async {
+    test("every mod on the thread gets its own extracted info, not a sibling's", () async {
       final data = await buildHartleys();
       String? downloadOf(String name) =>
           data.list.mods.singleWhere((m) => m.name.startsWith(name)).bestDownload?.url;
@@ -2295,7 +2295,7 @@ void main() {
       );
 
       // One main mod on a post is the mod the post is about, whatever either
-      // is called. The rules' name stays; the LLM's facts come with it.
+      // is called. The rules' name stays; the LLM's extracted info comes with it.
       final forks = data.list.mods.singleWhere((m) => m.forumUrl?.contains('topic=35651') ?? false);
       expect(forks.name, "Computica's Faction Forks");
       expect(forks.partOfThreadTitle, isNull, reason: 'a thread holding one mod is not a shared thread');

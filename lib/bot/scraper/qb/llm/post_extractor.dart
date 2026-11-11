@@ -1211,7 +1211,7 @@ class PostExtractor {
     bool dropEmpty = true,
   }) {
     // All the text we showed the model — the thread title, post text (including
-    // image alt text), link URLs, and link labels. Facts can sit in the title,
+    // image alt text), link URLs, and link labels. Extracted info can sit in the title,
     // a badge, or a link. Version numbers in particular often live only in the
     // thread title (e.g. "My Mod v1.2.3").
     final corpus = _fullPostText(read.combined, postTitle);

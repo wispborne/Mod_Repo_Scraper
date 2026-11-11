@@ -86,8 +86,8 @@ class CatalogCollection {
 /// `mod-catalog.json`: every mod with its permanent id and source posts, and the
 /// Collections that keep an old address.
 ///
-/// It holds none of the facts the details file holds. A reader finds a mod's
-/// facts in `mod-catalog-details.json` through its source posts — the forum
+/// It holds none of the extracted info the details file holds. A reader finds
+/// a mod's extracted info in `mod-catalog-details.json` through its source posts — the forum
 /// topic id or Discord thread id, and the LLM's name for the mod — without
 /// matching names.
 class ModCatalog {

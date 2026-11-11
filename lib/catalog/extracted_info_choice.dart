@@ -3,7 +3,7 @@ import '../site/version_compare.dart';
 import 'source_post.dart';
 
 /// One LLM answer about a mod, and the post it was read from.
-class FactSource {
+class ExtractedInfoSource {
   final LlmMod mod;
   final SourceKind kind;
 
@@ -12,52 +12,52 @@ class FactSource {
   final DateTime? postedAt;
 
   /// Which post this answer was read from, and the LLM's name for the mod on
-  /// it. Only used to say where each chosen fact came from; null gives a
+  /// it. Only used to say where each piece of chosen info came from; null gives a
   /// source with the kind and nothing else.
   final SourcePostRef? ref;
 
-  const FactSource(this.mod, this.kind, {this.postedAt, this.ref});
+  const ExtractedInfoSource(this.mod, this.kind, {this.postedAt, this.ref});
 
   SourcePostRef get _ref => ref ?? SourcePostRef(kind: kind, id: '', llmModName: mod.name);
 }
 
-/// Where one published fact came from.
+/// Where one published piece of extracted info came from.
 ///
-/// - [FactOrigin.post]: one source post supplied it. With an LLM name, it is
+/// - [ExtractedInfoOrigin.post]: one source post supplied it. With an LLM name, it is
 ///   that LLM answer; without one, the post itself (its title, its words, its
 ///   pictures).
-/// - [FactOrigin.rules]: the rules worked it out (the download rules, the
+/// - [ExtractedInfoOrigin.rules]: the rules worked it out (the download rules, the
 ///   release detector).
-/// - [FactOrigin.merged]: the merge made it, from the merged mod record, or it
+/// - [ExtractedInfoOrigin.merged]: the merge made it, from the merged mod record, or it
 ///   was put together from several answers, which are then in [from].
-class FactOrigin {
-  /// The post, for a fact one post supplied.
+class ExtractedInfoOrigin {
+  /// The post, for a piece one post supplied.
   final SourcePostRef? post;
 
-  /// `rules` or `merged`, for a fact no one post supplied.
+  /// `rules` or `merged`, for a piece no one post supplied.
   final String? word;
 
-  /// The posts a merged fact was put together from. Empty when the merge made
+  /// The posts a merged piece was put together from. Empty when the merge made
   /// it from the merged mod record.
   final List<SourcePostRef> from;
 
-  const FactOrigin._({this.post, this.word, this.from = const []});
+  const ExtractedInfoOrigin._({this.post, this.word, this.from = const []});
 
-  const FactOrigin.post(SourcePostRef this.post)
+  const ExtractedInfoOrigin.post(SourcePostRef this.post)
       : word = null,
         from = const [];
 
-  static const FactOrigin rules = FactOrigin._(word: 'rules');
-  static const FactOrigin merged = FactOrigin._(word: 'merged');
+  static const ExtractedInfoOrigin rules = ExtractedInfoOrigin._(word: 'rules');
+  static const ExtractedInfoOrigin merged = ExtractedInfoOrigin._(word: 'merged');
 
   /// Combines several answers. A single answer uses its post as the source.
-  factory FactOrigin.several(List<SourcePostRef> posts) =>
-      posts.length == 1 ? FactOrigin.post(posts.single) : FactOrigin._(word: 'merged', from: List.unmodifiable(posts));
+  factory ExtractedInfoOrigin.several(List<SourcePostRef> posts) =>
+      posts.length == 1 ? ExtractedInfoOrigin.post(posts.single) : ExtractedInfoOrigin._(word: 'merged', from: List.unmodifiable(posts));
 
   /// `{kind, id, llmName}` for a post, otherwise the word `rules` or `merged`.
   Object toJson() => post == null ? word! : refToJson(post!);
 
-  /// The posts behind a merged fact, or null when there are none to name.
+  /// The posts behind a merged piece, or null when there are none to name.
   List<Map<String, String>>? fromJson() => from.isEmpty ? null : [for (final ref in from) refToJson(ref)];
 
   static Map<String, String> refToJson(SourcePostRef ref) => {
@@ -68,7 +68,7 @@ class FactOrigin {
 
   /// Reads what [toJson] wrote, with [from] from [fromJson]. Null when the
   /// value is not one of those shapes.
-  static FactOrigin? read(Object? value, [Object? from]) {
+  static ExtractedInfoOrigin? read(Object? value, [Object? from]) {
     SourcePostRef? refOf(Object? map) {
       if (map is! Map) return null;
       final kind = SourceKind.values.where((k) => k.name == map['kind']).firstOrNull;
@@ -84,15 +84,15 @@ class FactOrigin {
         for (final item in from is List ? from : const [])
           if (refOf(item) case final ref?) ref,
       ];
-      return posts.isEmpty ? merged : FactOrigin._(word: 'merged', from: posts);
+      return posts.isEmpty ? merged : ExtractedInfoOrigin._(word: 'merged', from: posts);
     }
     final ref = refOf(value);
-    return ref == null ? null : FactOrigin.post(ref);
+    return ref == null ? null : ExtractedInfoOrigin.post(ref);
   }
 
   @override
   bool operator ==(Object other) =>
-      other is FactOrigin &&
+      other is ExtractedInfoOrigin &&
       other.word == word &&
       other.post?.key == post?.key &&
       other.from.map((r) => r.key).join('|') == from.map((r) => r.key).join('|');
@@ -104,19 +104,19 @@ class FactOrigin {
   String toString() => post?.key ?? (from.isEmpty ? word! : '$word(${from.map((r) => r.key).join(', ')})');
 }
 
-/// The chosen facts and where each one came from.
-class ChosenFacts {
-  final LlmMod facts;
+/// The chosen extracted info and where each piece came from.
+class ChosenExtractedInfo {
+  final LlmMod info;
 
   /// By the field's name in the answer format, with a dot between an object
   /// and its field (`name`, `downloads`, `release.version`,
   /// `sourceCode.license`…). A field no answer filled has no entry.
-  final Map<String, FactOrigin> sources;
+  final Map<String, ExtractedInfoOrigin> sources;
 
-  const ChosenFacts(this.facts, this.sources);
+  const ChosenExtractedInfo(this.info, this.sources);
 }
 
-/// One mod's facts, put together from every LLM answer about it.
+/// One mod's extracted info, put together from every LLM answer about it.
 ///
 /// A forum post is usually the author's whole write-up; a Discord announcement
 /// is usually a few lines. So each field is taken from the forum answer, and a
@@ -134,17 +134,17 @@ class ChosenFacts {
 /// another.
 ///
 /// Null when there are no answers at all.
-LlmMod? chooseFacts(List<FactSource> sources) => chooseFactsWithSources(sources)?.facts;
+LlmMod? chooseExtractedInfo(List<ExtractedInfoSource> sources) => chooseExtractedInfoWithSources(sources)?.info;
 
-/// [chooseFacts], plus the answer that supplied each field. Sources are
-/// recorded as facts are chosen, so the two cannot disagree.
-ChosenFacts? chooseFactsWithSources(List<FactSource> sources) {
+/// [chooseExtractedInfo], plus the answer that supplied each field. Sources are
+/// recorded as the info is chosen, so the two cannot disagree.
+ChosenExtractedInfo? chooseExtractedInfoWithSources(List<ExtractedInfoSource> sources) {
   if (sources.isEmpty) return null;
   final ordered = [...sources]..sort(_preferred);
   final first = ordered.first.mod;
-  final origins = <String, FactOrigin>{};
+  final origins = <String, ExtractedInfoOrigin>{};
 
-  FactOrigin originOf(FactSource source) => FactOrigin.post(source._ref);
+  ExtractedInfoOrigin originOf(ExtractedInfoSource source) => ExtractedInfoOrigin.post(source._ref);
 
   T? firstOf<T>(String field, T? Function(LlmMod m) read, bool Function(T value) isSet) {
     for (final s in ordered) {
@@ -216,7 +216,7 @@ ChosenFacts? chooseFactsWithSources(List<FactSource> sources) {
     }
     if (added) nicknameSources.add(s._ref);
   }
-  if (nicknameSources.isNotEmpty) origins['nicknames'] = FactOrigin.several(nicknameSources);
+  if (nicknameSources.isNotEmpty) origins['nicknames'] = ExtractedInfoOrigin.several(nicknameSources);
 
   final firstSource = ordered.first;
   origins['name'] = originOf(firstSource);
@@ -251,7 +251,7 @@ ChosenFacts? chooseFactsWithSources(List<FactSource> sources) {
   // none says anything is the mod "not stated" rather than not read yet.
   final aiUse = firstOf('aiUse', (m) => m.aiUse, (a) => a.isStated) ?? firstOf('aiUse', (m) => m.aiUse, (_) => true);
 
-  final facts = LlmMod(
+  final info = LlmMod(
     name: first.name,
     role: first.role,
     parentMod: parentFrom?.mod.parentMod ?? first.parentMod,
@@ -268,11 +268,11 @@ ChosenFacts? chooseFactsWithSources(List<FactSource> sources) {
     supportLinks: firstOf('supportLinks', (m) => m.supportLinks, listed),
     description: description.isEmpty ? null : description,
   );
-  return ChosenFacts(facts, Map.unmodifiable(origins));
+  return ChosenExtractedInfo(info, Map.unmodifiable(origins));
 }
 
 /// Forum before Discord before Nexus; within one kind, the newer post first.
-int _preferred(FactSource a, FactSource b) {
+int _preferred(ExtractedInfoSource a, ExtractedInfoSource b) {
   final byKind = a.kind.index.compareTo(b.kind.index);
   if (byKind != 0) return byKind;
   final left = a.postedAt;

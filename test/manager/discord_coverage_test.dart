@@ -243,7 +243,7 @@ void main() {
     expect(details, isNot(contains('cdn.discordapp.com/attachments/902')));
     final thread = ((jsonDecode(details) as Map)['discordThreads'] as List).single as Map;
     final mod = (thread['mods'] as List).single as Map;
-    expect(mod['name'], 'Fresh Mod', reason: 'the mod and its other facts still go out');
+    expect(mod['name'], 'Fresh Mod', reason: 'the mod and its other extracted info still go out');
     expect(mod['downloads'] ?? const [], isEmpty,
         reason: "the mod's Discord link is how the reader gets the file");
   });

@@ -18,7 +18,7 @@ enum ListingOrigin { rules, llm, rulesAndLlm }
 /// [mod] is the same [ScrapedMod] the merge has always read, so its grouping,
 /// name matching and tidying are unchanged. [ref] says which post the listing
 /// came from, and — for a listing the LLM found or joined — which of the LLM's
-/// mods it is, so a reader can look its facts up without matching names.
+/// mods it is, so a reader can look its extracted info up without matching names.
 @MappableClass(ignoreNull: true)
 class Listing with ListingMappable {
   final ScrapedMod mod;

@@ -34,13 +34,13 @@ test('found-by words', () => {
 });
 
 test('a fact\'s source names the post and the LLM answer, the rules, or several posts', () => {
-  assert.deepEqual(words.factSource({ kind: 'discord', id: '1', llmName: 'Nexerelin' }), {
+  assert.deepEqual(words.infoSource({ kind: 'discord', id: '1', llmName: 'Nexerelin' }), {
     text: 'Discord thread 1', href: '#/posts/discord/1', llmName: 'Nexerelin',
   });
-  assert.equal(words.factSource({ kind: 'forum', id: '9175', title: 'Nexerelin v0.12' }).text, 'Nexerelin v0.12');
-  assert.equal(words.factSource('rules').text, 'The rules');
-  assert.equal(words.factSource({ kind: 'merged' }).text, 'Several posts, combined');
-  assert.equal(words.factSource(null), null);
+  assert.equal(words.infoSource({ kind: 'forum', id: '9175', title: 'Nexerelin v0.12' }).text, 'Nexerelin v0.12');
+  assert.equal(words.infoSource('rules').text, 'The rules');
+  assert.equal(words.infoSource({ kind: 'merged' }).text, 'Several posts, combined');
+  assert.equal(words.infoSource(null), null);
 });
 
 test('field names read as words, known ones as the site says them', () => {

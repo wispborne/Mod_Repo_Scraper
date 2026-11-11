@@ -1191,7 +1191,7 @@ class ScraperService implements JobRunner {
       await checker.check(detail,
           createdDate: summary.createdDate,
           sourceCodeFound: sourceCodeFoundIn(extraction),
-          aiDisclaimer: aiDisclaimerFromFacts(extraction));
+          aiDisclaimer: aiDisclaimerFromExtractedInfo(extraction));
       reporter.progress(seen, index.length,
           item: detail.title, llmCalls: extractor.liveCallCount);
     });

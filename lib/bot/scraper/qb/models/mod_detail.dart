@@ -20,7 +20,7 @@ class QbModDetail with QbModDetailMappable {
 
   /// The rest of the author's opening run: the posts directly after the first
   /// one that are by the same person. Some authors keep the thread's downloads
-  /// in a second post of their own, so these are read for downloads and facts
+  /// in a second post of their own, so these are read for downloads and extracted info
   /// the same way the first post is. The first post is not in here — it stays
   /// in the fields above, which is what every reader of a detail already uses.
   final List<QbForumPost> extraPosts;
@@ -48,7 +48,7 @@ class QbModDetail with QbModDetailMappable {
   }) : scrapedAt = scrapedAt ?? DateTime.now().toUtc();
 
   /// The first post and the author's follow-ups, in the order they were
-  /// posted. Anything hunting for a download, a name or a fact reads this
+  /// posted. Anything hunting for a download, a name or other extracted info reads this
   /// rather than [contentHtml] alone.
   List<QbForumPost> get openingPosts => [
         QbForumPost(

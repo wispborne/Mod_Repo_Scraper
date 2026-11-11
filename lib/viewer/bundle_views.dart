@@ -19,7 +19,7 @@ final List<ComparedField> bundleFields = [
   const ComparedField('imageCount', label: 'images'),
   const ComparedField('links', itemsOf: _linkItems),
   const ComparedField('downloads', itemsOf: _downloadItems),
-  const ComparedField('llm', label: 'LLM facts', itemsOf: _llmItems),
+  const ComparedField('llm', label: 'LLM extracted info', itemsOf: _llmItems),
   const ComparedField('extraPosts',
       label: 'the author\'s other posts', itemsOf: _extraPostItems),
 ];
@@ -30,7 +30,7 @@ final List<ComparedField> bundleFields = [
 final List<ComparedField> discordThreadFields = [
   const ComparedField('name', label: 'thread name'),
   const ComparedField('url', label: 'thread address'),
-  const ComparedField('llm', label: 'LLM facts', itemsOf: _llmItems),
+  const ComparedField('llm', label: 'LLM extracted info', itemsOf: _llmItems),
 ];
 
 /// One mod index line as a reader would name it: "Name by Author [0.98a] in Faction Mods".

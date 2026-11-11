@@ -48,7 +48,7 @@ test('addresses from the old viewer open their new pages', () => {
   assert.equal(movedAddress('#/bundle/18011'), '#/posts/topic/18011');
   assert.equal(movedAddress('#/topics/18011/history'), '#/posts/topic/18011/history');
   assert.equal(movedAddress('#/bundle/18011/history'), '#/posts/topic/18011/history');
-  assert.equal(movedAddress('#/bundle/changes?a=x&b=working'), '#/changes?tab=facts&a=x&b=working');
+  assert.equal(movedAddress('#/bundle/changes?a=x&b=working'), '#/changes?tab=info&a=x&b=working');
   assert.equal(movedAddress('#/merge/changes?a=x&b=y'), '#/changes?tab=mods&a=x&b=y');
   assert.equal(movedAddress('#/discord/1355071745366822950'), '#/posts/discord/1355071745366822950');
   assert.equal(movedAddress('#/modrepo?q=nex'), '#/mods?q=nex');

@@ -1,20 +1,22 @@
 // Which two saved runs the What changed page compares. No DOM here, so Node
 // can test it (test/web/change_sides_test.mjs).
 //
-// The Mods tab compares catalog snapshots (`/api/merge/runs`) and the Facts
-// tab mod details snapshots (`/api/bundle/runs`). Most runs save both under
+// The Mods tab compares catalog snapshots (`/api/merge/runs`) and the
+// Extracted info tab mod details snapshots (`/api/bundle/runs`). Most runs save both under
 // the same run id, but not all, so a run picked on one tab may have nothing
 // to show on the other.
 
 /// The data on disk right now. It can only be the newer side, and only on the
-/// Facts tab: a merge writes nothing until it finishes.
+/// Extracted info tab: a merge writes nothing until it finishes.
 export const WORKING = 'working';
 
-export const TABS = ['mods', 'facts'];
+export const TABS = ['mods', 'info'];
 
-/// The tab named in the address, or the Facts tab.
+/// The tab named in the address, or the Extracted info tab. An address
+/// from before the tab was renamed says `facts`.
 export function tabFrom(text) {
-  return TABS.includes(text) ? text : 'facts';
+  if (text === 'facts') return 'info';
+  return TABS.includes(text) ? text : 'info';
 }
 
 const timeOf = (run) => {

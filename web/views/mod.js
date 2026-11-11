@@ -1,5 +1,5 @@
 // One mod (#/mods/<id>), from `GET /api/mods/<id>`: the header, what
-// Starmodder shows, where each fact came from, the source posts, the history
+// Starmodder shows, where each piece of extracted info came from, the source posts, the history
 // and the raw data. A Collection's id draws the Collection page; an old id
 // draws the mod it leads to with a note; a taken-down or unknown id says so.
 // While the manager is on, the toolbar has the per-post jobs for all the
@@ -25,7 +25,7 @@ import {
 } from '../diff_parts.js';
 import {
   starmodderPage, starmodderFile, modHref, webAddress, shortAddress, postHref, postKindWords, postFallbackName, postJobKeys,
-  foundByWords, joinedByWords, factSource, fieldName, shortValue, saveAnswerWords, distinctNames,
+  foundByWords, joinedByWords, infoSource, fieldName, shortValue, saveAnswerWords, distinctNames,
   sameAuthorLabel, matchLabel, matchCorrection,
 } from '../mod_words.js';
 
@@ -200,7 +200,7 @@ function modPage(ctx) {
       section('What Starmodder shows', null, site ? siteFields(ctx, site) : [
         emptyLine('Starmodder has no file for this mod. Run Rebuild from saved to build the website.'),
       ]),
-      factsSection(answer.facts, answer.factsStatus),
+      extractedInfoSection(answer.extractedInfo, answer.extractedInfoStatus),
       postsSection(answer.sourcePosts || (answer.catalog && answer.catalog.sourcePosts) || []),
       historySlot,
     ]),
@@ -640,27 +640,27 @@ function pickerMods(ctx) {
   return ctx.pickerMods;
 }
 
-// --- Where each fact came from ---
+// --- Where each piece of extracted info came from ---
 
-function factsSection(facts, factsStatus) {
-  const entries = Object.entries(facts || {});
+function extractedInfoSection(extractedInfo, extractedInfoStatus) {
+  const entries = Object.entries(extractedInfo || {});
   if (!entries.length) {
-    let text = 'Run Rebuild from saved to see where each fact came from.';
-    if (factsStatus === 'otherBuild') {
+    let text = 'Run Rebuild from saved to see where each piece of extracted info came from.';
+    if (extractedInfoStatus === 'otherBuild') {
       text = 'These are from an older build. Run Rebuild from saved to update them.';
-    } else if (factsStatus === 'current') {
-      text = 'The last build recorded no fact sources for this mod.';
+    } else if (extractedInfoStatus === 'current') {
+      text = 'The last build recorded no sources for this mod\'s extracted info.';
     }
-    return section('Where each fact came from', null, [emptyLine(text)]);
+    return section('Where each piece of extracted info came from', null, [emptyLine(text)]);
   }
-  const rows = entries.map(([field, fact]) => {
-    const value = fact && typeof fact === 'object' && 'value' in fact ? fact.value : fact;
-    const source = factSource(fact && fact.source);
+  const rows = entries.map(([field, piece]) => {
+    const value = piece && typeof piece === 'object' && 'value' in piece ? piece.value : piece;
+    const source = infoSource(piece && piece.source);
     let from;
     if (!source) from = el('span', { class: 'dim', text: 'Not recorded' });
     else {
-      // A fact put together from several answers names each post behind it.
-      const several = ((fact && (fact.from || fact.mergedFrom)) || []).map(factSource).filter(Boolean);
+      // A piece put together from several answers names each post behind it.
+      const several = ((piece && (piece.from || piece.mergedFrom)) || []).map(infoSource).filter(Boolean);
       from = el('span', { class: 'md-from' }, [
         source.href ? el('a', { href: source.href, text: source.text }) : el('span', { text: source.text }),
         source.llmName ? el('span', { class: 'dim', text: ` · LLM answer "${source.llmName}"` }) : null,
@@ -680,9 +680,9 @@ function factsSection(facts, factsStatus) {
       el('td', { class: 'md-source' }, [from]),
     ]);
   });
-  return section('Where each fact came from', entries.length, [
+  return section('Where each piece of extracted info came from', entries.length, [
     el('div', { class: 'table-wrap pp-table-wrap' }, [el('table', { class: 'table md-table' }, [
-      el('thead', {}, el('tr', {}, ['Fact', 'Value', 'Came from'].map((h) => el('th', { text: h })))),
+      el('thead', {}, el('tr', {}, ['Field', 'Value', 'Came from'].map((h) => el('th', { text: h })))),
       el('tbody', {}, rows),
     ])]),
   ]);
@@ -814,7 +814,7 @@ function historyEntry(entry, name, forumTopic) {
 }
 
 /// What changed for this entry's run: the Mods tab for a catalog snapshot,
-/// the Facts tab for a mod details one, searched for the mod's name. The rows
+/// the Extracted info tab for a mod details one, searched for the mod's name. The rows
 /// for its forum topics start open.
 function changesHref(entry, name, forumTopic) {
   const merge = entry.source === 'merge';
@@ -822,7 +822,7 @@ function changesHref(entry, name, forumTopic) {
     ? [forumTopic].filter(Boolean)
     : (entry.diff || []).map((c) => c.post).filter((p) => p && p.kind === 'forum').map((p) => p.id);
   return buildHash(['changes'], {
-    tab: merge ? 'mods' : 'facts',
+    tab: merge ? 'mods' : 'info',
     b: entry.runId,
     q: name,
     open: [...new Set(topics)].map((id) => `topic:${id}`).join(';'),

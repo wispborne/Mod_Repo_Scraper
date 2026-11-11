@@ -144,7 +144,7 @@ export function joinedByWords(joinedBy) {
 /// Where one fact came from: `{ text, href, llmName }`. A source is a post
 /// (`{ kind, id, llmName }`), or `rules`, or `merged` (made from several).
 /// Null when the build recorded no source.
-export function factSource(source) {
+export function infoSource(source) {
   if (source == null || source === '') return null;
   const kind = typeof source === 'string' ? source : source.kind;
   if (kind === 'rules') return { text: 'The rules', href: null, llmName: null };

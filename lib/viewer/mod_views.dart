@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../catalog/fact_choice.dart';
+import '../catalog/extracted_info_choice.dart';
 import '../catalog/listing.dart';
 import '../catalog/mod_catalog.dart';
 import '../catalog/source_post.dart';
@@ -17,8 +17,8 @@ import 'search_match.dart';
 ///
 /// A mod is what the last built `mod-catalog.json` says it is. Beside it go
 /// what the website published for it (`outputs/site/mods.json` and
-/// `outputs/site/mods/<id>.json`), where each published fact came from
-/// (`fact-sources.json`, used only when it was saved for this catalog), how
+/// `outputs/site/mods/<id>.json`), where each published piece of extracted info came from
+/// (`extracted-info-sources.json`, used only when it was saved for this catalog), how
 /// each of its posts joined it (the merge debug data of this build), and the
 /// takedowns (`takedowns.json`, `takedown-matches.json`).
 class ModViews {
@@ -256,22 +256,23 @@ class ModViews {
         },
     ];
 
-    // Where each fact came from, only from the file saved for this catalog.
-    final file = data.factSources;
-    final String factsStatus;
-    final facts = <String, dynamic>{};
+    // Where each piece of extracted info came from, only from the file saved
+    // for this catalog.
+    final file = data.extractedInfoSources;
+    final String extractedInfoStatus;
+    final extractedInfo = <String, dynamic>{};
     if (file == null) {
-      factsStatus = 'missing';
+      extractedInfoStatus = 'missing';
     } else if (!file.builtAt.isAtSameMomentAs(catalog.catalog.generatedAt)) {
-      factsStatus = 'otherBuild';
+      extractedInfoStatus = 'otherBuild';
     } else {
-      factsStatus = 'current';
+      extractedInfoStatus = 'current';
       final listing = site?['listing'];
-      for (final MapEntry(key: field, value: origin) in (file.mods[mod.id] ?? const <String, FactOrigin>{}).entries) {
+      for (final MapEntry(key: field, value: origin) in (file.mods[mod.id] ?? const <String, ExtractedInfoOrigin>{}).entries) {
         final value = site == null
             ? null
             : _valueAt(site, field) ?? (listing is Map ? _valueAt(listing, field) : null);
-        facts[field] = {
+        extractedInfo[field] = {
           'value': value,
           'source': origin.toJson(),
           if (origin.fromJson() case final from?) 'from': from,
@@ -289,8 +290,8 @@ class ModViews {
       'starmodderUrl': '${siteAddress}mods/${mod.id}/',
       'publishedFileUrl': '${siteAddress}mods/${mod.id}.json',
       'sourcePosts': sourcePosts,
-      'facts': facts,
-      'factsStatus': factsStatus,
+      'extractedInfo': extractedInfo,
+      'extractedInfoStatus': extractedInfoStatus,
       'oldIds': oldIds,
       if (takedowns.isNotEmpty)
         'takedown': {
@@ -546,7 +547,7 @@ class ModViews {
     final worked = {
       'id': id,
       'kind': kind,
-      'posts': [for (final ref in refs) FactOrigin.refToJson(ref)],
+      'posts': [for (final ref in refs) ExtractedInfoOrigin.refToJson(ref)],
       'entries': entries,
       'bundleSnapshots': bundleWalk,
       'mergeSnapshots': mergeWalk,
@@ -672,7 +673,7 @@ class ModViews {
       }
       if (record == null) continue;
       parts[ref.key] = _Part(record, fields);
-      posts[ref.key] = FactOrigin.refToJson(ref);
+      posts[ref.key] = ExtractedInfoOrigin.refToJson(ref);
     }
     return parts.isEmpty ? null : _Record(parts, posts);
   }

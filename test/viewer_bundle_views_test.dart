@@ -166,7 +166,7 @@ void main() {
       expect(whole, isNot(contains('Version 1')));
     });
 
-    test('new LLM facts show up as a change', () async {
+    test('new LLM extracted info shows up as a change', () async {
       await save('20260720T100000Z-fullRun', bundle([
         {'id': 1}
       ]));
@@ -185,7 +185,7 @@ void main() {
           'bundle/compare?a=20260720T100000Z-fullRun&b=20260722T100000Z-fullRun');
       expect(body['changedCount'], 1);
       expect(((body['items'] as List).first['changes'] as List)
-          .map((c) => c['field']), contains('LLM facts'));
+          .map((c) => c['field']), contains('LLM extracted info'));
     });
 
     test('a change to the second of two mods with the same name is listed', () async {
@@ -210,7 +210,7 @@ void main() {
       final change = ((body['items'] as List).first['changes'] as List)
           .cast<Map<String, dynamic>>()
           .single;
-      expect(change['field'], 'LLM facts');
+      expect(change['field'], 'LLM extracted info');
       final items = (change['items'] as List).cast<Map<String, dynamic>>();
       expect([for (final i in items) '${i['change']} ${i['label']}'],
           ['added Emergent Threats #3', 'changed Emergent Threats #2']);

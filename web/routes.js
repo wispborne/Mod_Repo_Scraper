@@ -93,7 +93,7 @@ export function movedAddress(hash) {
       return buildHash(['control']);
     case 'topics':
     case 'bundle':
-      if (second === 'changes') return buildHash(['changes'], { tab: 'facts', ...keep('a', 'b', 'q') });
+      if (second === 'changes') return buildHash(['changes'], { tab: 'info', ...keep('a', 'b', 'q') });
       if (topicId(second)) {
         return buildHash(third === 'history' ? ['posts', 'topic', second, 'history'] : ['posts', 'topic', second]);
       }

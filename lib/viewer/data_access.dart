@@ -17,7 +17,7 @@ import '../catalog/takedowns.dart';
 import '../manager/bundle_snapshot_store.dart';
 import '../manager/merge_snapshot_store.dart';
 import '../site/catalog_extras.dart';
-import '../site/fact_sources_file.dart';
+import '../site/extracted_info_sources_file.dart';
 import 'working_bundle.dart';
 
 /// One file the raw-file/log endpoints are allowed to serve, addressed by a
@@ -245,9 +245,10 @@ class DataAccess {
   late final _MtimeCache<Map<String, dynamic>> _takedownListCache = _MtimeCache(
       File(p.join(dataDir, TakedownList.fileName)), (s) => jsonDecode(s) as Map<String, dynamic>);
 
-  /// Where each published fact came from, as the last website build saved it.
-  late final _MtimeCache<FactSourcesFile> _factSourcesCache = _MtimeCache(FactSourcesFile.fileIn(dataDir),
-      (s) => FactSourcesFile.fromMap(jsonDecode(s) as Map<String, dynamic>));
+  /// Where each published piece of extracted info came from, as the last
+  /// website build saved it.
+  late final _MtimeCache<ExtractedInfoSourcesFile> _extractedInfoSourcesCache = _MtimeCache(ExtractedInfoSourcesFile.fileIn(dataDir),
+      (s) => ExtractedInfoSourcesFile.fromMap(jsonDecode(s) as Map<String, dynamic>));
 
   /// The permanent ids as saved (`mod-ids.json`).
   late final _MtimeCache<Map<String, dynamic>> _modIdsCache =
@@ -391,8 +392,8 @@ class DataAccess {
   /// `takedowns.json` as saved, or null when there is none.
   Map<String, dynamic>? get takedownList => _takedownListCache.get();
 
-  /// `fact-sources.json`, or null when no website build has saved one.
-  FactSourcesFile? get factSources => _factSourcesCache.get();
+  /// `extracted-info-sources.json`, or null when no website build has saved one.
+  ExtractedInfoSourcesFile? get extractedInfoSources => _extractedInfoSourcesCache.get();
 
   /// `mod-ids.json` as saved, or null when there is none.
   Map<String, dynamic>? get modIds => _modIdsCache.get();

@@ -1,6 +1,6 @@
 // What changed (#/changes): the output of two saved runs, side by side.
 // Two tabs share one picker. Mods compares the catalog each run saved
-// (`/api/merge/compare`); Facts compares the mod details (`/api/bundle/compare`),
+// (`/api/merge/compare`); Extracted info compares the mod details (`/api/bundle/compare`),
 // where the newer side can also be the data on disk right now. That side
 // changes while a run is going, and is worked out again only when Refresh is
 // pressed: a redraw on a timer would lose the reader's place and every row
@@ -29,8 +29,8 @@ const TAB = {
     one: 'mod',
     search: 'Search mod name or author…',
   },
-  facts: {
-    label: 'Facts',
+  info: {
+    label: 'Extracted info',
     compare: 'bundle/compare',
     thing: 'topics',
     one: 'topic',
@@ -100,12 +100,12 @@ export async function render({ content, onLeave }) {
   if (!main.isConnected) return;
   const lists = {
     mods: (mergeList && mergeList.items) || [],
-    facts: (bundleList && bundleList.items) || [],
+    info: (bundleList && bundleList.items) || [],
   };
   const working = (bundleList && bundleList.working) || null;
-  const ids = { mods: new Set(lists.mods.map((r) => r.id)), facts: new Set(lists.facts.map((r) => r.id)) };
-  const other = (tab) => (tab === 'mods' ? 'facts' : 'mods');
-  const findRun = (id) => lists.facts.find((r) => r.id === id) || lists.mods.find((r) => r.id === id) || null;
+  const ids = { mods: new Set(lists.mods.map((r) => r.id)), info: new Set(lists.info.map((r) => r.id)) };
+  const other = (tab) => (tab === 'mods' ? 'info' : 'mods');
+  const findRun = (id) => lists.info.find((r) => r.id === id) || lists.mods.find((r) => r.id === id) || null;
 
   // --- The address ---
 
@@ -171,12 +171,12 @@ export async function render({ content, onLeave }) {
   // When the data on disk was last written, beside Refresh.
   const updated = el('span', { class: 'ch-updated' });
 
-  /// "5 Nov 2026, 07:40:02 — full run — 1094 topics (Mods and Facts)".
+  /// "5 Nov 2026, 07:40:02 — full run — 1094 topics (Mods and Extracted info)".
   const runLabel = (run) => {
     const size = view.tab === 'mods'
       ? (run.finalCount != null ? `${run.finalCount} mods` : '')
       : (run.indexCount != null ? `${run.indexCount} topics` : '');
-    const both = ids[other(view.tab)].has(run.id) ? ' (Mods and Facts)' : '';
+    const both = ids[other(view.tab)].has(run.id) ? ' (Mods and Extracted info)' : '';
     return [when(run.savedAt) || run.id, jobWord(run.id), size].filter(Boolean).join(' — ') + both;
   };
 
@@ -190,7 +190,7 @@ export async function render({ content, onLeave }) {
   const settle = () => {
     const s = settleSides({
       runs: lists[view.tab],
-      working: view.tab === 'facts' ? working : null,
+      working: view.tab === 'info' ? working : null,
       a: view.picked.a,
       b: view.picked.b,
       otherRuns: lists[other(view.tab)],
@@ -215,7 +215,7 @@ export async function render({ content, onLeave }) {
     const select = (which) => {
       const box = el('select', { class: 'select ch-select', id: `ch-side-${which}` });
       // The data on disk is only ever the newer side.
-      if (which === 'b' && view.tab === 'facts' && working) {
+      if (which === 'b' && view.tab === 'info' && working) {
         box.append(el('option', { value: WORKING, text: workingLabel(working) }));
       }
       for (const run of runs) box.append(el('option', { value: run.id, text: runLabel(run) }));
@@ -273,7 +273,7 @@ export async function render({ content, onLeave }) {
     for (const m of view.moved) {
       let text;
       if (m.why === 'working') {
-        text = `Current local data is only on the Facts tab. Showing ${runName(m.to)}.`;
+        text = `Current local data is only on the Extracted info tab. Showing ${runName(m.to)}.`;
       } else if (m.why === 'otherTab' && m.nearest && m.nearest !== m.to) {
         const otherSide = m.side === 'a' ? 'newer' : 'older';
         text = `${runName(m.from)} has no ${tab} snapshot, and the nearest one is already the ${otherSide} side. `
@@ -602,7 +602,7 @@ async function fillModLinks(slot, post, name) {
   })));
 }
 
-/// One forum topic from the Facts tab.
+/// One forum topic from the Extracted info tab.
 export function topicCard(row) {
   const topic = row.topic || {};
   const changes = row.changes || [];
@@ -675,8 +675,8 @@ function legend() {
   const item = (label, text) => el('div', {}, [el('dt', { text: label }), el('dd', { text })]);
   return el('dl', { class: 'pl-legend' }, [
     item('Mods', 'The catalog each run built: which mods there are, with their names, authors, versions, links and categories.'),
-    item('Facts', 'The mod details each run published, one row per forum topic: the post, its links, downloads and the LLM’s facts. Discord threads are not compared here.'),
-    item('Current local data', 'What is saved on disk now but not published yet. It can only be the newer side, on the Facts tab. It changes while a run is going; press Refresh to see the latest.'),
+    item('Extracted info', 'The mod details each run published, one row per forum topic: the post, its links, downloads and the LLM’s extracted info. Discord threads are not compared here.'),
+    item('Current local data', 'What is saved on disk now but not published yet. It can only be the newer side, on the Extracted info tab. It changes while a run is going; press Refresh to see the latest.'),
     item('Rows', 'A closed row names the fields that changed. Open it to see only what changed.'),
   ]);
 }

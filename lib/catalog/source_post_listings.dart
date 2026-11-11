@@ -43,7 +43,7 @@ class PostListings {
 /// | Grounded main mods | Result |
 /// | --- | --- |
 /// | None | The rules listing, alone. |
-/// | One | The rules listing with the LLM's facts, whatever either is called. |
+/// | One | The rules listing with the LLM's extracted info, whatever either is called. |
 /// | Two or more | One listing each. The rules listing joins the one whose name or grounded nickname matches its name or other names; when none does, the post is a Collection and the rules listing is dropped. |
 ///
 /// Add-ons and variants are never listings: they are listed on their main
@@ -107,7 +107,7 @@ class SourcePostListings {
 
     if (grounded.isEmpty) {
       // Unchanged, except that the post's one LLM mod — where it is plain which
-      // one — is where the mod's facts are read from. The listing itself is the
+      // one — is where the mod's extracted info is read from. The listing itself is the
       // rules' own: same name, same everything.
       final factSource = _factSourceFor(rules, llmMods);
       return PostListings([
@@ -279,7 +279,7 @@ class SourcePostListings {
   /// The rules listing with one LLM mod's reading joined on. The name and
   /// everything else the rules found stay; the LLM adds the mod's version
   /// where the rules have none, its nicknames as other names, and the name its
-  /// facts are filed under. Where the rules found no game version, the one the
+  /// extracted info is filed under. Where the rules found no game version, the one the
   /// post writes before the mod's name is used.
   static Listing _joined(Listing rules, LlmMod llmMod, String? postWords) => rules.copyWith(
         mod: rules.mod.copyWith(
@@ -341,10 +341,10 @@ class SourcePostListings {
     return null;
   }
 
-  /// Where the facts of a post with no grounded main mod are read from: an LLM
+  /// Where the extracted info of a post with no grounded main mod is read from: an LLM
   /// mod with the rules listing's name, else the post's only main mod, else
   /// its only mod. This is the choice the site made for a merged mod before the
-  /// catalog did it, so the pages keep their facts.
+  /// catalog did it, so the pages keep their extracted info.
   static LlmMod? _factSourceFor(Listing rules, List<LlmMod> llmMods) {
     if (llmMods.isEmpty) return null;
     final rulesNames = [rules.mod.name, ...rules.otherNames];

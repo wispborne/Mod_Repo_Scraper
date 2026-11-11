@@ -87,10 +87,10 @@
 
 ## 9. "Extracted info", not "facts"
 
-- [ ] 9.1 Rename `lib/catalog/fact_choice.dart` to `extracted_info_choice.dart`, and `chooseFacts` / `chooseFactsWithSources` to `chooseExtractedInfo` / `chooseExtractedInfoWithSources`
-- [ ] 9.2 Rename `lib/site/fact_sources_file.dart`, `FactSourcesFile` and `FactOrigin` to match. Write `extracted-info-sources.json` in place of `fact-sources.json`, and delete the old file
-- [ ] 9.3 In the viewer, rename the What changed page's "Facts" tab to "Extracted info", keeping old addresses working, and "Where each fact came from" on the mod page. Rename the `facts` and `factsStatus` fields of `GET /api/mods/<id>` and the code that reads them
-- [ ] 9.4 Search the code and comments for "fact" and replace each use that means what the LLM read out of a post
+- [x] 9.1 Rename `lib/catalog/fact_choice.dart` to `extracted_info_choice.dart`, and `chooseFacts` / `chooseFactsWithSources` to `chooseExtractedInfo` / `chooseExtractedInfoWithSources`
+- [x] 9.2 Rename `lib/site/fact_sources_file.dart`, `FactSourcesFile` and `FactOrigin` to match. Write `extracted-info-sources.json` in place of `fact-sources.json`, and delete the old file
+- [x] 9.3 In the viewer, rename the What changed page's "Facts" tab to "Extracted info", keeping old addresses working, and "Where each fact came from" on the mod page. Rename the `facts` and `factsStatus` fields of `GET /api/mods/<id>` and the code that reads them
+- [x] 9.4 Search the code and comments for "fact" and replace each use that means what the LLM read out of a post
 
 ## 10. Release
 

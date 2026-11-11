@@ -9,7 +9,7 @@ import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
 
 /// `GET /api/mods`, `GET /api/mods/<id>` and `GET /api/mods/<id>/history`: the
-/// mods of the last build, one mod with where its facts came from, and the
+/// mods of the last build, one mod with where its extracted info came from, and the
 /// saved runs in which it changed.
 void main() {
   late Directory tmp;
@@ -76,7 +76,7 @@ void main() {
             ],
       };
 
-  void writeFactSources({String at = builtAt}) => writeJson(p.join(dataDir, 'fact-sources.json'), {
+  void writeExtractedInfoSources({String at = builtAt}) => writeJson(p.join(dataDir, 'extracted-info-sources.json'), {
         'builtAt': at,
         'mods': {
           'alpha': {
@@ -214,7 +214,7 @@ void main() {
       'removedPosts': ['discord:777'],
     });
     writeJson(p.join(tmp.path, 'merge-debug.json'), mergeDebug());
-    writeFactSources();
+    writeExtractedInfoSources();
 
     handler = ViewerApi(DataAccess(dataDir: dataDir, outputsDir: outputsDir, rootDir: tmp.path)).router;
   });
@@ -307,7 +307,7 @@ void main() {
   });
 
   group('GET /api/mods/<id>', () {
-    test('a mod: its records, posts, facts, old ids and unmatched needs', () async {
+    test('a mod: its records, posts, extracted info, old ids and unmatched needs', () async {
       final body = await modAt('alpha');
       expect(body['kind'], 'mod');
       expect((body['catalog'] as Map)['name'], 'Alpha');
@@ -341,20 +341,20 @@ void main() {
       ]);
     });
 
-    test('says where each fact came from, with the value Starmodder shows', () async {
+    test('says where each piece of extracted info came from, with the value Starmodder shows', () async {
       final body = await modAt('alpha');
-      expect(body['factsStatus'], 'current');
-      final facts = body['facts'] as Map;
-      expect(facts['modVersion'], {
+      expect(body['extractedInfoStatus'], 'current');
+      final extractedInfo = body['extractedInfo'] as Map;
+      expect(extractedInfo['modVersion'], {
         'value': '1.3',
         'source': {'kind': 'discord', 'id': '900', 'llmName': 'Alpha'},
       });
-      expect(facts['license'], {
+      expect(extractedInfo['license'], {
         'value': 'MIT',
         'source': {'kind': 'forum', 'id': '1', 'llmName': 'Alpha'},
       });
-      expect((facts['downloads'] as Map)['source'], 'rules');
-      expect(facts['nicknames'], {
+      expect((extractedInfo['downloads'] as Map)['source'], 'rules');
+      expect(extractedInfo['nicknames'], {
         'value': ['ALF'],
         'source': 'merged',
         'from': [
@@ -364,18 +364,18 @@ void main() {
       });
     });
 
-    test('fact sources saved for another build are not used', () async {
-      writeFactSources(at: '2026-10-01T00:00:00.000Z');
+    test('extracted info sources saved for another build are not used', () async {
+      writeExtractedInfoSources(at: '2026-10-01T00:00:00.000Z');
       final body = await modAt('alpha');
-      expect(body['factsStatus'], 'otherBuild');
-      expect(body['facts'], isEmpty);
+      expect(body['extractedInfoStatus'], 'otherBuild');
+      expect(body['extractedInfo'], isEmpty);
     });
 
-    test('with no fact sources saved, it says so', () async {
-      File(p.join(dataDir, 'fact-sources.json')).deleteSync();
+    test('with no extracted info sources saved, it says so', () async {
+      File(p.join(dataDir, 'extracted-info-sources.json')).deleteSync();
       final body = await modAt('alpha');
-      expect(body['factsStatus'], 'missing');
-      expect(body['facts'], isEmpty);
+      expect(body['extractedInfoStatus'], 'missing');
+      expect(body['extractedInfo'], isEmpty);
     });
 
     test('how a post joined is left out when the merge data is from another build', () async {
@@ -603,7 +603,7 @@ void main() {
       expect([for (final e in entries) e['runId']], ['r4', 'r3']);
       expect(entries[1]['source'], 'bundle');
       expect(entries[1]['kind'], 'changed');
-      expect(entries[1]['fields'], ['LLM facts']);
+      expect(entries[1]['fields'], ['LLM extracted info']);
       expect((entries[1]['diff'] as List).single['post'], {'kind': 'forum', 'id': '1', 'llmName': 'Alpha'});
       expect(entries[0]['fields'], ['source post']);
       expect((entries[0]['diff'] as List).single['post'], {'kind': 'discord', 'id': '900', 'llmName': 'Alpha'});

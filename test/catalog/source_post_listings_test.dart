@@ -117,7 +117,7 @@ void main() {
     expect(listing.ref.llmModName, 'YunruCore');
   });
 
-  test('topic 9035 is one listing: "Red" carries the facts of "Red - the Oculian Armada"', () {
+  test('topic 9035 is one listing: "Red" carries the extracted info of "Red - the Oculian Armada"', () {
     final result = _Topic.load(9035, indexLines: const [
       QbIndexLine(name: 'Red', author: 'Protonus', gameVersion: '0.98a', category: 'Faction Mods'),
     ]).listings(llmOn: true);

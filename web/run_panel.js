@@ -342,7 +342,7 @@ const CHANGES_SHOWN = 25;
 
 /// The What changed tab: the changes themselves, in the tab. A finished run
 /// is compared with the snapshot before it: its catalog under Mods and its
-/// mod details under Facts, whichever it saved. A running job compares the
+/// mod details under Extracted info, whichever it saved. A running job compares the
 /// newest snapshot with the data on disk, with Refresh to read it again.
 /// `stillWanted()` is false once another run is shown.
 async function drawChanged(node, record, live, stillWanted) {
@@ -360,7 +360,7 @@ async function drawChanged(node, record, live, stillWanted) {
       return [];
     }
   };
-  const [facts, mods] = await Promise.all([ids('bundle/runs'), ids('merge/runs')]);
+  const [infoRuns, mods] = await Promise.all([ids('bundle/runs'), ids('merge/runs')]);
   if (!stillWanted()) return;
 
   // Snapshots are newest first, so the previous snapshot is next in the list.
@@ -370,12 +370,12 @@ async function drawChanged(node, record, live, stillWanted) {
   };
   const sections = [];
   if (live) {
-    if (facts.length) sections.push({ tab: 'facts', a: facts[0], b: WORKING });
+    if (infoRuns.length) sections.push({ tab: 'info', a: infoRuns[0], b: WORKING });
   } else {
     const modsPair = pair(mods);
-    const factsPair = pair(facts);
+    const infoPair = pair(infoRuns);
     if (modsPair) sections.push({ tab: 'mods', ...modsPair });
-    if (factsPair) sections.push({ tab: 'facts', ...factsPair });
+    if (infoPair) sections.push({ tab: 'info', ...infoPair });
   }
   if (!sections.length) {
     message('No earlier snapshot to compare with.');
@@ -396,10 +396,10 @@ async function drawChanged(node, record, live, stillWanted) {
 
 /// One comparison drawn in the What changed tab: the counts, the first
 /// changed mods or topics as the What changed page draws them, and
-/// "View all" when there are more. `heading` names Mods or Facts when the run
+/// "View all" when there are more. `heading` names Mods or Extracted info when the run
 /// saved both.
 async function changeSection({ tab, a, b }, heading) {
-  const name = tab === 'mods' ? 'Mods' : 'Facts';
+  const name = tab === 'mods' ? 'Mods' : 'Extracted info';
   const all = buildHash(['changes'], { tab, a, b });
   let answer;
   try {

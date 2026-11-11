@@ -12,7 +12,7 @@ import { isImported } from '../../web/diff_parts.js';
 
 // Newest first, as the server lists them. Real ids from one day of runs:
 // the cron's catalog and mod details snapshots come from two different runs.
-const facts = [
+const detailRuns = [
   { id: '20261105T203544Z-rebuildFromSaved', savedAt: '2026-11-05T20:35:51Z' },
   { id: '20261105T073912Z-fullRun', savedAt: '2026-11-05T07:40:02Z' },
   { id: '20261105T060304Z-rebuildFromSaved', savedAt: '2026-11-05T07:32:50Z' },
@@ -28,83 +28,84 @@ const working = { id: WORKING, updatedAt: '2026-11-05T21:00:00Z' };
 
 test('the tab defaults to Facts', () => {
   assert.equal(tabFrom('mods'), 'mods');
-  assert.equal(tabFrom('facts'), 'facts');
-  assert.equal(tabFrom(''), 'facts');
-  assert.equal(tabFrom('merge'), 'facts');
+  assert.equal(tabFrom('facts'), 'info', 'an address from before the rename');
+  assert.equal(tabFrom('info'), 'info');
+  assert.equal(tabFrom(''), 'info');
+  assert.equal(tabFrom('merge'), 'info');
 });
 
 test('the nearest run is the one saved nearest in time, before or after', () => {
   assert.equal(nearestRun(mods, '2026-11-05T07:40:02Z'), '20261105T070002Z-scrapeAndMerge');
   // A catalog saved a minute before the cron's mod details finds them.
-  assert.equal(nearestRun(facts, '2026-11-05T07:39:02Z'), '20261105T073912Z-fullRun');
+  assert.equal(nearestRun(detailRuns, '2026-11-05T07:39:02Z'), '20261105T073912Z-fullRun');
   assert.equal(nearestRun(mods, '2026-01-01T00:00:00Z'), '20261105T042645Z-fetchAndUpdate');
   assert.equal(nearestRun(mods, '2027-01-01T00:00:00Z'), '20261105T203544Z-rebuildFromSaved');
   assert.equal(nearestRun([], '2026-01-01T00:00:00Z'), null);
 });
 
 test('the run before', () => {
-  assert.equal(runBefore(facts, '20261105T073912Z-fullRun'), '20261105T060304Z-rebuildFromSaved');
-  assert.equal(runBefore(facts, '20261105T042645Z-fetchAndUpdate'), null);
-  assert.equal(runBefore(facts, 'unknown'), null);
-  assert.equal(runBefore(facts, WORKING), facts[0].id);
+  assert.equal(runBefore(detailRuns, '20261105T073912Z-fullRun'), '20261105T060304Z-rebuildFromSaved');
+  assert.equal(runBefore(detailRuns, '20261105T042645Z-fetchAndUpdate'), null);
+  assert.equal(runBefore(detailRuns, 'unknown'), null);
+  assert.equal(runBefore(detailRuns, WORKING), detailRuns[0].id);
 });
 
 test('with nothing picked, the newest run is compared with the one before it', () => {
-  const s = settleSides({ runs: facts, working });
-  assert.deepEqual([s.a, s.b], [facts[1].id, facts[0].id]);
+  const s = settleSides({ runs: detailRuns, working });
+  assert.deepEqual([s.a, s.b], [detailRuns[1].id, detailRuns[0].id]);
   assert.deepEqual(s.moved, []);
   assert.equal(s.nothing, false);
 });
 
 test('a link naming only the newer run compares it with the run before it', () => {
-  const s = settleSides({ runs: facts, working, b: '20261105T073912Z-fullRun' });
+  const s = settleSides({ runs: detailRuns, working, b: '20261105T073912Z-fullRun' });
   assert.deepEqual([s.a, s.b], ['20261105T060304Z-rebuildFromSaved', '20261105T073912Z-fullRun']);
 });
 
 test('two picked runs are kept, in either order', () => {
-  let s = settleSides({ runs: facts, a: facts[3].id, b: facts[1].id });
-  assert.deepEqual([s.a, s.b], [facts[3].id, facts[1].id]);
-  s = settleSides({ runs: facts, a: facts[0].id, b: facts[2].id });
-  assert.deepEqual([s.a, s.b], [facts[0].id, facts[2].id]);
+  let s = settleSides({ runs: detailRuns, a: detailRuns[3].id, b: detailRuns[1].id });
+  assert.deepEqual([s.a, s.b], [detailRuns[3].id, detailRuns[1].id]);
+  s = settleSides({ runs: detailRuns, a: detailRuns[0].id, b: detailRuns[2].id });
+  assert.deepEqual([s.a, s.b], [detailRuns[0].id, detailRuns[2].id]);
 });
 
 test('the same run on both sides compares it with the run before it', () => {
-  const s = settleSides({ runs: facts, a: facts[1].id, b: facts[1].id });
-  assert.deepEqual([s.a, s.b], [facts[2].id, facts[1].id]);
+  const s = settleSides({ runs: detailRuns, a: detailRuns[1].id, b: detailRuns[1].id });
+  assert.deepEqual([s.a, s.b], [detailRuns[2].id, detailRuns[1].id]);
 });
 
 test('the oldest run as the newer side is compared with the run after it, and said so', () => {
-  const s = settleSides({ runs: facts, b: facts[3].id });
-  assert.deepEqual([s.a, s.b], [facts[3].id, facts[2].id]);
-  assert.deepEqual(s.moved, [{ side: 'b', from: facts[3].id, why: 'oldest', to: facts[2].id }]);
+  const s = settleSides({ runs: detailRuns, b: detailRuns[3].id });
+  assert.deepEqual([s.a, s.b], [detailRuns[3].id, detailRuns[2].id]);
+  assert.deepEqual(s.moved, [{ side: 'b', from: detailRuns[3].id, why: 'oldest', to: detailRuns[2].id }]);
   // The only run kept is compared with the data on disk.
-  const one = settleSides({ runs: [facts[0]], working, b: facts[0].id });
-  assert.deepEqual(one.moved, [{ side: 'b', from: facts[0].id, why: 'oldest', to: WORKING }]);
+  const one = settleSides({ runs: [detailRuns[0]], working, b: detailRuns[0].id });
+  assert.deepEqual(one.moved, [{ side: 'b', from: detailRuns[0].id, why: 'oldest', to: WORKING }]);
 });
 
 test('the data on disk is the newer side on Facts, compared with the newest run', () => {
-  const s = settleSides({ runs: facts, working, b: WORKING });
-  assert.deepEqual([s.a, s.b], [facts[0].id, WORKING]);
-  const picked = settleSides({ runs: facts, working, a: facts[2].id, b: WORKING });
-  assert.deepEqual([picked.a, picked.b], [facts[2].id, WORKING]);
+  const s = settleSides({ runs: detailRuns, working, b: WORKING });
+  assert.deepEqual([s.a, s.b], [detailRuns[0].id, WORKING]);
+  const picked = settleSides({ runs: detailRuns, working, a: detailRuns[2].id, b: WORKING });
+  assert.deepEqual([picked.a, picked.b], [detailRuns[2].id, WORKING]);
 });
 
 test('the data on disk is never the older side', () => {
-  const s = settleSides({ runs: facts, working, a: WORKING, b: facts[1].id });
-  assert.deepEqual([s.a, s.b], [facts[2].id, facts[1].id]);
+  const s = settleSides({ runs: detailRuns, working, a: WORKING, b: detailRuns[1].id });
+  assert.deepEqual([s.a, s.b], [detailRuns[2].id, detailRuns[1].id]);
 });
 
 test('one saved run is enough when the data on disk can be the other side', () => {
-  const one = [facts[0]];
-  assert.deepEqual(settleSides({ runs: one, working }), { a: facts[0].id, b: WORKING, moved: [], nothing: false });
-  const named = settleSides({ runs: one, working, b: facts[0].id });
-  assert.deepEqual([named.a, named.b], [facts[0].id, WORKING]);
+  const one = [detailRuns[0]];
+  assert.deepEqual(settleSides({ runs: one, working }), { a: detailRuns[0].id, b: WORKING, moved: [], nothing: false });
+  const named = settleSides({ runs: one, working, b: detailRuns[0].id });
+  assert.deepEqual([named.a, named.b], [detailRuns[0].id, WORKING]);
   assert.equal(settleSides({ runs: one }).nothing, true);
   assert.equal(settleSides({ runs: [] , working }).nothing, true);
 });
 
 test('on Mods, the data on disk is replaced by the newest run, and said so', () => {
-  const s = settleSides({ runs: mods, a: mods[2].id, b: WORKING, otherRuns: facts });
+  const s = settleSides({ runs: mods, a: mods[2].id, b: WORKING, otherRuns: detailRuns });
   assert.deepEqual([s.a, s.b], [mods[2].id, mods[0].id]);
   assert.deepEqual(s.moved, [{ side: 'b', from: WORKING, why: 'working', to: mods[0].id }]);
 });
@@ -112,7 +113,7 @@ test('on Mods, the data on disk is replaced by the newest run, and said so', () 
 test('a run with no snapshot on this tab is replaced by the nearest one', () => {
   // Switching from Facts (060304Z against the cron's 073912Z full run) to Mods.
   const s = settleSides({
-    runs: mods, a: '20261105T060304Z-rebuildFromSaved', b: '20261105T073912Z-fullRun', otherRuns: facts,
+    runs: mods, a: '20261105T060304Z-rebuildFromSaved', b: '20261105T073912Z-fullRun', otherRuns: detailRuns,
   });
   assert.deepEqual([s.a, s.b], ['20261105T060304Z-rebuildFromSaved', '20261105T070002Z-scrapeAndMerge']);
   assert.deepEqual(s.moved, [{
@@ -124,7 +125,7 @@ test('a run with no snapshot on this tab is replaced by the nearest one', () => 
   }]);
   // And back the other way, from Mods to Facts.
   const back = settleSides({
-    runs: facts, working, a: '20261105T060304Z-rebuildFromSaved', b: '20261105T070002Z-scrapeAndMerge', otherRuns: mods,
+    runs: detailRuns, working, a: '20261105T060304Z-rebuildFromSaved', b: '20261105T070002Z-scrapeAndMerge', otherRuns: mods,
   });
   assert.deepEqual([back.a, back.b], ['20261105T060304Z-rebuildFromSaved', '20261105T073912Z-fullRun']);
 });
@@ -132,7 +133,7 @@ test('a run with no snapshot on this tab is replaced by the nearest one', () => 
 test('a stand-in that lands on the other side moves on to the run before it', () => {
   // 073912Z's nearest catalog is 070002Z, which is already the newer side.
   const s = settleSides({
-    runs: mods, a: '20261105T073912Z-fullRun', b: '20261105T070002Z-scrapeAndMerge', otherRuns: facts,
+    runs: mods, a: '20261105T073912Z-fullRun', b: '20261105T070002Z-scrapeAndMerge', otherRuns: detailRuns,
   });
   assert.deepEqual([s.a, s.b], ['20261105T060304Z-rebuildFromSaved', '20261105T070002Z-scrapeAndMerge']);
   assert.equal(s.moved[0].to, '20261105T060304Z-rebuildFromSaved');
@@ -164,9 +165,9 @@ test('two runs nearest the same run: the nearest is kept on one side, and the no
 });
 
 test('a run no longer kept is replaced, and said so', () => {
-  const s = settleSides({ runs: facts, a: 'old-run', b: facts[0].id, otherRuns: mods });
-  assert.deepEqual([s.a, s.b], [facts[1].id, facts[0].id]);
-  assert.deepEqual(s.moved, [{ side: 'a', from: 'old-run', why: 'gone', to: facts[1].id }]);
+  const s = settleSides({ runs: detailRuns, a: 'old-run', b: detailRuns[0].id, otherRuns: mods });
+  assert.deepEqual([s.a, s.b], [detailRuns[1].id, detailRuns[0].id]);
+  assert.deepEqual(s.moved, [{ side: 'a', from: 'old-run', why: 'gone', to: detailRuns[1].id }]);
 });
 
 test('open rows go to and from the address', () => {

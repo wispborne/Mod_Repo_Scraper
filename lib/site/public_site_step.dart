@@ -11,7 +11,7 @@ import '../catalog/mod_catalog.dart';
 import '../catalog/takedowns.dart';
 import '../bot/scraper/qb/llm/picture_caption_store.dart';
 import '../bot/scraper/qb/llm/post_guide_report.dart';
-import 'fact_sources_file.dart';
+import 'extracted_info_sources_file.dart';
 import 'mod_id_store.dart';
 import 'public_data_builder.dart';
 import 'release_detector.dart';
@@ -225,15 +225,15 @@ class PublicSiteStep {
     }
   }
 
-  /// Saves each published fact's source and the catalog's build time for the
+  /// Saves each published piece of extracted info's source and the catalog's build time for the
   /// viewer's mod page. The file is never published. If writing fails, the
   /// build continues, but the viewer has no sources for this build.
   void _writeFactSources(PublicSiteData data, DateTime catalogBuiltAt) {
     try {
-      FactSourcesFile(builtAt: catalogBuiltAt, mods: data.factSources).write(dataPath);
+      ExtractedInfoSourcesFile(builtAt: catalogBuiltAt, mods: data.extractedInfoSources).write(dataPath);
     } catch (e) {
-      _log.warning('Could not save ${FactSourcesFile.fileName}. The viewer '
-          'cannot say where each fact came from until the next build: $e');
+      _log.warning('Could not save ${ExtractedInfoSourcesFile.fileName}. The viewer '
+          'cannot say where each piece of extracted info came from until the next build: $e');
     }
   }
 

@@ -124,7 +124,7 @@ const postGuideItems = <GuideItem>[
     // The post's own LLM read already records the AI tools named and the
     // kinds of assets, each checked against the post. On 146 real threads
     // this question alone failed clear disclaimers such as "Code by Claude
-    // (Anthropic)", so those facts decide where they can ([aiDisclaimerFromFacts]).
+    // (Anthropic)", so that extracted info decides where it can ([aiDisclaimerFromExtractedInfo]).
     answeredBy: GuideAnsweredBy.rulesFirst,
     allowsNotApplicable: true,
     question: 'If the post says generative AI tools were used to make the mod, '
@@ -354,8 +354,8 @@ bool isAfterPostGuide(String? first, String? second) {
 
 /// The answers code can give for [detail], by item id. [sourceCodeFound] is
 /// true when the post's own LLM read found a link to the mod's source code.
-/// [aiDisclaimer] is the AI item's answer from that read's facts
-/// ([aiDisclaimerFromFacts]), or null when they do not settle it.
+/// [aiDisclaimer] is the AI item's answer from that read's extracted info
+/// ([aiDisclaimerFromExtractedInfo]), or null when they do not settle it.
 Map<String, GuideAnswer> postGuideRules(QbModDetail detail,
     {bool sourceCodeFound = false, GuideAnswer? aiDisclaimer}) {
   final externalDownload = detail.links.any((link) =>
@@ -390,7 +390,7 @@ Map<String, GuideAnswer> postGuideRules(QbModDetail detail,
 ///   of asset): null, and the guide check's own LLM answer is used.
 ///
 /// A thread holding several mods counts as using AI when any of its mods does.
-GuideAnswer? aiDisclaimerFromFacts(LlmStoreEntry? extraction) {
+GuideAnswer? aiDisclaimerFromExtractedInfo(LlmStoreEntry? extraction) {
   final stated = [
     for (final mod in extraction?.mods ?? const <LlmMod>[])
       if (mod.aiUse case final aiUse?) aiUse,
@@ -462,7 +462,8 @@ class PostGuideChecker {
   /// too old, or the run's call budget is used up.
   ///
   /// [sourceCodeFound] says the post's own LLM read found a source code link,
-  /// and [aiDisclaimer] is the AI item's answer from that read's facts.
+  /// and [aiDisclaimer] is the AI item's answer from that read's extracted
+  /// info.
   Future<bool> check(QbModDetail detail,
       {String? createdDate,
       bool sourceCodeFound = false,

@@ -339,7 +339,7 @@ void main() {
     List<Map<String, dynamic>> itemsOf(Map<String, dynamic> history) =>
         ((entriesOf(history).first['changes'] as List)
                 .cast<Map<String, dynamic>>()
-                .firstWhere((c) => c['field'] == 'LLM facts')['items'] as List)
+                .firstWhere((c) => c['field'] == 'LLM extracted info')['items'] as List)
             .cast<Map<String, dynamic>>();
 
     test('a version that moved reads as old and new', () {
