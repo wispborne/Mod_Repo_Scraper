@@ -82,8 +82,8 @@
 - [x] 8.2 Read the live-test posts in full twice, and list every conflict that differs between the two reads. That is how much answers change on their own. Then run a `conflicts`-only pass over the same posts three times with full instructions and three times with instructions for only the requested clusters. Compare each set with the full answers, and time each call. Keep the instructions whose answers differ less from the full answers than the full reads differ from each other. If both are equally close, keep the faster instructions. Delete the code and the setting for the other instructions
 - [x] 8.3 Allow `conflicts` to be read alone if 8.2 shows no false conflicts. Otherwise, make the conflicts instructions more specific first
 - [x] 8.4 Repeat for each other cluster, switching each on only when both runs pass
-- [ ] 8.5 Run the first coverage pass after conversion on a copy of the data. Confirm that every post is read in full once, and time the pass
-- [ ] 8.6 Raise the `conflicts` version on the copy and run again. Confirm that one-mod posts are read for `conflicts` only, and check the server's request log for how much of each prompt was reused
+- [x] 8.5 Run the first coverage pass after conversion on a copy of the data. Confirm that every post is read in full once, and time the pass
+- [x] 8.6 Raise the `conflicts` version on the copy and run again. Confirm that one-mod posts are read for `conflicts` only, and check the server's request log for how much of each prompt was reused
 
 ## 9. "Extracted info", not "facts"
 
