@@ -1,17 +1,17 @@
 ## 1. Before starting
 
-- [ ] 1.1 Copy `qb_data` to a temporary folder for every test run in this change. Give each test server its own data, outputs and root folders
+- [x] 1.1 Copy `qb_data` to a temporary folder for every test run in this change. Give each test server its own data, outputs and root folders
 
 ## 2. New models and the converter
 
 - [ ] 2.1 Add the nested mod model in `lib/bot/scraper/qb/models/post_extraction.dart` (`release`, `saveCompat`, `requirements`, `sourceCode`, `description`, `types`, `parentMod`, `imageUrl`, `type` on downloads and conflicts, `isOptional`), keeping the old classes for now
 - [ ] 2.2 Regenerate the mapper files with `dart run build_runner build --delete-conflicting-outputs`
-- [ ] 2.3 Write the converter: a plain function from an old mod map to a new mod map, following the old-to-new table in `design.md`. An empty `aiUse` stays an empty `aiUse`
-- [ ] 2.4 Test the converter with one test per row of that table, plus one old entry that fills every field
-- [ ] 2.5 Test that the converter leaves a new-format mod unchanged
-- [ ] 2.6 Run the converter over a copy of the real `llm-extraction-cache.json`. Count each field before and after conversion to check that no extracted info is lost
-- [ ] 2.7 Write the reverse converter: a plain function from a new mod map to an old one, following the same table backwards. `types` gives `isTool: true` only when it does not hold `mod`
-- [ ] 2.8 Test the round trip: every entry of a copy of the real store, converted old to new and back, equals the original
+- [x] 2.3 Write the converter: a plain function from an old mod map to a new mod map, following the old-to-new table in `design.md`. An empty `aiUse` stays an empty `aiUse`
+- [x] 2.4 Test the converter with one test per row of that table, plus one old entry that fills every field
+- [x] 2.5 Test that the converter leaves a new-format mod unchanged
+- [x] 2.6 Run the converter over a copy of the real `llm-extraction-cache.json`. Count each field before and after conversion to check that no extracted info is lost
+- [x] 2.7 Write the reverse converter: a plain function from a new mod map to an old one, following the same table backwards. `types` gives `isTool: true` only when it does not hold `mod`
+- [x] 2.8 Test the round trip: every entry of a copy of the real store, converted old to new and back, equals the original
 
 ## 3. The saved store
 
