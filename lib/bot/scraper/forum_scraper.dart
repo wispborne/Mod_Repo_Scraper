@@ -18,6 +18,7 @@ import '../../timber/ktx/timber_kt.dart' as timber;
 import '../../utilities/console_progress_bar.dart';
 import '../../utilities/parallel_map.dart';
 import 'qb/legacy_category_map.dart';
+import 'qb/mod_index_layout.dart';
 import 'scraped_mod.dart';
 import 'main_repo_scraper.dart';
 
@@ -154,7 +155,7 @@ class ForumScraper {
             summary: null,
             description: null,
             modVersion: null,
-            gameVersionReq: modElement.querySelector("strong span, b span")?.text ?? "",
+            gameVersionReq: _gameVersionOf(modElement, link),
             authorsList: [modElement.querySelector("em strong, i b")?.text ?? ""],
             urls: cleanedLink != null ? {ModUrlType.Forum: cleanedLink} : null,
             sources: [ModSource.Index],
@@ -213,19 +214,36 @@ class ForumScraper {
     return false;
   }
 
-  /// The nearest bold text above a list, skipping the line breaks in between. Null if there isn't one.
+  /// The nearest bold text above a list, skipping the line breaks and lines in between. When the list
+  /// is the first thing in its cell, the boxed layout's heading row above it (`headingRowAbove`). Null if
+  /// there isn't one.
   static String? _headingAbove(Element listElement) {
+    Element? bold;
     for (Element? previous = listElement.previousElementSibling;
         previous != null;
         previous = previous.previousElementSibling) {
-      if (previous.localName == 'br') continue;
+      if (previous.localName == 'br' || previous.localName == 'hr') continue;
       // SMF 2.1 writes bold as `<b>`, SMF 2.0 as `<strong>`.
       if (previous.localName != 'strong' && previous.localName != 'b') return null;
-
-      final heading = previous.text.trim().replaceAll(_trailingColonRegex, '').trim();
-      return heading.isEmpty ? null : heading;
+      bold = previous;
+      break;
     }
-    return null;
+    bold ??= headingRowAbove(listElement);
+    if (bold == null) return null;
+
+    final heading = bold.text.trim().replaceAll(_trailingColonRegex, '').trim();
+    return heading.isEmpty ? null : heading;
+  }
+
+  /// The bracketed game version at the front of an index line: the first bold text before the mod's
+  /// link. "[-]" (TriOS) has no colour span, and in the boxed layout the mod's name has one, so the
+  /// first coloured span on the line can be the name.
+  static String _gameVersionOf(Element line, Element link) {
+    for (final node in line.children) {
+      if (node == link || node.contains(link)) break;
+      if (node.localName == 'strong' || node.localName == 'b') return node.text.trim();
+    }
+    return "";
   }
 
   /// Which thread a link points at. The forum writes one thread as "topic=29674", "topic=29674.0" or

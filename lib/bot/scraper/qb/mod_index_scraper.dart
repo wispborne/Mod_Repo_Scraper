@@ -5,6 +5,7 @@ import 'package:meta/meta.dart';
 
 import 'forum_constants.dart';
 import 'legacy_category_map.dart';
+import 'mod_index_layout.dart';
 import 'models/mod_summary.dart';
 import 'throttled_client.dart';
 
@@ -223,11 +224,14 @@ class QbModIndexScraper {
 
   static String _tidy(String text) => text.trim().replaceAll(_spaceRegex, ' ');
 
+  /// The list of mods under [heading]: the first list after it in the same
+  /// cell, or in the boxed layout the list in the rows below its own row
+  /// (`listBelowHeadingRow`).
   static Element? _listAfter(Element heading) {
     for (Element? node = heading.nextElementSibling; node != null; node = node.nextElementSibling) {
       if (node.localName == 'ul' && node.classes.contains('bbc_list')) return node;
     }
-    return null;
+    return listBelowHeadingRow(heading);
   }
 
   @visibleForTesting
@@ -242,15 +246,7 @@ class QbModIndexScraper {
       final category = _normalizeCategory(categoryRaw.replaceAll(RegExp(r':+$'), '').trim());
       if (category.isEmpty) continue;
 
-      // Walk following siblings for the first ul.bbc_list.
-      Element? sibling;
-      for (Element? node = categoryNode.nextElementSibling; node != null; node = node.nextElementSibling) {
-        if (node.localName == 'ul' && node.classes.contains('bbc_list')) {
-          sibling = node;
-          break;
-        }
-      }
-
+      final sibling = _listAfter(categoryNode);
       if (sibling == null) continue;
 
       // Only each line's own link, the one [extractIndexLinesFromPost] names
