@@ -127,11 +127,13 @@ class ForumScraper {
           continue;
         }
 
-        var category = currentCategoryName(heading, categoriesInUse);
-        if (category == null) {
+        // A heading the table does not know is only worth a warning when its list holds a mod. The
+        // guide in post 1 has a bold "PM a moderator" link above a list of what to put in the message.
+        final knownCategory = currentCategoryName(heading, categoriesInUse);
+        if (knownCategory == null && listElement.querySelector("li a.bbc_link") != null) {
           oldNamesNotInTheTable.add(heading);
-          category = heading;
         }
+        final category = knownCategory ?? heading;
 
         for (final modElement in listElement.querySelectorAll("li")) {
           final link = modElement.querySelector("a.bbc_link");
