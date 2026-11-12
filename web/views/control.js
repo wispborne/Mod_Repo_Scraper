@@ -164,6 +164,9 @@ function drawJobButtons(node) {
   }, [icon('fetch'), 'Fetch and update']);
   const updateFetch = () => {
     const ok = fetchHasWork(fetchOptions);
+    // Publishing reaches TriOS and Starmodder, so the button says so while it is on.
+    fetchMain.replaceChildren(icon('fetch'), 'Fetch and update',
+      ...(fetchOptions.publishAfter ? [el('span', { class: 'choice', text: '· Publish' })] : []));
     fetchMain.disabled = !ok;
     fetchMain.title = ok ? describeJob(fetchRequest(fetchOptions))
       : 'Select at least one board or source. To use saved data, choose Rebuild from saved.';
@@ -362,7 +365,12 @@ function fetchOptionsPanel(changed) {
         update();
       }),
     ]),
-    el('p', { class: 'menu-hint', text: 'Unchecked sources keep their saved data.' }),
+    section('When done', [
+      check('Publish', fetchOptions.publishAfter, (on) => {
+        fetchOptions.publishAfter = on;
+        update();
+      }),
+    ]),
     note,
   ]);
   update();

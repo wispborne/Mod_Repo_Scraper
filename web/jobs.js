@@ -25,6 +25,7 @@ export function defaultFetchOptions() {
     sources: ['discord'],
     discordChannels: null,
     runLlm: true,
+    publishAfter: false,
   };
 }
 
@@ -76,6 +77,7 @@ export function fetchRequest(options) {
   if (options.discordChannels && options.sources.includes('discord')) {
     request.discordChannels = [...options.discordChannels];
   }
+  if (options.publishAfter) request.publishAfter = true;
   return request;
 }
 
@@ -189,15 +191,18 @@ export function describeJob(request) {
         fetched.push(scope);
       }
       fetched.push(...others);
+      const rebuild = request.publishAfter
+        ? 'then rebuild every output and publish it'
+        : 'then rebuild every output';
       if (!fetched.length) {
         return request.runLlm
-          ? 'Fetch nothing, update missing or outdated LLM results (LLM calls may cost money), then rebuild every output.'
-          : 'Fetch nothing, with no LLM calls, then rebuild every output.';
+          ? `Fetch nothing, update missing or outdated LLM results (LLM calls may cost money), ${rebuild}.`
+          : `Fetch nothing, with no LLM calls, ${rebuild}.`;
       }
       const llm = request.runLlm
         ? ', update missing or outdated LLM results (LLM calls may cost money)'
         : ', with no LLM calls';
-      return `Fetch ${listWords(fetched)}${llm}, then rebuild every output.`;
+      return `Fetch ${listWords(fetched)}${llm}, ${rebuild}.`;
     }
     case 'llmCoveragePass':
       return request.llmRereadAll

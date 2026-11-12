@@ -296,8 +296,8 @@ class JobRequest with JobRequestMappable {
   /// `author:` and an author entry's first name.
   final String? takedownEntry;
 
-  /// Whether a `takeDown`, `restoreTakedown` or `saveCorrections` job
-  /// publishes when it is done.
+  /// Whether a `takeDown`, `restoreTakedown`, `saveCorrections` or
+  /// `fetchAndUpdate` job publishes when it is done.
   final bool publishAfter;
 
   /// The hand entries a `setRequirementNames` job saves or removes.
@@ -479,6 +479,7 @@ class JobRequest with JobRequestMappable {
     },
     Set<ModSourceKind> sources = const {ModSourceKind.discord},
     bool runLlm = true,
+    bool publishAfter = false,
   }) =>
       JobRequest(
         kind: JobKind.fetchAndUpdate,
@@ -487,6 +488,7 @@ class JobRequest with JobRequestMappable {
         modSources: sources,
         runLlm: runLlm,
         collectMergeDebug: true,
+        publishAfter: publishAfter,
       );
 
   /// Rebuilds every output from saved files.

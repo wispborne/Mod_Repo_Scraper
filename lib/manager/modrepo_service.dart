@@ -741,10 +741,25 @@ class JobRouter implements JobRunner {
       runId: runId,
     );
 
+    // Last, the outputs go out when the request asks. A run that hit the LLM
+    // call limit still publishes, as the scheduled run does: what it built is
+    // whole, and the rest is read next time.
+    var errors = merge.errors + qbOutcome.errors;
+    if (fetch && request.publishAfter && !qbOutcome.cancelled && !(cancel?.isCancelled ?? false)) {
+      final published = await publish.runJob(
+        JobRequest.publishOutputs(),
+        reporter: reporter,
+        cancel: cancel,
+        runId: runId,
+      );
+      errors += published.errors;
+      if (published.cancelled) return published;
+    }
+
     return JobOutcome(
       itemsDone: qbOutcome.itemsDone,
       itemsTotal: qbOutcome.itemsTotal,
-      errors: merge.errors + qbOutcome.errors,
+      errors: errors,
       llmCalls: qbOutcome.llmCalls,
       guardrailStop: qbOutcome.guardrailStop,
       cancelled: qbOutcome.cancelled,

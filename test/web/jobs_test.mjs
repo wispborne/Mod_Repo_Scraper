@@ -72,6 +72,14 @@ test('the fetch sentence names the Discord channels', () => {
   assert.match(describeJob(fetchRequest(options)), / and the 0\.98\.5a Discord channel,/);
 });
 
+test('Fetch and update publishes only when asked, and says so', () => {
+  assert.equal(fetchRequest(defaultFetchOptions()).publishAfter, undefined);
+  const request = fetchRequest({ ...defaultFetchOptions(), publishAfter: true });
+  assert.equal(request.publishAfter, true);
+  assert.match(describeJob(request), /, then rebuild every output and publish it\.$/);
+  assert.match(describeJob({ ...request, boards: [], modSources: [] }), /, then rebuild every output and publish it\.$/);
+});
+
 test('Fetch and update needs a board or a source', () => {
   assert.equal(fetchHasWork({ boards: [], sources: [] }), false);
   assert.equal(fetchHasWork({ boards: [], sources: ['nexus'] }), true);

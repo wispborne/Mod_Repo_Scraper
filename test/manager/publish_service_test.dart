@@ -441,6 +441,31 @@ void main() {
       expect(scrape.replayAllowed, isFalse);
     });
 
+    test('fetchAndUpdate publishes last, and only when asked', () async {
+      final order = <String>[];
+      final router = JobRouter(
+        qb: _OrderedRunner('qb', order),
+        modRepo: _OrderedRunner('modRepo', order),
+        publish: _OrderedRunner('publish', order),
+      );
+
+      await router.runJob(JobRequest.fetchAndUpdate());
+      expect(order, ['modRepo', 'qb']);
+
+      order.clear();
+      await router.runJob(JobRequest.fetchAndUpdate(publishAfter: true));
+      expect(order, ['modRepo', 'qb', 'publish']);
+    });
+
+    test('a fetchAndUpdate stopped before publishing does not publish', () async {
+      final publish = FakeJobRunner();
+      final router = JobRouter(qb: FakeJobRunner(), modRepo: FakeJobRunner(), publish: publish);
+
+      await router.runJob(JobRequest.fetchAndUpdate(publishAfter: true), cancel: CancelToken()..cancel());
+
+      expect(publish.ran, isEmpty);
+    });
+
     test('with no board ticked, neither scraper goes near the forum', () async {
       final qb = FakeJobRunner();
       final modRepo = FakeJobRunner();
