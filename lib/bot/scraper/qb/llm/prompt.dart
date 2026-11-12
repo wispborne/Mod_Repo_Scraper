@@ -421,6 +421,11 @@ Hard rules:
   - "variant": another build of a main mod on this thread — a lite, basic or
     stripped-down version, a version for an older game release. A variant is
     still a variant when it can be installed on its own.
+  - "separate": a copy of ANOTHER author's mod that this thread offers with
+    changes made by this thread's author, such as a patched or compatibility
+    build. It is still the other author's mod, not a mod of this thread. A fork,
+    where this author takes over another author's mod and keeps releasing it as
+    their own, is "main".
   Example: A thread opens with "MyLib — this must be enabled if you use
   any of the other mods listed here", and then describes five packs of ships.
   That is SIX entries: "MyLib" with role "main", and five with role "addon" and
@@ -433,6 +438,9 @@ Hard rules:
   Example: A thread has a mod that the thread title is about as well as a 'standalone' mod
     that adds one ship as an alternative to one in the main mod. This is two main mods because
      the second one is standalone, not needing the first one to run.
+  Example: A thread for a mod that changes ship collisions also offers 45 faction
+    mods by other authors, each with its ship files changed by this author. That
+    is one "main" mod and 45 entries with role "separate".
 
 - "types" says what this entry is. Almost every entry is ["mod"]: something
   loaded into the game. ["tool"] is a program made for Starsector that you

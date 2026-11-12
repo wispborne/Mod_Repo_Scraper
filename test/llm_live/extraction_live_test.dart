@@ -335,6 +335,10 @@ void main() {
             contains(entry.value),
             reason: '"${mod.name}" did not get its own download '
                 '(${entry.value}).\n$why');
+        // A fork the author keeps releasing is their own mod, even with the
+        // original's name. Only a patched copy is "separate".
+        expect(mod.role, LlmModRole.main,
+            reason: '"${mod.name}" is a fork, so it must be main.\n$why');
       }
 
       // The thread's title names the shelf the forks sit on, not a mod.
@@ -350,6 +354,38 @@ void main() {
         expect(modNamed(answer, notOut), isNull,
             reason: '"$notOut" has no download in this thread.\n$why');
       }
+    });
+
+    test('Finer Ship Collisions (35919) is one mod, plus patched copies of '
+        'other authors\' mods', () async {
+      final answer = await read(35919, {LlmCluster.mods});
+      if (answer == null) return;
+      final why = describe(answer);
+
+      final own = modNamed(answer, 'Finer Ship Collisions');
+      expect(own, isNotNull, reason: 'the thread\'s own mod is missing.\n$why');
+      expect(own!.role, LlmModRole.main,
+          reason: 'the thread\'s own mod must be main.\n$why');
+      expect(own.downloads.map((d) => d.url).join(' '),
+          contains('Finer_Ship_Collision.zip'),
+          reason: 'the thread\'s own mod lost its download.\n$why');
+
+      // Each other download is somebody else's mod with its ship files
+      // changed. Published as main, each became a second page for that mod,
+      // credited to this author.
+      for (final copy in [
+        'Random Assortment of Things',
+        'Ship/Weapon Pack',
+        'Secrets of the Frontier',
+        'Nightcross Armory',
+      ]) {
+        final mod = modNamed(answer, copy);
+        if (mod == null) continue;
+        expect(mod.role, isNot(LlmModRole.main),
+            reason: '"${mod.name}" is another author\'s mod, patched.\n$why');
+      }
+      expect(answer.mods.where((m) => m.role == LlmModRole.main).length, 1,
+          reason: 'only Finer Ship Collisions is this thread\'s mod.\n$why');
     });
 
     test('Hartley\'s Miscellaneous Mods (34161) is four mods, one post',
