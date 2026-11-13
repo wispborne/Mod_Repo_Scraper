@@ -2109,10 +2109,13 @@ a.chip.needed.conflict.calm:hover { background: var(--primary-soft); }
 /* The other mods on the site carrying this one's name. It sits above the
    downloads, so a reader who came from outside meets it, and its facts wrap
    rather than being cut off — the whole point of the block is to be read. */
+.panel.name-share { padding-block: 12px; }
+.name-share > h3 { margin-bottom: 2px; }
 .name-share > .sub {
   color: var(--text-dim); font-size: var(--type-small);
-  margin: 0 0 var(--gap);
+  margin: 0 0 6px;
 }
+.name-share .row-inner { padding-block: 5px; }
 .name-share .row-sub { white-space: normal; overflow: visible; }
 .name-share .mod-row:last-child { border-bottom: none; }
 
