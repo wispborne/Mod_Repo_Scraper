@@ -70,6 +70,7 @@ class PublishService implements JobRunner {
     'robots.txt',
     '404.html',
     'how-to-install-mods/index.html',
+    'privacy/index.html',
   ];
 
   @override

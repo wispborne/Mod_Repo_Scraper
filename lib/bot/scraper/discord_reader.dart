@@ -268,21 +268,21 @@ class DiscordReader {
             client: client,
           );
 
-          timber.i(
-              message: () => "$noscrapeReaction reactor(s): ${reacters.map((r) => r.username ?? r.id).join(', ')}");
-
+          // Only ids and counts go in the log: a run's log is kept, and post
+          // text and other people's names must not be.
           final isReactionFromPostAuthor = reacters.any((reacter) => reacter.id == msg.author?.id);
 
           if (isReactionFromPostAuthor) {
             timber.i(
                 message: () =>
-                    "Skipping Discord mod '${msg.content?.split('\n').firstOrNull ?? ''}' because of reaction $noscrapeReaction.");
+                    "Skipping Discord thread ${msg.parentThread?.id ?? msg.id}: its author reacted with $noscrapeReaction.");
             shouldKeep = false;
             break;
           } else {
             timber.i(
                 message: () =>
-                    "Not skipping Discord mod '${msg.content?.split('\n').firstOrNull ?? ''}' because no $noscrapeReaction is from the post author.");
+                    "Not skipping Discord thread ${msg.parentThread?.id ?? msg.id}: ${reacters.length} "
+                    "$noscrapeReaction reaction(s), none from the post's author.");
           }
         }
       }

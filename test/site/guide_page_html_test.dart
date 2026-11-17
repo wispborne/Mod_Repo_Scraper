@@ -50,6 +50,30 @@ void main() {
     expect(xml, contains('<loc>https://starmodder.wispborne.com/how-to-install-mods/</loc>'));
   });
 
+  test('the privacy policy is built the same way, in its own folder', () {
+    final page = buildTextPageHtml(privacyPage, shell: shell, words: '<p>Nothing is sold.</p>')!;
+    expect(page, contains('<base href="../">'));
+    expect(page, contains('<title>Privacy policy | Starmodder</title>'));
+    expect(page, contains('<h1>Privacy policy</h1><p>Nothing is sold.</p>'));
+    expect(privacyPage.folder, 'privacy',
+        reason: 'the Discord Developer Portal links to privacy/, so it must not move');
+  });
+
+  test('the sitemap lists the privacy policy', () {
+    final xml = buildSitemapXml(PublicModList(generatedAt: DateTime.utc(2026), mods: const []));
+    expect(xml, contains('<loc>https://starmodder.wispborne.com/privacy/</loc>'));
+  });
+
+  test("the real site's privacy policy names the app and the ways to opt out", () {
+    final words = File(p.join('site', privacyPage.wordsFile)).readAsStringSync();
+    expect(words, contains('Starmodder Catalog'));
+    expect(words, contains('🕸️'));
+    expect(words, contains('Last updated'));
+    expect(words, contains('ai-warning'));
+    expect(words, contains('AI slop'));
+    expect(words, isNot(contains('<h1')));
+  });
+
   test("the real site has the guide's words, and its links are ones the site serves", () {
     final words = File(p.join('site', guideWordsFile)).readAsStringSync();
     expect(words, contains('href="mods/trios-launcher-mod-manager-toolkit/"'));

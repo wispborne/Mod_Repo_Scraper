@@ -1007,24 +1007,24 @@ class PublicDataBuilder {
     return text;
   }
 
-  /// The "How to install mods" page, built from the site's own document with
-  /// the guide's words from `site/` in its body. A missing words file still
-  /// gives a page, which the script fills in; a missing shell gives none, and
-  /// says so.
-  Future<void> _writeGuidePage(String? shell) async {
+  /// A text page such as the install guide or the privacy policy, built from
+  /// the site's own document with its words from `site/` in its body. A
+  /// missing words file still gives a page, which the script fills in; a
+  /// missing shell gives none, and says so.
+  Future<void> _writeTextPage(TextPage textPage, String? shell) async {
     if (shell == null) {
-      _log.warning('There is no site document to build the $guideFolder page from.');
+      _log.warning('There is no site document to build the ${textPage.folder} page from.');
       return;
     }
-    final wordsFile = File(p.join(sitePath, guideWordsFile));
+    final wordsFile = File(p.join(sitePath, textPage.wordsFile));
     final words = wordsFile.existsSync() ? wordsFile.readAsStringSync() : null;
     if (words == null) {
-      _log.warning('There is no ${wordsFile.path}, so the $guideFolder page '
+      _log.warning('There is no ${wordsFile.path}, so the ${textPage.folder} page '
           'has no words in it for search engines.');
     }
-    final page = buildGuidePageHtml(shell: shell, words: words);
+    final page = buildTextPageHtml(textPage, shell: shell, words: words);
     if (page == null) return;
-    final folder = Directory(p.join(siteDir, guideFolder));
+    final folder = Directory(p.join(siteDir, textPage.folder));
     if (!folder.existsSync()) folder.createSync(recursive: true);
     await File(p.join(folder.path, 'index.html')).writeAsString(page);
   }
@@ -1064,7 +1064,9 @@ class PublicDataBuilder {
     // Read once for the whole run: every mod's page is this same document.
     final shell = _readShell();
 
-    await _writeGuidePage(shell);
+    for (final textPage in textPages) {
+      await _writeTextPage(textPage, shell);
+    }
     await _writeNotFoundPage(shell);
 
     for (final entry in data.details.entries) {

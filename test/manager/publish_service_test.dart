@@ -128,6 +128,9 @@ void main() {
           .createSync(recursive: true);
       File(p.join(outputs, 'site', 'how-to-install-mods', 'index.html'))
           .writeAsStringSync('<title>How to install mods</title>');
+      Directory(p.join(outputs, 'site', 'privacy')).createSync(recursive: true);
+      File(p.join(outputs, 'site', 'privacy', 'index.html'))
+          .writeAsStringSync('<title>Privacy policy</title>');
       for (final id in modIds) {
         File(p.join(site.path, '$id.json')).writeAsStringSync('{"id": "$id"}');
         Directory(p.join(site.path, id)).createSync(recursive: true);
@@ -250,6 +253,8 @@ void main() {
           reason: 'the Reports page reads it');
       expect(inRemote('how-to-install-mods/index.html'), isTrue,
           reason: 'the install guide is a page of its own');
+      expect(inRemote('privacy/index.html'), isTrue,
+          reason: 'the Discord Developer Portal links to the privacy policy');
       expect(inRemote('mods/nexerelin.json'), isTrue);
       expect(inRemote('mods/nexerelin/index.html'), isTrue,
           reason: 'a link shared in Discord has to land on the mod, not on the '

@@ -17,8 +17,10 @@ String buildSitemapXml(PublicModList list) {
   final out = StringBuffer()
     ..writeln('<?xml version="1.0" encoding="UTF-8"?>')
     ..writeln('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
-    ..writeln('  <url><loc>$siteAddress</loc></url>')
-    ..writeln('  <url><loc>$siteAddress$guideFolder/</loc></url>');
+    ..writeln('  <url><loc>$siteAddress</loc></url>');
+  for (final page in textPages) {
+    out.writeln('  <url><loc>$siteAddress${page.folder}/</loc></url>');
+  }
 
   for (final mod in list.mods) {
     final address = '${siteAddress}mods/${Uri.encodeComponent(mod.id)}/';

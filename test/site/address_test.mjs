@@ -48,6 +48,13 @@ test('the install guide takes its route from its own folder', () => {
   assert.deepEqual(siteAddress(browser).parts(), ['how-to-install-mods']);
 });
 
+test('the privacy policy takes its route from its own folder', () => {
+  const browser = fakeBrowser('https://example.test/privacy/', {
+    baseHref: '../',
+  });
+  assert.deepEqual(siteAddress(browser).parts(), ['privacy']);
+});
+
 test('the front document with nothing after it is the home page', () => {
   const browser = fakeBrowser('https://example.test/catalog/index.html');
   assert.deepEqual(siteAddress(browser).parts(), []);
