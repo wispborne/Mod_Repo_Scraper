@@ -52,6 +52,17 @@ class DiscordReadResult {
 ScrapedMod withoutDiscordPost(ScrapedMod mod) =>
     mod.description == null ? mod : mod.copyWith(description: null);
 
+/// True when a scrape found mods but not one message with text, a picture or
+/// a file. That is what Discord sends a bot that has lost the Message Content
+/// intent, and saving it would replace every Discord post with an empty one.
+bool cameBackWithoutMessageText(DiscordReadResult result) {
+  if (result.mods.isEmpty) return false;
+  return !result.threads.values.any((thread) => thread.messages.any((m) =>
+      m.content.trim().isNotEmpty ||
+      m.images.isNotEmpty ||
+      (m.files?.isNotEmpty ?? false)));
+}
+
 class DiscordReadException implements Exception {
   final String message;
   final Object? cause;

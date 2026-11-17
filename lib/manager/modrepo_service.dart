@@ -335,6 +335,13 @@ class ModRepoService implements JobRunner {
         final channels =
             _discordChannelsToFetch(configured, saved, request.discordChannels, reporter);
         final fresh = await _scrapeDiscord(request, channels);
+        if (cameBackWithoutMessageText(fresh)) {
+          // Thrown so the saved results are used and nothing is written over.
+          throw const DiscordReadException(
+              'Every Discord message came back without text or attachments. '
+              'The bot has probably lost the Message Content intent. '
+              'The last saved Discord results were kept.');
+        }
         final result = withUnfetchedChannelsKept(
           fresh: fresh,
           fetched: channels,
