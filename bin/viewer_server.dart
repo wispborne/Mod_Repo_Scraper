@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:mod_repo_scraper/modfiles/mod_file_service.dart';
 import 'package:mod_repo_scraper/bot/common.dart';
 import 'package:mod_repo_scraper/manager/author_alias_service.dart';
 import 'package:mod_repo_scraper/manager/config_reload.dart';
@@ -225,10 +226,16 @@ Future<_ManagerSetup> _buildManager({
         outputPath: viewerOutputsDir,
       ),
       authorAliases: AuthorAliasService(dataPath: settings.qbDataPath),
-      // Mod ids are checked against the catalog this viewer shows.
+      // Catalog ids are checked against the catalog this viewer shows.
       corrections: CorrectionsService(
         dataPath: settings.qbDataPath,
         outputPath: viewerOutputsDir,
+      ),
+      // Reads each mod's downloads from the website this viewer shows.
+      modFiles: ModFileService(
+        environment: ModFilesEnvironment.fromConfig(settings, outputPath: viewerOutputsDir),
+        guardrails: ModFilesGuardrails.fromConfig(settings),
+        enabledInSettings: settings.modFilesEnabled,
       ),
     );
   }

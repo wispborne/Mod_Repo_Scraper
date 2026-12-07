@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:mod_repo_scraper/bot/scraper/author_aliases.dart';
 import 'package:mod_repo_scraper/bot/scraper/mod_repo_utils.dart';
 import 'package:mod_repo_scraper/bot/scraper/scraped_mod.dart';
+import 'package:mod_repo_scraper/catalog/game_mod_ids.dart';
 import 'package:mod_repo_scraper/catalog/listing.dart';
 import 'package:mod_repo_scraper/catalog/mod_catalog.dart';
 import 'package:mod_repo_scraper/catalog/source_post.dart';
@@ -324,6 +325,62 @@ void main() {
     });
   });
 
+  group('mod ids', () {
+    File handsFile() => File(p.join(dataPath, GameModIdHandEntries.fileName));
+    GameModIdHandEntry? saved(String mod) => GameModIdHandEntries.read(dataPath)[mod];
+
+    test('an id is set, set to none with the checked id kept, and reset', () async {
+      await run(const [
+        Correction(kind: CorrectionKind.setGameModId, modId: 'lazylib', gameModId: ' lw_lazylib '),
+        Correction(kind: CorrectionKind.setGameModId, modId: 'useful-tithes', checkedId: 'tithes'),
+      ]);
+      expect(saved('lazylib')!.gameModId, 'lw_lazylib');
+      expect(saved('lazylib')!.on, '2026-11-05');
+      expect(saved('useful-tithes')!.gameModId, isNull);
+      expect(saved('useful-tithes')!.checkedId, 'tithes');
+
+      await run(const [Correction(kind: CorrectionKind.resetGameModId, modId: 'lazylib')]);
+      expect(saved('lazylib'), isNull);
+      expect(saved('useful-tithes'), isNotNull);
+    });
+
+    test('a reset with no entry is logged, not refused, and writes nothing', () async {
+      final lines = <String>[];
+      await service.runJob(
+          JobRequest.saveCorrections(const [Correction(kind: CorrectionKind.resetGameModId, modId: 'lazylib')]),
+          reporter: _Lines(lines));
+      expect(lines.join(' '), contains('nothing to remove'));
+      expect(handsFile().existsSync(), isFalse);
+    });
+
+    test('an unknown mod, an empty id and a long id are refused, and nothing is saved', () async {
+      await expectLater(
+          run([
+            const Correction(kind: CorrectionKind.setGameModId, modId: 'lazylib', gameModId: 'lw_lazylib'),
+            const Correction(kind: CorrectionKind.setGameModId, modId: 'no-such-mod', gameModId: 'x'),
+            const Correction(kind: CorrectionKind.setGameModId, modId: 'lazylib', gameModId: '  '),
+            Correction(kind: CorrectionKind.setGameModId, modId: 'lazylib', gameModId: 'x' * 101),
+          ]),
+          throwsA(isA<StateError>().having((e) => e.message, 'message', allOf([
+            contains('Correction 2 (the mod id of "no-such-mod" is "x"): No mod in mod-catalog.json has the id "no-such-mod".'),
+            contains('Correction 3 (the mod id of "lazylib" is ""): The mod id is empty.'),
+            contains('Correction 4 '),
+            contains('The mod id is longer than 100 characters.'),
+          ]))));
+      expect(handsFile().existsSync(), isFalse);
+      expect(service.refusalOf(const [Correction(kind: CorrectionKind.setGameModId, modId: 'nope', gameModId: 'x')]),
+          contains('No mod in mod-catalog.json has the id "nope".'));
+    });
+
+    test('a hand entries file that cannot be read stops the save', () async {
+      handsFile().writeAsStringSync('{oops');
+      await expectLater(
+          run(const [Correction(kind: CorrectionKind.setGameModId, modId: 'lazylib', gameModId: 'lw_lazylib')]),
+          throwsA(isA<StateError>().having((e) => e.message, 'message', contains('could not be read'))));
+      expect(handsFile().readAsStringSync(), '{oops');
+    });
+  });
+
   group('several at once', () {
     test('three kinds are all saved, and the outputs are rebuilt once', () async {
       final steps = <String>[];
@@ -635,4 +692,13 @@ void main() {
       });
     });
   });
+}
+
+/// Keeps each logged line.
+class _Lines extends SilentRunReporter {
+  final List<String> lines;
+  const _Lines(this.lines);
+
+  @override
+  void log(String message) => lines.add(message);
 }

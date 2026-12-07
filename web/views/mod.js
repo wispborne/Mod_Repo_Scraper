@@ -17,6 +17,7 @@ import { addPending, isPending, onPendingChange, pendingItems, removePending } f
 import { pendingPanel } from '../pending_view.js';
 import { looseKey, modChooser } from '../mod_picker.js';
 import { previewAndAdd } from './takedowns.js';
+import { modFileSection } from '../mod_file_section.js';
 import {
   badge, section, emptyLine, outLink, openLink, fold, fieldList, when,
 } from '../post_parts.js';
@@ -200,6 +201,7 @@ function modPage(ctx) {
       section('What Starmodder shows', null, site ? siteFields(ctx, site) : [
         emptyLine('Starmodder has no file for this mod. Run Rebuild from saved to build the website.'),
       ]),
+      modFileSection(ctx),
       extractedInfoSection(answer.extractedInfo, answer.extractedInfoStatus),
       postsSection(answer.sourcePosts || (answer.catalog && answer.catalog.sourcePosts) || []),
       historySlot,
@@ -528,7 +530,7 @@ function pickSamePerson(authors) {
   const sync = () => {
     const names = picked();
     add.disabled = names.length !== 2;
-    preview.textContent = names.length === 2 ? sameAuthorLabel(names[0], names[1]) : 'Tick two names.';
+    preview.textContent = names.length === 2 ? sameAuthorLabel(names[0], names[1]) : 'Select two names.';
   };
   boxes.forEach((b) => b.addEventListener('change', sync));
   const box = el('dialog', { class: 'dialog dn-dialog' }, [
@@ -722,7 +724,7 @@ function postsSection(posts) {
 
 async function loadHistory(ctx) {
   const slot = ctx.historySlot;
-  slot.replaceChildren(section('History', null, [emptyLine('Loading… Reading every saved snapshot can take a minute.')]));
+  slot.replaceChildren(section('History', null, [emptyLine('Loading… This can take a minute.')]));
   let history;
   try {
     history = await api(`mods/${encodeURIComponent(ctx.answer.id)}/history`);

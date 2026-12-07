@@ -28,7 +28,7 @@ class ExtractedInfoSourcesFile {
 
   final DateTime builtAt;
 
-  /// By mod id, then by published field name.
+  /// By catalog id, then by published field name.
   final Map<String, Map<String, ExtractedInfoOrigin>> mods;
 
   const ExtractedInfoSourcesFile({required this.builtAt, this.mods = const {}});

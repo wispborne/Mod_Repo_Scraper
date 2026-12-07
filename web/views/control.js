@@ -1,13 +1,13 @@
 // The Control page: job buttons in the toolbar, the running (or last) run in
 // the centre, and Needs attention, Queue and Recent runs at the side.
 
-import { el, clear, api } from '../lib.js';
+import { el, clear, api, showDialog } from '../lib.js';
 import { icon } from '../icons.js';
 import { subscribe } from '../status.js';
 import { pageLayout, sidePanel } from '../frame.js';
 import {
   SCOPES, BOARDS, defaultFetchOptions, fetchHasWork, fetchRequest, llmRequest,
-  rebuildRequest, publishRequest, scanImagesRequest, matchNamesRequest, describeJob,
+  rebuildRequest, publishRequest, scanImagesRequest, matchNamesRequest, readModFilesRequest, describeJob,
   applyFetchChoices, setDiscordChannel, setSource,
 } from '../jobs.js';
 import { kindLabel } from '../routes.js';
@@ -221,6 +221,7 @@ function drawJobButtons(node) {
     body: (close) => el('div', { class: 'menu-list', role: 'menu' }, [
       menuItem('scan-images', 'Scan images', describeJob(scanImagesRequest()), () => { close(); confirmAndStart(scanImagesRequest()); }),
       menuItem('match', 'Match dependencies', describeJob(matchNamesRequest()), () => { close(); confirmAndStart(matchNamesRequest()); }),
+      menuItem('read-mod-files', 'Read mod files', describeJob(readModFilesRequest()), () => { close(); readModFilesDialog(); }),
     ]),
     onOpen: (m) => closeAll(m),
   });
@@ -272,6 +273,36 @@ function menuButton({ label, main = null, text = null, primary = false, quiet = 
   else root.append(toggle);
   root.append(panel);
   return menu;
+}
+
+/// "Read mod files" from More: new and changed mods, or every mod's file.
+/// The choice goes to the usual confirm dialog, which says what it costs.
+function readModFilesDialog() {
+  const choice = (value, label, hint, checked) => {
+    const radio = el('input', { type: 'radio', name: 'mod-file-scope', value });
+    radio.checked = checked;
+    return el('label', { class: 'radio' }, [radio, el('span', { class: 'radio-text' }, [
+      el('span', { text: label }),
+      el('span', { class: 'menu-hint', text: hint }),
+    ])]);
+  };
+  const changed = choice('changed', 'New and changed', 'Mods whose post or download changed. Also retries reads that failed for a temporary reason.', true);
+  const all = choice('all', 'Every mod', 'About 1.5 GB of downloads.', false);
+  let publishAfter = false;
+  const publish = check('Publish when done', false, (on) => { publishAfter = on; });
+  const next = el('button', { type: 'button', class: 'button primary', text: 'Next' });
+  const cancel = el('button', { type: 'button', class: 'button', text: 'Cancel' });
+  const box = el('dialog', { class: 'dialog' }, [
+    el('h2', { text: 'Read mod files' }),
+    el('div', { class: 'menu-form' }, [changed, all, publish]),
+    el('div', { class: 'dialog-buttons' }, [cancel, next]),
+  ]);
+  const shut = showDialog(box, (scope) => {
+    if (scope) confirmAndStart(readModFilesRequest(scope, [], false, publishAfter));
+  });
+  next.addEventListener('click', () => shut(box.querySelector('input[name="mod-file-scope"]:checked').value));
+  cancel.addEventListener('click', () => shut(null));
+  next.focus();
 }
 
 function menuItem(iconName, text, hint, onclick) {
@@ -365,6 +396,12 @@ function fetchOptionsPanel(changed) {
         update();
       }),
     ]),
+    ...(fetchChoices && fetchChoices.modFiles ? [section('Mod files', [
+      check('Read new and changed mod files', fetchOptions.readModFiles, (on) => {
+        fetchOptions.readModFiles = on;
+        update();
+      }),
+    ])] : []),
     section('When done', [
       check('Publish', fetchOptions.publishAfter, (on) => {
         fetchOptions.publishAfter = on;
@@ -408,6 +445,7 @@ const ATTENTION = [
   { key: 'takedownsReturned', label: 'Taken-down mods back under a new id', where: '#/takedowns', warn: true },
   { key: 'postsWithoutLlmAnswer', label: 'Posts with no LLM answer', where: '#/posts?filters=noLlmAnswer' },
   { key: 'modsWithoutDownload', label: 'Mods with no download', where: '#/mods?filters=noDownload' },
+  { key: 'modFilesToReview', label: 'Mod ids to check', where: '#/mod-ids?status=review' },
 ];
 
 /// Draws Needs attention. `stillWanted()` is false once a newer load started.

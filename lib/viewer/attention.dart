@@ -26,6 +26,8 @@ import 'data_access.dart';
 /// - `postsWithoutLlmAnswer`: saved forum topics (not placeholders) and saved
 ///   Discord threads with no LLM answer.
 /// - `modsWithoutDownload`: the website's mods with no download.
+/// - `modFilesToReview`: mods whose mod id the last catalog build could
+///   not settle (`review` in `game-mod-ids-report.json`).
 Map<String, int> attentionCounts(DataAccess data) {
   final counts = <String, int>{};
   void add(String key, int? Function() count) {
@@ -52,7 +54,17 @@ Map<String, int> attentionCounts(DataAccess data) {
   }
   add('postsWithoutLlmAnswer', () => _postsWithoutLlmAnswer(data));
   add('modsWithoutDownload', () => data.modsWithoutDownload);
+  add('modFilesToReview', () => _modFilesToReview(data));
   return counts;
+}
+
+int? _modFilesToReview(DataAccess data) {
+  final report = data.gameModIdReport;
+  if (report == null) return null;
+  return [
+    for (final row in (report['mods'] as List? ?? const []))
+      if (row is Map && row['status'] == 'review') row,
+  ].length;
 }
 
 int? _unmatchedDependencyNames(DataAccess data) {

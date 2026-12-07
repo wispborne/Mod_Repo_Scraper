@@ -167,6 +167,7 @@ String _bodyText(PublicMod mod, PublicModDetail detail, String name) {
       'A Starsector mod.',
     if (mod.gameVersion != null) 'For Starsector ${_escape(mod.gameVersion!)}.',
     if (mod.modVersion != null) 'Version ${_escape(mod.modVersion!)}.',
+    if (mod.gameModId != null) 'Mod id: ${_escape(mod.gameModId!)}.',
   ];
   out.write('<p>${facts.join(' ')}</p>');
 

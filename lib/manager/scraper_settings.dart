@@ -270,6 +270,77 @@ class ModRepoEnvironment {
       );
 }
 
+/// Where the mod file reader keeps its files and what it may use.
+///
+/// The same split as the other pipelines: no job request can name a folder, the
+/// 7-Zip program or the GitHub token.
+class ModFilesEnvironment {
+  /// The data folder: `mod-files.json`, `download-page-picks.json` and the
+  /// temporary `mod-file-downloads/` folder live here.
+  final String dataPath;
+
+  /// The folder holding `site/mods/<id>.json`, which says which downloads each
+  /// mod has.
+  final String outputPath;
+
+  /// The 7-Zip program, for rar and 7z files.
+  final String sevenZipPath;
+
+  /// Sent only to `api.github.com`. Null means not set.
+  final String? githubToken;
+
+  /// Null when no LLM service is set up, which means no download page is ever
+  /// sent to an LLM.
+  final LlmSettings? llm;
+
+  const ModFilesEnvironment({
+    required this.dataPath,
+    this.outputPath = 'outputs',
+    this.sevenZipPath = '7z',
+    this.githubToken,
+    this.llm,
+  });
+
+  factory ModFilesEnvironment.fromConfig(BotConfig config,
+          {String outputPath = 'outputs'}) =>
+      ModFilesEnvironment(
+        dataPath: config.qbDataPath,
+        outputPath: outputPath,
+        sevenZipPath: config.modFilesSevenZipPath,
+        githubToken: config.modFilesGithubToken,
+        llm: config.enableLlm ? LlmSettings.fromConfig(config) : null,
+      );
+}
+
+/// The limits every mod file read runs under, whoever asked for it.
+class ModFilesGuardrails {
+  /// The largest file, in MB, downloaded whole.
+  final int maxFileMb;
+
+  /// The most whole-file data, in MB, one run downloads. 0 means none.
+  final int maxDownloadMb;
+
+  /// The wait between two requests to one host.
+  final Duration delay;
+
+  /// The LLM's limits, shared with post reads.
+  final ScraperGuardrails llm;
+
+  const ModFilesGuardrails({
+    this.maxFileMb = 1024,
+    this.maxDownloadMb = 3000,
+    this.delay = const Duration(milliseconds: 500),
+    this.llm = const ScraperGuardrails(),
+  });
+
+  factory ModFilesGuardrails.fromConfig(BotConfig config) => ModFilesGuardrails(
+        maxFileMb: config.modFilesMaxFileMb,
+        maxDownloadMb: config.modFilesMaxDownloadMb,
+        delay: Duration(milliseconds: config.modFilesDelayMs),
+        llm: ScraperGuardrails.fromConfig(config),
+      );
+}
+
 /// The limits every merge job runs under, whoever asked for it.
 class ModRepoGuardrails {
   /// How long one source gets to answer before it is given up on.

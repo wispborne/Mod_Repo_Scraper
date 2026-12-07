@@ -293,18 +293,19 @@ class _HistoryReporter implements RunReporter {
 
   @override
   void progress(int done, int total,
-      {String? item, int? errors, int? llmCalls}) {
-    _inner.progress(done, total, item: item, errors: errors, llmCalls: llmCalls);
+      {String? item, int? errors, int? llmCalls, FileCounts? files}) {
+    _inner.progress(done, total, item: item, errors: errors, llmCalls: llmCalls, files: files);
     _manager._noteStatus(item: item, done: done, total: total);
     // Errors and LLM calls are only copied when the job actually said something
     // about them. A job that can't count them as it goes leaves them alone, and
     // the job's own answer fills them in at the end.
-    final counters = _job.record.counters.copyWith(
+    var counters = _job.record.counters.copyWith(
       itemsDone: done,
       itemsTotal: total,
       errors: errors ?? _job.record.counters.errors,
       llmCalls: llmCalls ?? _job.record.counters.llmCalls,
     );
+    if (files != null) counters = counters.withFiles(files);
     unawaited(_history
         .reportProgress(_job.record, counters)
         .then((updated) => _job.record = updated));

@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 
 import '../bot/scraper/author_aliases.dart';
+import '../catalog/game_mod_ids.dart';
 import '../catalog/mod_catalog.dart';
 import '../catalog/takedowns.dart';
+import '../modfiles/json_file.dart';
 import '../site/requirement_names.dart';
 import 'author_alias_service.dart';
 import 'cancel_token.dart';
@@ -14,7 +16,8 @@ import 'scraper_service.dart';
 import 'takedown_service.dart';
 
 /// The first step of a `saveCorrections` job: applying every correction to
-/// `takedowns.json`, `author-aliases.json` and `requirement-names.json`.
+/// `takedowns.json`, `author-aliases.json`, `requirement-names.json` and
+/// `game-mod-ids.json`.
 /// `JobRouter` runs the merge, the rebuild and the publish after it.
 ///
 /// Every correction is applied in order to copies of the files held in memory.
@@ -26,7 +29,7 @@ class CorrectionsService implements JobRunner {
   /// Holds the three files.
   final String dataPath;
 
-  /// Holds `mod-catalog.json`, which mod ids are checked against.
+  /// Holds `mod-catalog.json`, which catalog ids are checked against.
   final String outputPath;
 
   final DateTime Function() _now;
@@ -144,6 +147,10 @@ String describeCorrection(Correction correction) {
         ? 'forget the saved answer for "${correction.written?.trim() ?? ''}"'
         : '"${correction.written?.trim() ?? ''}" means '
             '${_meaningOf(_modIdsOf(correction), correction.anyOne)}',
+    CorrectionKind.setGameModId => correction.gameModId == null
+        ? '"${correction.modId?.trim() ?? ''}" has no mod id'
+        : 'the mod id of "${correction.modId?.trim() ?? ''}" is "${correction.gameModId!.trim()}"',
+    CorrectionKind.resetGameModId => 'use the mod id from the file of "${correction.modId?.trim() ?? ''}"',
   };
 }
 
@@ -215,8 +222,67 @@ class _Edits {
         _applyAlias(correction, log);
       case CorrectionKind.matchRequirement:
         _applyRequirement(correction, log);
+      case CorrectionKind.setGameModId:
+      case CorrectionKind.resetGameModId:
+        _applyGameModId(correction, log);
     }
   }
+
+  // --- Mod ids ---
+
+  /// The longest mod id a hand entry may give.
+  static const int maxGameModIdLength = 100;
+
+  GameModIdHandEntries? _hands;
+  Map<String, String> _handsBefore = const {};
+
+  void _applyGameModId(Correction correction, void Function(String line) log) {
+    final hands = _hands ?? _loadHands();
+    final mod = correction.modId?.trim() ?? '';
+    if (correction.kind == CorrectionKind.resetGameModId) {
+      if (hands.entries.remove(mod) == null) {
+        log('"$mod" has no hand-entered mod id, so there is nothing to remove.');
+      } else {
+        log('"$mod" uses the mod id from its file again.');
+      }
+      return;
+    }
+    if (!_knownModIds().contains(mod)) {
+      throw _Refused('No mod in ${ModCatalog.fileName} has the id "$mod".');
+    }
+    final gameModId = correction.gameModId?.trim();
+    if (correction.gameModId != null) {
+      if (gameModId!.isEmpty) throw const _Refused('The mod id is empty.');
+      if (gameModId.length > maxGameModIdLength) {
+        throw const _Refused('The mod id is longer than $maxGameModIdLength characters.');
+      }
+    }
+    final checkedId = correction.checkedId?.trim();
+    hands.entries[mod] = GameModIdHandEntry(
+      mod: mod,
+      gameModId: gameModId,
+      checkedId: checkedId == null || checkedId.isEmpty ? null : checkedId,
+      on: day,
+    );
+    log(gameModId == null ? '"$mod" has no mod id.' : 'The mod id of "$mod" is "$gameModId".');
+  }
+
+  GameModIdHandEntries _loadHands() {
+    try {
+      final hands = GameModIdHandEntries.read(dataPath);
+      _handsBefore = _entriesOf(hands);
+      return _hands = hands;
+    } on UnreadableFile {
+      throw StateError('${GameModIdHandEntries.fileName} could not be read. Fix or remove it first. '
+          'Nothing was saved.');
+    }
+  }
+
+  static Map<String, String> _entriesOf(GameModIdHandEntries hands) =>
+      {for (final entry in hands.entries.values) entry.mod: jsonEncode(entry.toMap())};
+
+  bool get _handsChanged =>
+      _hands != null && !const MapEquality<String, String>().equals(_entriesOf(_hands!), _handsBefore);
 
   // --- Takedowns ---
 
@@ -423,6 +489,10 @@ class _Edits {
     if (_requirementsChanged) {
       await _requirements!.save();
       log('Saved ${RequirementNameStore.fileName}.');
+    }
+    if (_handsChanged) {
+      await _hands!.save();
+      log('Saved ${GameModIdHandEntries.fileName}.');
     }
   }
 }

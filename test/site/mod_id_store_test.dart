@@ -132,7 +132,7 @@ void main() {
     expect(
       store.load,
       throwsA(isA<StateError>().having(
-        (e) => e.message, 'message', contains('Cannot read the mod id file'))),
+        (e) => e.message, 'message', contains('Cannot read the catalog id file'))),
     );
   });
 

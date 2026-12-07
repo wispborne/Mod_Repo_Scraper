@@ -27,9 +27,14 @@ class PublicModList with PublicModListMappable {
 /// [summaryIsGenerated] says which of the two [summary] is.
 @MappableClass(ignoreNull: true)
 class PublicMod with PublicModMappable {
-  /// The mod's permanent id, handed out the first time the mod was seen and
+  /// The mod's catalog id, handed out the first time the mod was seen and
   /// never changed after that. The mod's web address is built from it.
   final String id;
+
+  /// The `id` in the mod's `mod_info.json`: the id the game and mod managers
+  /// know it by. Read from the mod's download and checked, or given by hand.
+  /// Left out when it is not known.
+  final String? gameModId;
 
   /// The mod's name as its thread wrote it, brackets, version and all. The
   /// site searches this, so an old spelling still finds the mod.
@@ -232,6 +237,7 @@ class PublicMod with PublicModMappable {
 
   PublicMod({
     required this.id,
+    this.gameModId,
     required this.name,
     this.displayName,
     this.authors = const [],

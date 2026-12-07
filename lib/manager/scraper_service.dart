@@ -28,6 +28,7 @@ import '../bot/scraper/qb/scraper_engine.dart';
 import '../bot/scraper/qb/throttled_client.dart';
 import '../catalog/catalog_step.dart';
 import '../catalog/discord_posts.dart';
+import '../catalog/game_mod_ids.dart';
 import '../catalog/mod_catalog.dart';
 import '../catalog/source_post.dart';
 import '../bot/scraper/author_aliases.dart';
@@ -62,6 +63,9 @@ class JobOutcome {
   /// True when the job stopped because it was asked to.
   final bool cancelled;
 
+  /// A mod file read's counts. Null for every other job.
+  final FileCounts? files;
+
   const JobOutcome({
     this.itemsDone = 0,
     this.itemsTotal = 0,
@@ -69,14 +73,18 @@ class JobOutcome {
     this.llmCalls = 0,
     this.guardrailStop,
     this.cancelled = false,
+    this.files,
   });
 
-  RunCounters toCounters() => RunCounters(
-        itemsDone: itemsDone,
-        itemsTotal: itemsTotal,
-        errors: errors,
-        llmCalls: llmCalls,
-      );
+  RunCounters toCounters() {
+    final counters = RunCounters(
+      itemsDone: itemsDone,
+      itemsTotal: itemsTotal,
+      errors: errors,
+      llmCalls: llmCalls,
+    );
+    return files == null ? counters : counters.withFiles(files!);
+  }
 }
 
 /// Something that can do one job and say how it went.
@@ -153,6 +161,7 @@ class ScraperService implements JobRunner {
   /// The takedown list the running job read when it started. Only one job
   /// runs at a time, so one field is enough.
   TakedownList _takedowns = const TakedownList();
+  GameModIdHandEntries? _gameModIdHands;
 
   /// Builds the store, the caches and the link client once. They are shared by
   /// every job, so the answers read from disk are read once.
@@ -255,6 +264,7 @@ class ScraperService implements JobRunner {
     // the job with every output as it was. The LLM test publishes nothing.
     if (request.kind != JobKind.llmTest) {
       _takedowns = TakedownList.read(environment.dataPath);
+      _gameModIdHands = GameModIdHandEntries.read(environment.dataPath);
       AuthorAliasFile.install(environment.dataPath);
     }
     switch (request.kind) {
@@ -291,6 +301,7 @@ class ScraperService implements JobRunner {
       case JobKind.restoreTakedown:
       case JobKind.setAuthorAliases:
       case JobKind.saveCorrections:
+      case JobKind.readModFiles:
         // These run both pipelines, so a JobRouter runs them, handing this
         // service its own half as a fullRun or a rebuildBundle.
         throw ArgumentError(
@@ -1402,6 +1413,7 @@ class ScraperService implements JobRunner {
     final catalog = await catalogStep.run(
         debugCollector: collector,
         takedowns: _takedowns,
+        gameModIdHands: _gameModIdHands,
         log: reporter?.log);
     if (collector != null) {
       await mergeDebugWriter.save(
@@ -1552,45 +1564,11 @@ class ScraperService implements JobRunner {
       );
     }
 
-    final idleTimeout = Duration(seconds: guardrails.llmIdleTimeoutSeconds);
-    final totalTimeout = Duration(seconds: guardrails.llmTimeoutSeconds);
-    // A client of its own keeps LLM calls spaced out and off the scraper's
-    // recording client.
-    final primaryClient = ThrottledClient(client: http.Client(), delayMs: 250);
-    final primary = OpenAiCompatibleClient(
-      client: primaryClient,
-      baseUrl: settings.baseUrl,
-      model: settings.model,
-      apiToken: settings.apiToken,
-      disableThinking: settings.disableThinking,
-      structuredOutput: settings.structuredOutput,
-      idleTimeout: idleTimeout,
-      totalTimeout: totalTimeout,
-    );
-
-    ThrottledClient? fallbackClient;
-    LlmClient client = primary;
-    if (settings.hasFallback) {
-      fallbackClient = ThrottledClient(client: http.Client(), delayMs: 250);
-      final fallback = OpenAiCompatibleClient(
-        client: fallbackClient,
-        baseUrl: settings.fallbackBaseUrl!,
-        model: settings.fallbackModel!,
-        apiToken: settings.fallbackApiToken,
-        disableThinking: settings.fallbackDisableThinking,
-        structuredOutput: settings.fallbackStructuredOutput,
-        idleTimeout: idleTimeout,
-        totalTimeout: totalTimeout,
-      );
-      client = FallbackLlmClient(
-        primary: primary,
-        fallback: fallback,
-        primaryLabel: '${settings.model} @ ${settings.baseUrl}',
-        fallbackLabel:
-            '${settings.fallbackModel} @ ${settings.fallbackBaseUrl}',
-        switchAllowed: _fallbackSwitchAllowed(settings),
-      );
-    }
+    final built = buildLlmClients(settings, guardrails);
+    final primary = built.primary;
+    final client = built.client;
+    final primaryClient = built.primaryHttp;
+    final fallbackClient = built.fallbackHttp;
 
     return _JobLlm(
       // Pictures go to the primary alone. A picture it cannot read must never
@@ -1614,7 +1592,7 @@ class ScraperService implements JobRunner {
   /// not spending. `llm_fallback_free_to_paid` reopens it. Every other pairing —
   /// both paid, both free, or a paid primary with a cheaper fallback — is always
   /// allowed.
-  static bool _fallbackSwitchAllowed(LlmSettings settings) {
+  static bool fallbackSwitchAllowed(LlmSettings settings) {
     if (settings.fallbackFreeToPaid) return true;
     final primaryCost =
         endpointCost(baseUrl: settings.baseUrl, model: settings.model);
@@ -1756,4 +1734,52 @@ class _CoverItem {
     this.plan,
     this.oldestAnswer,
   });
+}
+
+
+/// The LLM clients a job uses: the primary endpoint, and the client that falls
+/// over to the fallback endpoint when one is set up and allowed. Close both
+/// HTTP clients when the job ends.
+({LlmClient client, OpenAiCompatibleClient primary, ThrottledClient primaryHttp, ThrottledClient? fallbackHttp})
+    buildLlmClients(LlmSettings settings, ScraperGuardrails guardrails) {
+  final idleTimeout = Duration(seconds: guardrails.llmIdleTimeoutSeconds);
+  final totalTimeout = Duration(seconds: guardrails.llmTimeoutSeconds);
+  // A client of its own keeps LLM calls spaced out and off the scraper's
+  // recording client.
+  final primaryClient = ThrottledClient(client: http.Client(), delayMs: 250);
+  final primary = OpenAiCompatibleClient(
+    client: primaryClient,
+    baseUrl: settings.baseUrl,
+    model: settings.model,
+    apiToken: settings.apiToken,
+    disableThinking: settings.disableThinking,
+    structuredOutput: settings.structuredOutput,
+    idleTimeout: idleTimeout,
+    totalTimeout: totalTimeout,
+  );
+
+  ThrottledClient? fallbackClient;
+  LlmClient client = primary;
+  if (settings.hasFallback) {
+    fallbackClient = ThrottledClient(client: http.Client(), delayMs: 250);
+    final fallback = OpenAiCompatibleClient(
+      client: fallbackClient,
+      baseUrl: settings.fallbackBaseUrl!,
+      model: settings.fallbackModel!,
+      apiToken: settings.fallbackApiToken,
+      disableThinking: settings.fallbackDisableThinking,
+      structuredOutput: settings.fallbackStructuredOutput,
+      idleTimeout: idleTimeout,
+      totalTimeout: totalTimeout,
+    );
+    client = FallbackLlmClient(
+      primary: primary,
+      fallback: fallback,
+      primaryLabel: '${settings.model} @ ${settings.baseUrl}',
+      fallbackLabel:
+          '${settings.fallbackModel} @ ${settings.fallbackBaseUrl}',
+      switchAllowed: ScraperService.fallbackSwitchAllowed(settings),
+    );
+  }
+  return (client: client, primary: primary, primaryHttp: primaryClient, fallbackHttp: fallbackClient);
 }

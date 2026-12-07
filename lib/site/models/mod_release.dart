@@ -23,7 +23,7 @@ class ModReleaseFeed with ModReleaseFeedMappable {
 /// misreadings never make one.
 @MappableClass(ignoreNull: true)
 class ModRelease with ModReleaseMappable {
-  /// The mod's permanent id, so the row can link to its page.
+  /// The mod's catalog id, so the row can link to its page.
   final String modId;
 
   /// The mod's name at the time the release was seen.

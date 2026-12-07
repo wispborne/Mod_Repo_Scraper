@@ -11,7 +11,7 @@ import 'source_post.dart';
 
 part 'takedowns.mapper.dart';
 
-/// One mod taken down at somebody's request: its permanent id, the name it was
+/// One mod taken down at somebody's request: its catalog id, the name it was
 /// published under, the source posts it blocks and the day it was added.
 ///
 /// [posts] are post keys. A whole post (`discord:1507163509224509510`) blocks
@@ -64,7 +64,7 @@ class TakedownList with TakedownListMappable {
   bool get isEmpty => mods.isEmpty && authors.isEmpty;
 
   /// Every entry's key: a mod entry's id, or `author:` and an author entry's
-  /// first name. A mod id never holds a colon, so the two cannot clash.
+  /// first name. A catalog id never holds a colon, so the two cannot clash.
   List<String> get entryKeys => [
         for (final mod in mods) mod.id,
         for (final author in authors) authorKey(author),
@@ -247,7 +247,7 @@ Map<String, dynamic> previewTakedown(
   }
 
   final names = [for (final name in authors) if (name.trim().isNotEmpty) name.trim()];
-  if (names.isEmpty) return {'error': 'Give a mod id or at least one author name.'};
+  if (names.isEmpty) return {'error': 'Give a catalog id or at least one author name.'};
   final entry = TakedownList(authors: [AuthorTakedown(names: names, on: '')]);
   final mods = <Map<String, dynamic>>[];
   final ids = <String>{};

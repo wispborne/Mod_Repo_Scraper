@@ -418,6 +418,10 @@ describe('words in any order', () => {
 describe('exact names come first', () => {
   const cases = [
     ['nexerelin', 'nexerelin'],
+    // The id from mod_info.json, typed whole, names the mod like its name.
+    ['lw_lazylib', 'lazylib'],
+    ['shaderlib', 'graphicslib'],
+    ['indevo', 'industrial-evolution'],
     ['NeXeReLiN', 'nexerelin'],
     ['console commands', 'console-commands'],
     ['consolecommands', 'console-commands'],
@@ -976,6 +980,14 @@ describe('asking about one field', () => {
     exactly('modversion:v1.7.1', ['amazigh-s-ship-foundry']);
   });
 
+  test('id looks only at the id from mod_info.json', () => {
+    exactly('id:lw_lazylib', ['lazylib']);
+    exactly('id:shaderlib', ['graphicslib']);
+    exactly('id:IndEvo', ['industrial-evolution']);
+    // GraphicsLib's id is not its name, so the name term does not find it.
+    misses('name:shaderlib', 'graphicslib');
+  });
+
   test('name looks only at the name', () => {
     exactly('name:seeker', SEEKERS);
     exactly('name:"unknown contact"', ['seeker-unknown-contact']);
@@ -1273,6 +1285,12 @@ describe('suggested search terms', () => {
     const found = searchCompletions(fixture, text, cursor);
     return found ? found.items.map((item) => item.insert) : [];
   };
+
+  test('id: is offered, and suggests no values', () => {
+    assert.deepEqual(offered('id'), ['id:']);
+    assert.deepEqual(offered('id:'), []);
+    assert.deepEqual(offered('id:lw'), []);
+  });
 
   test('typing the start of a term name suggests that term', () => {
     assert.deepEqual(offered('po'), ['posted-on:']);

@@ -734,7 +734,28 @@ class PostExtractor {
     SourcePost source,
     _ReadPosts read,
     List<DownloadCandidate> ruleCandidates,
-  ) {
+  ) =>
+      _userPrompts(source, read, ruleCandidates,
+          maxInputChars: maxInputChars, pictureCaptions: pictureCaptions, log: _log);
+
+  /// The fingerprint the store keeps for [source], worked out the same way a
+  /// read does, with no model call. `mod-files.json` uses it to tell whether
+  /// a mod's post changed, whether the LLM is on or off. [ruleCandidates] are
+  /// the download resolver's saved candidates for the post.
+  static String fingerprintFor(SourcePost source, List<DownloadCandidate> ruleCandidates, {int? maxInputChars}) =>
+      _fingerprintOf(
+          source,
+          _userPrompts(source, _ReadPosts.of(source), ruleCandidates, maxInputChars: maxInputChars)
+              .fingerprinted);
+
+  static ({String sent, String fingerprinted}) _userPrompts(
+    SourcePost source,
+    _ReadPosts read,
+    List<DownloadCandidate> ruleCandidates, {
+    int? maxInputChars,
+    PictureCaptionStore? pictureCaptions,
+    Logger? log,
+  }) {
     final reduced = read.combined;
 
     // Flag reduced links the scraper already marked downloadable.
@@ -773,7 +794,7 @@ class PostExtractor {
           followUpTexts.fold<int>(0, (n, text) => n + text.length);
       final roomForFirst = cap - followUpLength;
       if (bodyText.length > roomForFirst) {
-        _log.warning(
+        log?.warning(
             'The opening posts of ${source.label} run to '
             '${bodyText.length + followUpLength} chars; trimming the first '
             'post to ${roomForFirst < 0 ? 0 : roomForFirst} before sending to '

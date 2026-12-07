@@ -23,7 +23,7 @@ Future<void> main(List<String> arguments) async {
     ..addFlag('help', abbr: 'h', negatable: false);
   final args = parser.parse(arguments);
   if (args['help'] as bool) {
-    stdout.writeln('Links each permanent id to its source posts.\n${parser.usage}');
+    stdout.writeln('Links each catalog id to its source posts.\n${parser.usage}');
     return;
   }
 

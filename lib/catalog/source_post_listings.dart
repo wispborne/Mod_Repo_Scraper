@@ -15,7 +15,7 @@ class PostListings {
 
   /// When the post is a Collection — two or more mods, none of them the one
   /// the rules named — this is the rules listing it dropped. Its name is the
-  /// Collection's name, and its permanent id, if it already had one, stays
+  /// Collection's name, and its catalog id, if it already had one, stays
   /// reserved for a page listing the mods. Null when the post is not one.
   final Listing? collection;
 

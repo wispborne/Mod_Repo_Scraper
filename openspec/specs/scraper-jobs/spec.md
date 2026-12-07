@@ -99,6 +99,6 @@ A `saveCorrections` request SHALL carry a list of corrections: take down a mod, 
 - **THEN** all three files are saved and the outputs are rebuilt once
 
 #### Scenario: One refused
-- **WHEN** one of three corrections takes down a mod id that does not exist
+- **WHEN** one of three corrections takes down a catalog id that does not exist
 - **THEN** the job fails naming that correction, and none of the three files changes
 

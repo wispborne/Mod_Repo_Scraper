@@ -6,7 +6,7 @@
 /// version like "1.0.a" in place. That caution is wrong for matching: the merge
 /// calls a mod "Useful.Tithes 1.0.a" and the LLM calls the same mod
 /// "Useful.Tithes", and reading those as two mods would publish a second page
-/// for one that already has one, with a permanent id nobody can take back.
+/// for one that already has one, with a catalog id nobody can take back.
 ///
 /// So matching gets its own, keener cleaner. It is only ever used to compare
 /// two names, never to name anything, so it can afford to take off more.

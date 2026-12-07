@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:mod_repo_scraper/manager/job.dart';
 import 'package:mod_repo_scraper/manager/job_manager.dart';
 import 'package:mod_repo_scraper/manager/manager_api.dart';
+import 'package:mod_repo_scraper/manager/modrepo_service.dart';
 import 'package:mod_repo_scraper/manager/run_history_store.dart';
 import 'package:mod_repo_scraper/viewer/api.dart';
 import 'package:mod_repo_scraper/viewer/data_access.dart';
@@ -176,6 +177,29 @@ void main() {
       expect(res.statusCode, 400);
       expect((jsonDecode(await res.readAsString()) as Map)['error'],
           contains('"discordThreadIds"'));
+    });
+
+    test('a mod file read on a server that cannot read mod files', () async {
+      final res = await call('POST', 'jobs', body: {'kind': 'readModFiles'});
+      expect(res.statusCode, 400);
+      expect((jsonDecode(await res.readAsString()) as Map)['error'],
+          'This server is not set up to read mod files.');
+    });
+
+    test('a read of chosen mods that names no mod', () async {
+      final router = JobRouter(qb: service, modRepo: service, publish: service, modFiles: service);
+      final routed = JobManager(service: router, history: RunHistoryStore(dir.path));
+      await routed.load();
+      final api = ManagerApi(manager: routed, dataPath: dir.path).router;
+      final res = await api(Request(
+        'POST',
+        Uri.parse('http://localhost/jobs'),
+        body: jsonEncode({'kind': 'readModFiles', 'modFileScope': 'chosen'}),
+        headers: _jsonHeaders,
+      ));
+      expect(res.statusCode, 400);
+      expect((jsonDecode(await res.readAsString()) as Map)['error'], contains('"modIds"'));
+      expect(service.ran, isEmpty);
     });
 
     test('nothing refused reaches the queue or the history', () async {

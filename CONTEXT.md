@@ -25,11 +25,11 @@ One mod as one source post describes it. Found either by fixed rules or by the L
 _Avoid_: Candidate, entry, record, ScrapedMod
 
 **Mod**:
-One real mod, formed by merging every listing that describes it. It has a permanent id.
+One real mod, formed by merging every listing that describes it. It has a catalog id.
 _Avoid_: Canonical mod, merged mod, catalog entry
 
 **Collection**:
-A source post that holds two or more mods. It is not itself a mod, but if its name already had a permanent id, it keeps that id and gets a page that lists the mods it holds.
+A source post that holds two or more mods. It is not itself a mod, but if its name already had a catalog id, it keeps that id and gets a page that lists the mods it holds.
 _Avoid_: Collection mod, mod pack (a mod pack is a mod)
 
 **Add-on**:
@@ -40,9 +40,17 @@ _Avoid_: Submod, plugin
 Another build of a mod on the same source post, such as a lite version. It is not a mod of its own. It is listed on that mod's page.
 _Avoid_: Fork (a fork is a separate mod by someone else)
 
-**Permanent id**:
-The name a mod's web address is built from. Once given, it never changes.
-_Avoid_: Slug, mod id (the game's own `mod_info.json` id is a different thing)
+**Catalog id**:
+A mod's permanent id in the catalog: the name its web address is built from. Once given, it never changes. It is kept in `mod-ids.json`, whose name is older than this term.
+_Avoid_: Permanent id (the old term), slug, mod id (that is the game's own id)
+
+**Mod file**:
+The archive a mod's download gives: the zip, rar or 7z file a player puts in their `mods` folder. The read job reads `mod_info.json` and the Version Checker file out of it and keeps a few KB.
+_Avoid_: Download (a download is the link, which may lead to a page rather than a file), archive (on its own), package
+
+**Mod id**:
+The `id` in a mod's `mod_info.json`: the name the game and TriOS know the mod by. A mod has at most one, and it is published only once it has been checked. In code and data it is `gameModId`, a name older than this term.
+_Avoid_: Game mod id (the old term), mod_info id, internal id
 
 ### What others publish
 

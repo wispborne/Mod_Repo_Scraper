@@ -69,7 +69,7 @@ void main() {
     }
   });
 
-  test('the secrets are the four tokens', () {
+  test('the secrets are the five tokens', () {
     expect(
         SettingsCatalog.settings
             .where((s) => s.group == SettingGroup.secret)
@@ -80,6 +80,7 @@ void main() {
           'modrepo_nexus_api_token',
           'llm_api_token',
           'llm_fallback_api_token',
+          'modfiles_github_token',
         });
   });
 

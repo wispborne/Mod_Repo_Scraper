@@ -83,6 +83,26 @@ enum JobKind {
   /// files, and publish when asked. If any correction is refused, nothing is
   /// saved. No network, no LLM.
   saveCorrections,
+
+  /// Read the mod files that are due (or every one, or the chosen mods'),
+  /// keeping each one's `mod_info.json` and Version Checker files in
+  /// `mod-files.json`. Then rebuild the catalog and website from saved files,
+  /// and publish when asked.
+  readModFiles,
+}
+
+/// Which mods a `readModFiles` job reads.
+@MappableEnum()
+enum ModFileScope {
+  /// Only mods whose posts or download changed, never-read mods, and files
+  /// whose last try failed for a reason that may pass.
+  changed,
+
+  /// Every mod's file, whatever was saved.
+  all,
+
+  /// The mods in [JobRequest.modIds], whatever was saved.
+  chosen,
 }
 
 /// What one [Correction] in a `saveCorrections` job does.
@@ -94,7 +114,7 @@ enum CorrectionKind {
   /// Take down every mod credited to the person called [Correction.names].
   takeDownAuthor,
 
-  /// Remove the takedown entry [Correction.entry]: a mod id, or `author:` and
+  /// Remove the takedown entry [Correction.entry]: a catalog id, or `author:` and
   /// an author entry's first name.
   restore,
 
@@ -114,6 +134,16 @@ enum CorrectionKind {
   /// (or the mods [Correction.modIds]), or none of our mods when neither is
   /// set. With [Correction.forget], the saved answer is removed instead.
   matchRequirement,
+
+  /// Give the mod [Correction.modId] the mod id [Correction.gameModId] by
+  /// hand, or none when it is null. [Correction.checkedId] is the id its
+  /// file gave when the entry was kept, so the mod stays out of review until
+  /// the file gives another.
+  setGameModId,
+
+  /// Remove the hand-entered mod id of the mod [Correction.modId], so
+  /// the id read from its file is used.
+  resetGameModId,
 }
 
 /// One change in a `saveCorrections` job. Only the fields its [kind] needs are
@@ -145,6 +175,12 @@ class Correction with CorrectionMappable {
   /// With several [modIds]: true when any one of them is enough.
   final bool anyOne;
 
+  /// The mod id a `setGameModId` gives [modId]. Null means none.
+  final String? gameModId;
+
+  /// On a `setGameModId`: the id the mod's file gave when the entry was kept.
+  final String? checkedId;
+
   const Correction({
     required this.kind,
     this.modId,
@@ -154,6 +190,8 @@ class Correction with CorrectionMappable {
     this.forget = false,
     this.modIds = const [],
     this.anyOne = false,
+    this.gameModId,
+    this.checkedId,
   });
 }
 
@@ -163,7 +201,7 @@ class RequirementChange with RequirementChangeMappable {
   /// The requirement name as a post writes it.
   final String written;
 
-  /// The mod it means, by permanent id. Null means none of our mods.
+  /// The mod it means, by catalog id. Null means none of our mods.
   final String? id;
 
   /// True removes the saved answer for [written]. The rules apply again.
@@ -320,6 +358,21 @@ class JobRequest with JobRequestMappable {
   /// The corrections a `saveCorrections` job applies, in order.
   final List<Correction> corrections;
 
+  /// Which mods a `readModFiles` job reads.
+  final ModFileScope modFileScope;
+
+  /// The mods a `readModFiles` job reads in the [ModFileScope.chosen] scope,
+  /// by catalog id.
+  final List<String> modIds;
+
+  /// Whether a `readModFiles` job forgets the LLM's saved picks for the
+  /// chosen mods' download pages, so they are asked about again.
+  final bool askAgain;
+
+  /// Whether a `fetchAndUpdate` job reads new and changed mod files after
+  /// rebuilding, before publishing.
+  final bool readModFiles;
+
   const JobRequest({
     required this.kind,
     this.topicIds = const [],
@@ -352,6 +405,10 @@ class JobRequest with JobRequestMappable {
     this.authorAliasNotSame = const [],
     this.llmRereadAll = false,
     this.corrections = const [],
+    this.modFileScope = ModFileScope.changed,
+    this.modIds = const [],
+    this.askAgain = false,
+    this.readModFiles = false,
   });
 
   /// A scrape over the boards, the way the CLI has always run.
@@ -566,13 +623,45 @@ class RunCounters with RunCountersMappable {
   /// nothing and are not counted.
   final int llmCalls;
 
+  /// Mod files tried, by a `readModFiles` job.
+  final int filesChecked;
+
+  /// Zips read in part, over byte ranges.
+  final int partialReads;
+
+  /// Files downloaded whole.
+  final int wholeDownloads;
+
+  /// Bytes fetched in all while reading mod files.
+  final int bytesDownloaded;
+
+  /// Mod files that could not be read. A dead link is a result, not an error.
+  final int filesFailed;
+
   const RunCounters({
     this.itemsDone = 0,
     this.itemsTotal = 0,
     this.errors = 0,
     this.llmCalls = 0,
+    this.filesChecked = 0,
+    this.partialReads = 0,
+    this.wholeDownloads = 0,
+    this.bytesDownloaded = 0,
+    this.filesFailed = 0,
   });
+
+  /// A copy with a mod file read's counts.
+  RunCounters withFiles(FileCounts files) => copyWith(
+        filesChecked: files.checked,
+        partialReads: files.partial,
+        wholeDownloads: files.whole,
+        bytesDownloaded: files.bytes,
+        filesFailed: files.failed,
+      );
 }
+
+/// What a `readModFiles` job has fetched so far.
+typedef FileCounts = ({int checked, int partial, int whole, int bytes, int failed});
 
 /// The record of one run, kept in `runs/runs-index.json`.
 @MappableClass()

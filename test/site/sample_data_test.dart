@@ -26,6 +26,8 @@ void main() {
 
     expect(parsed.mods, hasLength(5));
     expect(parsed.toMap(), equals(raw));
+    expect(parsed.mods.where((mod) => mod.gameModId != null), isNotEmpty,
+        reason: 'the Mod id row needs a sample to be drawn against');
   });
 
   test('updates.json parses back into ModReleaseFeed without loss', () {

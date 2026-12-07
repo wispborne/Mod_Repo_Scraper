@@ -7,6 +7,7 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
 import '../bot/scraper/author_aliases.dart';
+import '../modfiles/mod_file_service.dart';
 import 'corrections_service.dart';
 import 'job.dart';
 import 'job_manager.dart';
@@ -183,7 +184,12 @@ class ManagerApi {
       return _error('This server has no mod sources set up.',
           status: HttpStatus.notFound);
     }
-    return _json(modRepo.fetchChoices());
+    final modFiles = runner is JobRouter ? runner.modFiles : null;
+    return _json({
+      ...modRepo.fetchChoices(),
+      'modFiles': modFiles != null,
+      'modFilesEnabled': modFiles is ModFileService && modFiles.enabledInSettings,
+    });
   }
 
   // --- Jobs ---
@@ -287,8 +293,22 @@ class ManagerApi {
     if (request.kind == JobKind.takeDown &&
         (request.takedownModId?.trim() ?? '').isEmpty &&
         !request.takedownAuthors.any((name) => name.trim().isNotEmpty)) {
-      throw _BadRequest('A takedown needs a mod id in "takedownModId" or at '
+      throw _BadRequest('A takedown needs a catalog id in "takedownModId" or at '
           'least one name in "takedownAuthors".');
+    }
+    if (request.kind == JobKind.readModFiles) {
+      final runner = manager.service;
+      final modFiles = runner is JobRouter ? runner.modFiles : null;
+      if (modFiles == null) throw _BadRequest('This server is not set up to read mod files.');
+      if (request.modFileScope == ModFileScope.chosen && request.modIds.isEmpty) {
+        throw _BadRequest('Name at least one mod in "modIds" to read its mod file.');
+      }
+      if (modFiles is ModFileService && request.modIds.isNotEmpty) {
+        final unknown = modFiles.notCatalogMods(request.modIds);
+        if (unknown.isNotEmpty) {
+          throw _BadRequest('Not a mod in the catalog: ${unknown.join(', ')}.');
+        }
+      }
     }
     if (request.kind == JobKind.setRequirementNames &&
         !request.requirementChanges.any((c) => c.written.trim().isNotEmpty)) {

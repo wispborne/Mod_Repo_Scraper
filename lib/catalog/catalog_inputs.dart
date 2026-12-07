@@ -25,7 +25,7 @@ class CatalogListings {
   final List<Listing> listings;
 
   /// The rules listings of posts that turned out to be Collections. Each one's
-  /// permanent id, if it already had one, stays reserved for a page listing the
+  /// catalog id, if it already had one, stays reserved for a page listing the
   /// mods it holds.
   final List<Listing> collections;
 

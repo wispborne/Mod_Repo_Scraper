@@ -4,8 +4,11 @@ import 'package:path/path.dart' as p;
 
 import '../bot/scraper/debug/merge_debug_collector.dart';
 import '../bot/scraper/scraped_mod.dart';
+import '../modfiles/json_file.dart';
+import '../modfiles/mod_file_store.dart';
 import '../site/mod_id_store.dart';
 import 'catalog_inputs.dart';
+import 'game_mod_ids.dart';
 import 'left_out_posts.dart';
 import 'mod_catalog.dart';
 import 'takedowns.dart';
@@ -54,18 +57,32 @@ class CatalogStep {
   /// read here, and a list that cannot be read throws before anything is
   /// written. What the list left out is saved to `takedown-matches.json` for
   /// the viewer.
+  ///
+  /// [gameModIdHands] are the hand-entered mod ids the job read when it
+  /// started. Left out, they are read here, and a file that cannot be read
+  /// throws before anything is written. `mod-files.json` is read here; one
+  /// that cannot be read is logged and the build goes on with no file read.
   Future<ModCatalog?> run({
     List<ScrapedMod>? discordMods,
     List<ScrapedMod>? nexusMods,
     MergeDebugCollector? debugCollector,
     bool keepAllGameVersionsFromSameSource = false,
     TakedownList? takedowns,
+    GameModIdHandEntries? gameModIdHands,
     bool Function()? isCancelled,
     void Function(String message)? log,
     void Function(CatalogListings listings)? onListings,
   }) async {
     final started = DateTime.now();
     final list = takedowns ?? TakedownList.read(qbDataPath);
+    final hands = gameModIdHands ?? GameModIdHandEntries.read(qbDataPath);
+    ModFileStore? readFiles;
+    try {
+      readFiles = ModFileStore.load(qbDataPath);
+    } on UnreadableFile catch (e) {
+      log?.call('Unable to read ${e.path}, so no mod has a mod id from its file this build: ${e.cause}');
+      readFiles = null;
+    }
     final inputs = await CatalogInputs.read(
       qbDataPath: qbDataPath,
       discordMods: discordMods ?? _readCache('discord', log),
@@ -86,6 +103,11 @@ class CatalogStep {
       keepAllGameVersionsFromSameSource: keepAllGameVersionsFromSameSource,
       takedowns: list,
       log: log,
+      gameModIds: GameModIds(
+        files: readFiles?.files ?? const {},
+        readMods: readFiles?.mods ?? const {},
+        hand: hands,
+      ),
     );
 
     if (isCancelled?.call() ?? false) {
@@ -100,6 +122,11 @@ class CatalogStep {
       catalog.takedownReport.write(qbDataPath, catalog.generatedAt);
     } catch (e) {
       log?.call('Could not save what the takedowns left out, so the viewer shows the last build\'s: $e');
+    }
+    try {
+      catalog.gameModIdReport?.write(qbDataPath);
+    } catch (e) {
+      log?.call('Unable to save how mod ids were decided, so the viewer shows the last build\'s: $e');
     }
     try {
       LeftOutPosts(builtAt: catalog.generatedAt, topics: inputs.leftOut, pointers: inputs.pointers)

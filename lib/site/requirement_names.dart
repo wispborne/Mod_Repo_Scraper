@@ -29,7 +29,7 @@ class RequirementAnswer {
   /// The name as a post first wrote it.
   final String written;
 
-  /// The mods it means, by permanent id. Empty means it is none of our mods.
+  /// The mods it means, by catalog id. Empty means it is none of our mods.
   /// Only a hand entry can name more than one.
   final List<String> ids;
 
@@ -320,7 +320,7 @@ enum RequirementUseKind { needs, optional, conflict }
 
 /// One mod whose post wrote a requirement name.
 class RequirementUse {
-  /// The permanent id of the mod whose post includes the dependency name.
+  /// The catalog id of the mod whose post includes the dependency name.
   final String id;
 
   final RequirementUseKind as;

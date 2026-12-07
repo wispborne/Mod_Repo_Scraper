@@ -6,6 +6,7 @@ import { el, clear, api, pager, pageSizePreference, infoButton } from '../lib.js
 import { pageLayout } from '../frame.js';
 import { hashQuery, buildHash } from '../routes.js';
 import { modHref } from '../mod_words.js';
+import { STATUSES, STATUS_LABELS } from '../mod_file_parts.js';
 
 const PAGE_ID = 'mods';
 
@@ -31,6 +32,7 @@ export function render({ content, onLeave }) {
     q: query.get('q') || '',
     filters: new Set((query.get('filters') || '').split(',').map((s) => s.trim()).filter((s) => FILTER_KEYS.has(s))),
     sort: query.get('sort') in SORTS ? query.get('sort') : 'name',
+    modFile: STATUSES.some(([key]) => key === query.get('modFile')) ? query.get('modFile') : '',
     dir: null,
     page: Math.max(0, (parseInt(query.get('page'), 10) || 1) - 1),
     pageSize: pageSizePreference(),
@@ -77,6 +79,7 @@ export function render({ content, onLeave }) {
     history.replaceState(null, '', buildHash([PAGE_ID], {
       q: view.q,
       filters: [...view.filters].join(','),
+      modFile: view.modFile || null,
       sort: view.sort === 'name' ? null : view.sort,
       dir: view.dir === SORTS[view.sort] ? null : view.dir,
       page: view.pageSize && view.page > 0 ? view.page + 1 : null,
@@ -101,7 +104,19 @@ export function render({ content, onLeave }) {
         },
       }, [label, counts[key] == null ? null : el('span', { class: 'ml-filter-count', text: ` ${counts[key]}` })]));
     }
-    if (view.filters.size) {
+    // The mod file status, from the last catalog build's mod id report.
+    const modFile = el('select', { class: 'select ml-modfile', 'aria-label': 'Mod file status' }, [
+      el('option', { value: '', text: 'Any mod file status' }),
+      ...STATUSES.map(([key, label]) => el('option', { value: key, text: label })),
+    ]);
+    modFile.value = view.modFile;
+    modFile.addEventListener('change', () => {
+      view.modFile = modFile.value;
+      view.page = 0;
+      load();
+    });
+    filterBar.append(modFile);
+    if (view.filters.size || view.modFile) {
       filterBar.append(el('button', {
         type: 'button',
         class: 'link-button pl-clear',
@@ -109,6 +124,7 @@ export function render({ content, onLeave }) {
         text: 'Clear filters',
         onclick: () => {
           view.filters = new Set();
+          view.modFile = '';
           view.page = 0;
           load();
         },
@@ -168,6 +184,7 @@ export function render({ content, onLeave }) {
       data = await api('mods', {
         q: view.q,
         filters: [...view.filters].join(','),
+        modFile: view.modFile,
         sort: view.sort,
         dir: view.dir,
         page: view.page,
@@ -215,6 +232,7 @@ function modTable(items, view, onSort) {
     sortHead('authors', 'Authors'),
     sortHead('gameVersion', 'Game version'),
     el('th', { text: 'Mod version' }),
+    el('th', { text: 'Mod id' }),
     el('th', { text: 'Sources' }),
     el('th', { text: 'Download' }),
     sortHead('conflicts', 'Notes'),
@@ -240,6 +258,10 @@ function modTable(items, view, onSort) {
       el('td', { class: 'ml-authors', text: (row.authors || []).join(', ') }),
       el('td', { class: 'ml-game mono', text: row.gameVersion || '' }),
       el('td', { class: 'ml-version mono', text: row.modVersion || '' }),
+      el('td', { class: 'ml-gameid' }, [
+        row.gameModId ? el('code', { text: row.gameModId }) : null,
+        row.modFileStatus === 'review' ? el('span', { class: 'tag tag-warning', text: STATUS_LABELS.review }) : null,
+      ]),
       el('td', { class: 'ml-sources', text: (row.sources || []).map((s) => SOURCE_WORDS[String(s).toLowerCase()] || s).join(', ') }),
       el('td', {
         class: `ml-download${row.hasDownload ? '' : ' warn-text'}`,
@@ -263,7 +285,8 @@ function modTable(items, view, onSort) {
 function legend() {
   const item = (label, text) => el('div', {}, [el('dt', { text: label }), el('dd', { text })]);
   return el('dl', { class: 'pl-legend' }, [
-    item('Name', 'The name Starmodder shows, with the mod’s permanent id under it.'),
+    item('Name', 'The name Starmodder shows, with the mod’s catalog id under it.'),
+    item('Mod id', 'The id in the mod’s mod_info.json, read from its download. The Mod ids page says how each was decided.'),
     item('Sources', 'Where the mod was found: the forum, Discord or Nexus.'),
     item('Download', 'Whether Starmodder offers a download for it.'),
     item('Notes', 'Taken down, the conflicts its post names, and what the author says about AI use. This column sorts by the number of conflicts.'),

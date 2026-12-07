@@ -13,6 +13,7 @@ import '../bot/scraper/nexus_reader.dart';
 import '../bot/scraper/scraped_mod.dart';
 import '../catalog/catalog_step.dart';
 import '../catalog/discord_posts.dart';
+import '../catalog/game_mod_ids.dart';
 import '../bot/scraper/author_aliases.dart';
 import '../catalog/takedowns.dart';
 import '../site/public_site_step.dart';
@@ -107,6 +108,7 @@ class ModRepoService implements JobRunner {
     // Read before anything is fetched or written: a list that cannot be read
     // stops the job with ModRepo.json and the catalog as they were.
     final takedowns = TakedownList.read(environment.snapshotPath);
+    final gameModIdHands = GameModIdHandEntries.read(environment.snapshotPath);
     AuthorAliasFile.install(environment.snapshotPath);
 
     final mods = <ScrapedMod>[];
@@ -175,7 +177,7 @@ class ModRepoService implements JobRunner {
     }
 
     // The catalog: every source post's listings, merged once, each mod given
-    // its permanent id through its source posts. Saved files only, and written
+    // its catalog id through its source posts. Saved files only, and written
     // here only if nobody has asked to stop.
     final catalog = await catalogStep.run(
       discordMods: bySource[ModSourceKind.discord] ?? const [],
@@ -183,6 +185,7 @@ class ModRepoService implements JobRunner {
       debugCollector: collector,
       keepAllGameVersionsFromSameSource: request.keepAllGameVersions,
       takedowns: takedowns,
+      gameModIdHands: gameModIdHands,
       isCancelled: () => cancel?.isCancelled ?? false,
       log: reporter.log,
     );
@@ -666,6 +669,10 @@ class JobRouter implements JobRunner {
   /// When null, `saveCorrections` is refused.
   final JobRunner? corrections;
 
+  /// Reads mod files. When null, `readModFiles` is refused and a
+  /// `fetchAndUpdate` skips its mod file step.
+  final JobRunner? modFiles;
+
   const JobRouter({
     required this.qb,
     required this.modRepo,
@@ -673,6 +680,7 @@ class JobRouter implements JobRunner {
     this.takedowns,
     this.authorAliases,
     this.corrections,
+    this.modFiles,
   });
 
   @override
@@ -687,6 +695,9 @@ class JobRouter implements JobRunner {
     }
     if (request.isCorrectionKind) {
       return _runCorrection(request, reporter: reporter, cancel: cancel, runId: runId);
+    }
+    if (request.kind == JobKind.readModFiles) {
+      return _runModFiles(request, reporter: reporter, cancel: cancel, runId: runId);
     }
     return _runnerFor(request)
         .runJob(request, reporter: reporter, cancel: cancel, runId: runId);
@@ -748,10 +759,23 @@ class JobRouter implements JobRunner {
       runId: runId,
     );
 
+    // Then the mod files of the mods that changed, when asked, and the
+    // catalog and website again so their mod ids go out.
+    var errors = merge.errors + qbOutcome.errors;
+    var llmCalls = qbOutcome.llmCalls;
+    FileCounts? files;
+    if (fetch && request.readModFiles && modFiles != null && !qbOutcome.cancelled && !(cancel?.isCancelled ?? false)) {
+      final read = await _readAndRebuild(const JobRequest(kind: JobKind.readModFiles),
+          reporter: reporter, cancel: cancel, runId: runId);
+      errors += read.errors;
+      llmCalls += read.llmCalls;
+      files = read.files;
+      if (read.cancelled || (cancel?.isCancelled ?? false)) return read;
+    }
+
     // Last, the outputs go out when the request asks. A run that hit the LLM
     // call limit still publishes, as the scheduled run does: what it built is
     // whole, and the rest is read next time.
-    var errors = merge.errors + qbOutcome.errors;
     if (fetch && request.publishAfter && !qbOutcome.cancelled && !(cancel?.isCancelled ?? false)) {
       final published = await publish.runJob(
         JobRequest.publishOutputs(),
@@ -767,9 +791,74 @@ class JobRouter implements JobRunner {
       itemsDone: qbOutcome.itemsDone,
       itemsTotal: qbOutcome.itemsTotal,
       errors: errors,
-      llmCalls: qbOutcome.llmCalls,
+      llmCalls: llmCalls,
       guardrailStop: qbOutcome.guardrailStop,
       cancelled: qbOutcome.cancelled,
+      files: files,
+    );
+  }
+
+  /// A `readModFiles` job: the read, then the catalog and website rebuilt
+  /// from saved files, then the outputs published when the request asks.
+  /// Nothing is rebuilt when the job was stopped.
+  Future<JobOutcome> _runModFiles(
+    JobRequest request, {
+    required RunReporter reporter,
+    CancelToken? cancel,
+    String? runId,
+  }) async {
+    if (modFiles == null) throw StateError('This manager was set up without a way to read mod files.');
+    final read = await _readAndRebuild(request, reporter: reporter, cancel: cancel, runId: runId);
+    if (read.cancelled || (cancel?.isCancelled ?? false)) return read;
+    var errors = read.errors;
+    if (request.publishAfter) {
+      final published = await publish.runJob(
+        JobRequest.publishOutputs(),
+        reporter: reporter,
+        cancel: cancel,
+        runId: runId,
+      );
+      errors += published.errors;
+      if (published.cancelled) return published;
+    }
+    return JobOutcome(
+      itemsDone: read.itemsDone,
+      itemsTotal: read.itemsTotal,
+      errors: errors,
+      llmCalls: read.llmCalls,
+      guardrailStop: read.guardrailStop,
+      files: read.files,
+    );
+  }
+
+  /// Reads the mod files, then rebuilds the catalog, bundle and website from
+  /// saved files when a file was tried.
+  Future<JobOutcome> _readAndRebuild(
+    JobRequest request, {
+    required RunReporter reporter,
+    CancelToken? cancel,
+    String? runId,
+  }) async {
+    final read = await modFiles!.runJob(request, reporter: reporter, cancel: cancel, runId: runId);
+    if (read.cancelled || (cancel?.isCancelled ?? false)) return read;
+    if ((read.files?.checked ?? 0) == 0) {
+      reporter.log('No mod file was read, so the outputs were not rebuilt.');
+      return read;
+    }
+    final rebuild = await qb.runJob(
+      const JobRequest(kind: JobKind.rebuildBundle, collectMergeDebug: true),
+      reporter: reporter,
+      cancel: cancel,
+      runId: runId,
+    );
+    return JobOutcome(
+      itemsDone: read.itemsDone,
+      itemsTotal: read.itemsTotal,
+      errors: read.errors + rebuild.errors,
+      llmCalls: read.llmCalls,
+      guardrailStop: read.guardrailStop,
+      cancelled: rebuild.cancelled,
+      files: read.files,
     );
   }
 
@@ -860,4 +949,5 @@ String jobKindLabel(JobKind kind) => switch (kind) {
       JobKind.takeDown => 'take down',
       JobKind.restoreTakedown => 'restore a takedown',
       JobKind.saveCorrections => 'save corrections',
+      JobKind.readModFiles => 'read mod files',
     };

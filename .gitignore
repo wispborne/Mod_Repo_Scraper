@@ -57,3 +57,6 @@ QBMBAMM
 /site/version.json
 # The website changelog, written from git by the release workflow.
 /site/changelog.json
+
+# Results of trial runs, kept locally (large, and they name the LLM server).
+/trial-results/

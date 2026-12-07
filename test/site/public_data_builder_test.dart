@@ -19,6 +19,7 @@ import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_summary.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/post_extraction.dart';
 import 'package:mod_repo_scraper/bot/scraper/scraped_mod.dart';
 import 'package:mod_repo_scraper/site/mod_id_store.dart';
+import 'package:mod_repo_scraper/site/catalog_extras.dart';
 import 'package:mod_repo_scraper/site/models/catalog_extras.dart';
 import 'package:mod_repo_scraper/site/models/mod_conflict.dart';
 import 'package:mod_repo_scraper/site/models/mod_release.dart';
@@ -3076,7 +3077,7 @@ void main() {
     );
   });
 
-  test('mods.json stays under 2 MB for a mod set the size of the real one', () {
+  test('mods.json stays under 3 MB for a mod set the size of the real one', () {
     // The real set is around 1,100 mods, now that a thread the merge never saw
     // is published too. Twelve hundred, each with a long name, a full-length
     // summary, an AI summary beside it, several authors and categories, two
@@ -3114,9 +3115,7 @@ void main() {
 
     final trilink = 'https://trilink.wispborne.com/open.html?mod='
         '${'%7B%22url%22%3A%22https%3A%2F%2Fraw.githubusercontent.com%2F' * 4}';
-    final data = buildFrom(
-      mods: mods,
-      bundle: bundleOf(index: [
+    final bundle = bundleOf(index: [
         for (var i = 0; i < 1200; i++)
           thread(
             topicId: i,
@@ -3158,7 +3157,13 @@ void main() {
             topicId: i,
             lastEditDate: 'August 12, 2026, 04:15:02 PM by Some Author',
           ),
-      }),
+      });
+    // Every mod also has a mod id as long as the longer real ones.
+    final data = builder.build(
+      mods: [
+        for (final mod in catalogOf(mods, bundle: bundle)) mod.withGameModId('some_author_long_mod_id_${mod.id.length}'),
+      ],
+      bundle: bundle,
     );
     final bytes = utf8
         .encode(const JsonEncoder.withIndent('  ').convert(data.list.toMap()))
@@ -3167,7 +3172,9 @@ void main() {
     expect(data.list.mods, hasLength(1200));
     expect(data.list.mods.first.editedOn, isNotNull,
         reason: 'the day a post was last edited is one more field on the record');
-    expect(bytes, lessThan(2 * 1024 * 1024),
+    // Raised from 2 MB when the mod id was added. Cloudflare sends the
+    // file compressed, so a reader downloads about a fifth of this.
+    expect(bytes, lessThan(3 * 1024 * 1024),
         reason: 'mods.json came to ${(bytes / 1024).round()} KB');
     expect(data.list.mods.first.bestDownload, isNotNull,
         reason: 'the worst case has to include what a card downloads');
@@ -3175,13 +3182,24 @@ void main() {
         reason: 'the day a thread was last posted on is one more field on the '
             'file with the size limit, so the worst case carries it');
     expect(data.list.mods.first.aiUses, hasLength(3));
+    expect(data.list.mods.first.gameModId, isNotNull,
+        reason: 'the mod id is one more field on the file with the size limit');
+  });
+
+  test("the mod id goes from the catalog to mods.json and the mod's own file", () {
+    final catalog = catalogOf([ScrapedMod(name: 'Adversary')]);
+    final data = builder.build(mods: [catalog.single.withGameModId('adversary'), ]);
+    expect(data.list.mods.single.gameModId, 'adversary');
+    expect(data.details.values.single.listing.gameModId, 'adversary');
+    final plain = builder.build(mods: catalogOf([ScrapedMod(name: 'Adversary')]));
+    expect(plain.list.mods.single.toMap().containsKey('gameModId'), isFalse);
   });
 
   group('the catalog extras file', () {
     Map<String, dynamic> extrasMods() =>
         (jsonDecode(File(builder.catalogExtrasFilePath).readAsStringSync()) as Map)['mods'] as Map<String, dynamic>;
 
-    test("contains the same mod details as the site file, keyed by mod id", () async {
+    test("contains the same mod details as the site file, keyed by catalog id", () async {
       final mod = ScrapedMod(
         name: 'Nexerelin',
         summary: 'Adds diplomacy and invasions.',
@@ -3354,6 +3372,13 @@ void main() {
         aiUse: LlmAiUse.notStated(),
         sameNameMods: [PublicSameNameMod(title: 'Nexerelin (old)')],
         gallery: [PublicImage(url: 'https://example.com/shot.png')],
+        modFile: CatalogModFile(
+          gameModId: 'nexerelin',
+          version: '0.12.2',
+          gameVersion: '0.98a',
+          versionFileUrl: 'https://example.com/nex.version',
+          dependencies: [CatalogModFileDependency(id: 'lw_lazylib', name: 'LazyLib', version: '3.0', catalogId: 'lazylib')],
+        ),
       ).toMap();
 
       expect(record.keys.toSet(), {
@@ -3373,12 +3398,45 @@ void main() {
         'aiUse',
         'sameNameMods',
         'gallery',
+        'modFile',
       });
       expect((record['requirements'] as Map).keys.toSet(), {'required', 'optional'});
+      expect((record['modFile'] as Map).keys.toSet(),
+          {'gameModId', 'version', 'gameVersion', 'dependencies', 'versionFileUrl'});
+      expect(((record['modFile'] as Map)['dependencies'] as List).single.keys.toSet(),
+          {'id', 'name', 'version', 'catalogId'});
       expect((record['saveCompat'] as Map).keys.toSet(), {'adding', 'removing', 'latestUpdateNote'});
       expect(CatalogExtras.currentSchemaVersion, 2);
       expect(CatalogExtras(generatedAt: DateTime.utc(2026)).toMap().keys.toSet(),
           {'schemaVersion', 'generatedAt', 'mods'});
+    });
+
+    test("modFile holds what the mod's mod_info.json says, with each dependency's catalog mod", () {
+      final catalog = catalogOf([ScrapedMod(name: 'Adversary'), ScrapedMod(name: 'LazyLib'), ScrapedMod(name: 'Hand Mod')]);
+      final data = builder.build(mods: [
+        catalog[0].withGameModId('adversary'),
+        catalog[1].withGameModId('lw_lazylib'),
+        catalog[2].withGameModId('hand_mod'),
+      ]);
+      final extras = buildCatalogExtras(data, modFiles: {
+        catalog[0].id: CatalogModFile(
+          gameModId: 'adversary',
+          version: '1.0',
+          gameVersion: '0.98a',
+          dependencies: [
+            CatalogModFileDependency(id: 'lw_lazylib', name: 'LazyLib'),
+            CatalogModFileDependency(id: 'MagicLib'),
+          ],
+        ),
+      }).toMap()['mods'] as Map;
+      final adversary = (extras[catalog[0].id] as Map)['modFile'] as Map;
+      expect(adversary['gameModId'], 'adversary');
+      expect(adversary['version'], '1.0');
+      expect(adversary['dependencies'], [
+        {'id': 'lw_lazylib', 'name': 'LazyLib', 'catalogId': catalog[1].id},
+        {'id': 'MagicLib'},
+      ]);
+      expect((extras[catalog[2].id] as Map)['modFile'], {'gameModId': 'hand_mod'});
     });
 
     test("a build after a merge writes the updated mod name", () async {

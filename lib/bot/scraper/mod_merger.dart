@@ -43,7 +43,7 @@ class ModMerger {
 
   /// Merges listings, keeping each one's source post on the mod it ends up in.
   ///
-  /// [existingIdOf] says which permanent id a source post is already linked
+  /// [existingIdOf] says which catalog id a source post is already linked
   /// to. Matches between listings that already share an id are joined first, so
   /// a Discord announcement goes back to the forum thread it was published with
   /// rather than to another thread of the same name the merge happens to meet
@@ -87,7 +87,7 @@ class ModMerger {
 
   String? Function(CatalogSourcePost post)? _existingIdOf;
 
-  /// The permanent ids [mod]'s posts are already linked to.
+  /// The catalog ids [mod]'s posts are already linked to.
   Set<String> _existingIdsOf(ScrapedMod mod) {
     final lookup = _existingIdOf;
     if (lookup == null) return const {};

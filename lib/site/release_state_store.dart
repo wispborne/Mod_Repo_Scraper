@@ -57,7 +57,7 @@ class ThreadVersionState {
 
 /// One mod on one thread putting out a new version.
 ///
-/// This is kept against the forum topic id rather than the mod's permanent id,
+/// This is kept against the forum topic id rather than the mod's catalog id,
 /// because the detector works over saved bundles and a bundle knows about
 /// threads, not about merged mods. The site's own feed is built from these by
 /// joining each topic to its merged mod, which is a job the data builder already

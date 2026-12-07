@@ -370,7 +370,7 @@ People rarely type a mod's whole name. The search SHALL find a mod from the shor
 - **Word starts run together**: a typed word of three letters or more that can be built from the starts of words standing next to each other in the name, in order. Little words in between may be skipped. Either every piece is a single letter, or every piece except the last is two letters or more. `indevo` (Ind-ustrial Evo-lution) finds Industrial.Evolution, and `grandcol` finds Grand.Colonies. "f" + "action" is not a way anybody writes Fleet Action History, so `faction` does not find it.
 - **Capitals inside a word** count as word breaks for initials, so `gl` finds GraphicsLib and `ml` finds MagicLib.
 
-The other names the author's own post uses for a mod, published on its record as `nicknames`, SHALL be matched too. Where none of these gives the name away (`ssp` for Starsector+, `brdy` for Blackrock Drive Yards), a short hand-kept nickname table SHALL give it. The table is keyed by the mod's permanent id. A nickname from either place SHALL score as well as the mod's own name.
+The other names the author's own post uses for a mod, published on its record as `nicknames`, SHALL be matched too. Where none of these gives the name away (`ssp` for Starsector+, `brdy` for Blackrock Drive Yards), a short hand-kept nickname table SHALL give it. The table is keyed by the mod's catalog id. A nickname from either place SHALL score as well as the mod's own name.
 
 Word starts run together SHALL score below a match on the name itself. A typed word that is exactly a mod's initials SHALL score as well as a name that starts with the search.
 

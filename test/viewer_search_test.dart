@@ -186,7 +186,7 @@ void main() {
     });
   });
 
-  test('an exact permanent id comes first', () async {
+  test('an exact catalog id comes first', () async {
     final mods = (await search('nexerelin-addon'))['mods'] as Map<String, dynamic>;
     expect(ids(mods).first, 'nexerelin-addon');
     expect((mods['items'] as List).first.containsKey('detail'), isFalse);

@@ -9,7 +9,7 @@ library;
 
 /// The field type, which determines the match rank.
 enum SearchFieldKind {
-  /// The row's id: a mod's permanent id, a topic or thread id.
+  /// The row's id: a mod's catalog id, a topic or thread id.
   id,
 
   /// The row's name: a mod's name, a post's title.
@@ -99,8 +99,8 @@ SearchHit? _hitOn(String query, SearchField field) {
   final starts = text.startsWith(query);
   switch (field.kind) {
     case SearchFieldKind.id:
-      if (exact) return const SearchHit(0, 0, null);
-      return SearchHit(starts ? 3 : 4, 0, 'id: ${field.text}');
+      if (exact) return SearchHit(0, 0, field.detail);
+      return SearchHit(starts ? 3 : 4, 0, field.detail ?? 'id: ${field.text}');
     case SearchFieldKind.name:
       if (exact) return SearchHit(0, 0, field.detail);
       return SearchHit(starts ? 1 : 2, text.length, field.detail);

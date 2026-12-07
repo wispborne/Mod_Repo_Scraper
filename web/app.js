@@ -19,6 +19,7 @@ import * as settings from './views/settings.js';
 import * as takedowns from './views/takedowns.js';
 import * as authorAliases from './views/author_aliases.js';
 import * as dependencyNames from './views/dependency_names.js';
+import * as modFiles from './views/mod_files.js';
 import * as posts from './views/posts.js';
 import * as postGuide from './views/post_guide.js';
 import * as post from './views/post.js';
@@ -37,6 +38,7 @@ const PAGES = {
   takedowns,
   'author-aliases': authorAliases,
   'dependency-matching': dependencyNames,
+  'mod-ids': modFiles,
   posts,
   'post-guide': postGuide,
   mods,

@@ -6,7 +6,7 @@ import { el, api, shortTime } from './lib.js';
 import { icon } from './icons.js';
 import { kindLabel, percent, buildHash } from './routes.js';
 import { progressBar, setProgress, statusMark } from './frame.js';
-import { describeJob, duration } from './jobs.js';
+import { describeJob, duration, formatBytes } from './jobs.js';
 import { confirmAndStart, confirmAndStop, confirmAndRemove } from './actions.js';
 import { queuedAt, startedAt, runTime } from './run_record.js';
 import { WORKING } from './change_sides.js';
@@ -328,6 +328,16 @@ function drawChips(node, record, live, errorChip, errorsOnly) {
     c.errors ? errorChip : chip(errorWord, 0),
   ];
   if (!live && c.itemsTotal) items.push(chip(`of ${c.itemsTotal} done`, c.itemsDone || 0));
+  // A mod file read's counters, once it has tried a file.
+  if (c.filesChecked) {
+    items.push(
+      chip(c.filesChecked === 1 ? 'file checked' : 'files checked', c.filesChecked),
+      chip('read in part', c.partialReads || 0),
+      chip(c.wholeDownloads === 1 ? 'whole download' : 'whole downloads', c.wholeDownloads || 0),
+      chip('downloaded', formatBytes(c.bytesDownloaded || 0)),
+      chip('unable to read', c.filesFailed || 0, c.filesFailed ? 'warn' : ''),
+    );
+  }
   if (record.guardrailStop) {
     items.push(el('span', { class: 'chip warn', title: record.guardrailStop, text: 'Limit reached' }));
   }

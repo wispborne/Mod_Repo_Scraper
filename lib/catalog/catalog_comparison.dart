@@ -20,7 +20,7 @@ class PublishedPage {
   const PublishedPage({required this.id, required this.name, this.forumTopic, this.discordThread});
 }
 
-/// What changed between the published site and a new catalog, by permanent id.
+/// What changed between the published site and a new catalog, by catalog id.
 class CatalogComparison {
   /// Ids the site has that the catalog has neither as a mod nor as a
   /// Collection page. Each is a link somebody saved that would stop working.
@@ -159,7 +159,7 @@ List<PublishedPage> readPublishedPages(Directory modsDir) {
   return pages;
 }
 
-/// Compares [catalog] with the [published] site, by permanent id.
+/// Compares [catalog] with the [published] site, by catalog id.
 ///
 /// [notMods] is the forum topics the catalog left out on purpose
 /// ([CatalogListings.notMods]). A missing page whose only post is one of them

@@ -209,6 +209,20 @@ class SettingsCatalog {
         defaultValue: '5', min: 1),
     SettingSpec('llm_test_topic_ids', SettingGroup.jobShape, SettingKind.text,
         blankAllowed: true, check: _topicIds),
+    // Reading mod files.
+    SettingSpec('modfiles_enabled', SettingGroup.jobShape, SettingKind.bool,
+        defaultValue: 'false'),
+    SettingSpec('modfiles_max_file_mb', SettingGroup.limits, SettingKind.int,
+        defaultValue: '1024', min: 1),
+    SettingSpec('modfiles_max_download_mb', SettingGroup.limits, SettingKind.int,
+        defaultValue: '3000', min: 0),
+    SettingSpec('modfiles_delay_ms', SettingGroup.limits, SettingKind.int,
+        defaultValue: '500', min: 0),
+    SettingSpec(
+        'modfiles_seven_zip_path', SettingGroup.environment, SettingKind.text,
+        defaultValue: '7z'),
+    SettingSpec('modfiles_github_token', SettingGroup.secret, SettingKind.text,
+        blankAllowed: true),
     // Publishing.
     SettingSpec('publish_repo_url', SettingGroup.environment, SettingKind.address,
         defaultValue: 'git@github.com:wispborne/StarsectorModRepo.git',

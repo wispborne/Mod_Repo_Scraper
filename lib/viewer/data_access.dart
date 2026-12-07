@@ -12,10 +12,14 @@ import '../bot/scraper/qb/models/llm_format.dart';
 import '../bot/scraper/qb/models/mod_detail.dart';
 import '../bot/scraper/qb/models/mod_summary.dart';
 import '../catalog/discord_posts.dart';
+import '../catalog/game_mod_ids.dart';
 import '../catalog/left_out_posts.dart';
 import '../catalog/takedowns.dart';
 import '../manager/bundle_snapshot_store.dart';
 import '../manager/merge_snapshot_store.dart';
+import '../modfiles/download_page_picker.dart';
+import '../modfiles/mod_file_models.dart';
+import '../modfiles/mod_file_store.dart';
 import '../site/catalog_extras.dart';
 import '../site/extracted_info_sources_file.dart';
 import 'working_bundle.dart';
@@ -219,7 +223,7 @@ class DataAccess {
     },
   );
 
-  /// The website's list records (`outputs/site/mods.json`), by mod id.
+  /// The website's list records (`outputs/site/mods.json`), by catalog id.
   late final _MtimeCache<Map<String, Map<String, dynamic>>> _siteModsCache = _MtimeCache(
     _siteModsFile,
     (s) => {
@@ -229,7 +233,7 @@ class DataAccess {
   );
 
   /// How many conflicts each mod's own post names, from
-  /// `outputs/site/conflicts.json`, by mod id.
+  /// `outputs/site/conflicts.json`, by catalog id.
   late final _MtimeCache<Map<String, int>> _siteConflictsCache = _MtimeCache(
     File(p.join(outputsDir, 'site', 'conflicts.json')),
     (s) => {
@@ -250,9 +254,47 @@ class DataAccess {
   late final _MtimeCache<ExtractedInfoSourcesFile> _extractedInfoSourcesCache = _MtimeCache(ExtractedInfoSourcesFile.fileIn(dataDir),
       (s) => ExtractedInfoSourcesFile.fromMap(jsonDecode(s) as Map<String, dynamic>));
 
-  /// The permanent ids as saved (`mod-ids.json`).
+  /// The catalog ids as saved (`mod-ids.json`).
   late final _MtimeCache<Map<String, dynamic>> _modIdsCache =
       _MtimeCache(File(p.join(dataDir, 'mod-ids.json')), (s) => jsonDecode(s) as Map<String, dynamic>);
+
+  /// How the last catalog build decided each mod's mod id
+  /// (`game-mod-ids-report.json`). Null when it is missing or unreadable.
+  late final _MtimeCache<Map<String, dynamic>> _gameModIdReportCache = _MtimeCache(
+      File(p.join(dataDir, GameModIdReport.fileName)), (s) => jsonDecode(s) as Map<String, dynamic>);
+  Map<String, dynamic>? get gameModIdReport => _orNull(_gameModIdReportCache.get);
+
+  /// What was read from each mod file (`mod-files.json`). Null when it is
+  /// missing or unreadable.
+  late final _MtimeCache<ModFilesFile> _modFilesCache = _MtimeCache(File(p.join(dataDir, ModFileStore.fileName)),
+      (s) => ModFilesFileMapper.fromMap(jsonDecode(s) as Map<String, dynamic>));
+  ModFilesFile? get modFiles => _orNull(_modFilesCache.get);
+
+  /// The LLM's picks on download pages (`download-page-picks.json`). Null
+  /// when it is missing or unreadable.
+  late final _MtimeCache<DownloadPagePicksFile> _downloadPagePicksCache = _MtimeCache(
+      File(p.join(dataDir, DownloadPagePickStore.fileName)),
+      (s) => DownloadPagePicksFileMapper.fromMap(jsonDecode(s) as Map<String, dynamic>));
+  DownloadPagePicksFile? get downloadPagePicks => _orNull(_downloadPagePicksCache.get);
+
+  /// The hand-entered mod ids (`game-mod-ids.json`), by catalog id.
+  /// Null when it is missing or unreadable.
+  late final _MtimeCache<Map<String, GameModIdHandEntry>> _gameModIdHandsCache = _MtimeCache(
+      File(p.join(dataDir, GameModIdHandEntries.fileName)),
+      (s) => {
+            for (final item in ((jsonDecode(s) as Map<String, dynamic>)['entries'] as List? ?? const []))
+              if (item is Map)
+                (item['mod'] as String): GameModIdHandEntry.fromMap(Map<String, dynamic>.from(item)),
+          });
+  Map<String, GameModIdHandEntry>? get gameModIdHands => _orNull(_gameModIdHandsCache.get);
+
+  static T? _orNull<T>(T? Function() read) {
+    try {
+      return read();
+    } on Object {
+      return null;
+    }
+  }
 
   /// What the takedowns left out of the last catalog build.
   late final _MtimeCache<Map<String, dynamic>> _takedownMatchesCache = _MtimeCache(
@@ -367,11 +409,11 @@ class DataAccess {
   /// `takedown-matches.json` as saved, or null when there is none.
   Map<String, dynamic>? get takedownMatches => _takedownMatchesCache.get();
 
-  /// The website's list records by mod id, or null when the website has not
+  /// The website's list records by catalog id, or null when the website has not
   /// been built.
   Map<String, Map<String, dynamic>>? get siteMods => _siteModsCache.get();
 
-  /// How many conflicts each mod's own post names, by mod id, or null when
+  /// How many conflicts each mod's own post names, by catalog id, or null when
   /// the website has not been built.
   Map<String, int>? get siteConflictCounts => _siteConflictsCache.get();
 

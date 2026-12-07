@@ -178,6 +178,15 @@ void main() {
       expect(body, contains('</article><div class="loading">Loading…</div>'));
     });
 
+    test('the mod id is written in when it is known', () {
+      final mod = modOf().copyWith(gameModId: 'nexerelin');
+      expect(bodyOf(buildModPageHtml(mod, shell: shell, detail: detailOf(mod))),
+          contains('Mod id: nexerelin.'));
+      final plain = modOf();
+      expect(bodyOf(buildModPageHtml(plain, shell: shell, detail: detailOf(plain))),
+          isNot(contains('Mod id')));
+    });
+
     test('the mod\'s Nexus Mods page is not linked', () {
       final mod = modOf();
       final detail = PublicModDetail(

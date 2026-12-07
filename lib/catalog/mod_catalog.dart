@@ -7,18 +7,26 @@ import '../bot/scraper/scraped_mod.dart';
 import '../site/mod_id_store.dart';
 import '../site/mod_name_match.dart';
 import 'catalog_inputs.dart';
+import 'game_mod_ids.dart';
 import 'listing.dart';
 import 'source_post.dart';
 import 'takedowns.dart';
 
-/// One mod in the catalog: its permanent id, the merged mod, and every source
+/// One mod in the catalog: its catalog id, the merged mod, and every source
 /// post it was built from.
 class CatalogMod {
   final String id;
   final ScrapedMod mod;
   final List<CatalogSourcePost> sourcePosts;
 
-  const CatalogMod({required this.id, required this.mod, this.sourcePosts = const []});
+  /// The `id` in the mod's `mod_info.json`, when it was read from the mod's
+  /// download and checked, or given by hand (see [GameModIds]).
+  final String? gameModId;
+
+  const CatalogMod({required this.id, required this.mod, this.sourcePosts = const [], this.gameModId});
+
+  CatalogMod withGameModId(String? gameModId) =>
+      CatalogMod(id: id, mod: mod, sourcePosts: sourcePosts, gameModId: gameModId);
 
   /// The forum topic this mod's forum post is, if it has one.
   CatalogSourcePost? get forumPost => _first(SourceKind.forum);
@@ -39,16 +47,19 @@ class CatalogMod {
   Map<String, dynamic> toMap() => {
         'id': id,
         ...mod.toMap(),
+        if (gameModId != null) 'gameModId': gameModId,
         'sourcePosts': [for (final post in sourcePosts) post.toMap()],
       };
 
   factory CatalogMod.fromMap(Map<String, dynamic> map) {
     final rest = Map<String, dynamic>.from(map)
       ..remove('id')
+      ..remove('gameModId')
       ..remove('sourcePosts');
     return CatalogMod(
       id: map['id'] as String,
       mod: ScrapedModMapper.fromMap(rest),
+      gameModId: map['gameModId'] as String?,
       sourcePosts: [
         for (final post in (map['sourcePosts'] as List?) ?? const [])
           CatalogSourcePostMapper.fromMap(Map<String, dynamic>.from(post as Map)),
@@ -57,7 +68,7 @@ class CatalogMod {
   }
 }
 
-/// A source post that holds two or more mods and already had a permanent id
+/// A source post that holds two or more mods and already had a catalog id
 /// from before it was known to be one. Its page stays at [id] and lists the
 /// mods in [modIds]. A Collection that never had an id is not here.
 class CatalogCollection {
@@ -83,7 +94,7 @@ class CatalogCollection {
       );
 }
 
-/// `mod-catalog.json`: every mod with its permanent id and source posts, and the
+/// `mod-catalog.json`: every mod with its catalog id and source posts, and the
 /// Collections that keep an old address.
 ///
 /// It holds none of the extracted info the details file holds. A reader finds
@@ -104,12 +115,16 @@ class ModCatalog {
   /// What the takedowns left out of this build. Never written to the file.
   final TakedownReport takedownReport;
 
+  /// How each mod's mod id was decided. Never written to the file.
+  final GameModIdReport? gameModIdReport;
+
   const ModCatalog({
     required this.generatedAt,
     this.mods = const [],
     this.collections = const [],
     this.movedIds = const {},
     this.takedownReport = const TakedownReport(),
+    this.gameModIdReport,
   });
 
   Map<String, dynamic> toMap() => {
@@ -164,7 +179,7 @@ class ModCatalog {
     await temp.rename(file.path);
   }
 
-  /// Merges [inputs] and gives every mod its permanent id.
+  /// Merges [inputs] and gives every mod its catalog id.
   ///
   /// The ids of Collections are held back first, so no mod can be handed an
   /// address that is about to become a Collection's page. Then each merged mod
@@ -187,6 +202,7 @@ class ModCatalog {
     TakedownList takedowns = const TakedownList(),
     void Function(String message)? log,
     DateTime? generatedAt,
+    GameModIds? gameModIds,
   }) async {
     final matches = {for (final key in takedowns.entryKeys) key: TakedownMatch(key)};
     final listings = <Listing>[];
@@ -351,13 +367,67 @@ class ModCatalog {
     final report = TakedownReport(matches: matches.values.toList(), removedPosts: removedPosts);
     if (log != null) _logTakedowns(report, log);
 
+    final builtAt = (generatedAt ?? DateTime.now()).toUtc();
+    GameModIdReport? idReport;
+    var published = mods;
+    if (gameModIds != null) {
+      final listingOf = {for (final listing in listings) listing.ref.key: listing};
+      idReport = gameModIds.decide([
+        for (final mod in mods) _gameModIdSubject(mod, listingOf),
+      ], builtAt: builtAt);
+      final ids = idReport.published;
+      published = [for (final mod in mods) mod.withGameModId(ids[mod.id])];
+      if (log != null) _logGameModIds(idReport, log);
+    }
+
     return ModCatalog(
-      generatedAt: (generatedAt ?? DateTime.now()).toUtc(),
-      mods: mods,
+      generatedAt: builtAt,
+      mods: published,
       collections: collections,
       movedIds: movedIds,
       takedownReport: report,
+      gameModIdReport: idReport,
     );
+  }
+
+  /// The names and forum topics a mod's mod id is checked against.
+  static GameModIdSubject _gameModIdSubject(CatalogMod mod, Map<String, Listing> listingOf) {
+    final names = <String>[];
+    void add(String? name) {
+      final trimmed = name?.trim();
+      if (trimmed == null || trimmed.isEmpty) return;
+      if (trimmed == mod.mod.name || names.contains(trimmed)) return;
+      names.add(trimmed);
+    }
+
+    final topics = <String>{};
+    for (final post in mod.sourcePosts) {
+      add(post.llmModName);
+      if (listingOf[post.ref.key] case final listing?) {
+        add(listing.mod.name);
+        listing.otherNames.forEach(add);
+      }
+      if (post.kind == SourceKind.forum) topics.add(post.id);
+    }
+    final topic = ModMerger.extractForumTopicId(mod.mod.getUrls()[ModUrlType.Forum]);
+    if (topic != null && topic.isNotEmpty) topics.add(topic);
+    return GameModIdSubject(id: mod.id, name: mod.mod.name, names: names, forumTopics: topics);
+  }
+
+  static void _logGameModIds(GameModIdReport report, void Function(String message) log) {
+    final counts = <GameModIdStatus, int>{};
+    for (final mod in report.mods) {
+      counts[mod.status] = (counts[mod.status] ?? 0) + 1;
+    }
+    if (counts.keys.every((status) => status == GameModIdStatus.notRead)) return;
+    log('Mod ids: ${report.published.length} published; '
+        '${[for (final status in GameModIdStatus.values) if (counts[status] case final n?) '$n ${status.name}'].join(', ')}.');
+    if (report.sharedIds.isNotEmpty) {
+      log('${report.sharedIds.length} mod id(s) are used by more than one mod.');
+    }
+    if (report.goneEntries.isNotEmpty) {
+      log('${report.goneEntries.length} hand-entered mod id(s) belong to mods no longer in the catalog.');
+    }
   }
 
   static void _logTakedowns(TakedownReport report, void Function(String message) log) {

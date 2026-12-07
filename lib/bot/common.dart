@@ -142,6 +142,18 @@ class Common {
               'true',
       llmFallbackFreeToPaid:
           properties['llm_fallback_free_to_paid']?.toLowerCase() == 'true',
+      // Reading mod files.
+      modFilesEnabled:
+          properties['modfiles_enabled']?.toLowerCase() == 'true',
+      modFilesMaxFileMb:
+          int.tryParse(properties['modfiles_max_file_mb'] ?? '') ?? 1024,
+      modFilesMaxDownloadMb:
+          int.tryParse(properties['modfiles_max_download_mb'] ?? '') ?? 3000,
+      modFilesDelayMs:
+          int.tryParse(properties['modfiles_delay_ms'] ?? '') ?? 500,
+      modFilesSevenZipPath:
+          _trimOrDefault(properties['modfiles_seven_zip_path'], '7z')!,
+      modFilesGithubToken: _trimOrNull(properties['modfiles_github_token']),
       // Publishing outputs to GitHub.
       publishRepoUrl: _trimOrDefault(properties['publish_repo_url'],
           'git@github.com:wispborne/StarsectorModRepo.git')!,
@@ -211,6 +223,13 @@ class Common {
     'llm_fallback_disable_thinking',
     'llm_fallback_structured_output',
     'llm_fallback_free_to_paid',
+    // Reading mod files.
+    'modfiles_enabled',
+    'modfiles_max_file_mb',
+    'modfiles_max_download_mb',
+    'modfiles_delay_ms',
+    'modfiles_seven_zip_path',
+    'modfiles_github_token',
     // Publishing outputs to GitHub.
     'publish_repo_url',
     'publish_clone_dir',
@@ -524,6 +543,27 @@ class BotConfig with BotConfigMappable {
   /// model name, in `endpoint_cost.dart`.
   final bool llmFallbackFreeToPaid;
 
+  // --- Reading mod files ---
+  /// The scheduled run reads new and changed mod files after its other steps.
+  final bool modFilesEnabled;
+
+  /// The largest file, in MB, that is downloaded whole to be read.
+  final int modFilesMaxFileMb;
+
+  /// The most whole-file data, in MB, one run downloads. 0 means no whole
+  /// downloads; zips are still read in part.
+  final int modFilesMaxDownloadMb;
+
+  /// The wait, in milliseconds, between two requests to one host.
+  final int modFilesDelayMs;
+
+  /// The 7-Zip program, used to read rar and 7z files.
+  final String modFilesSevenZipPath;
+
+  /// A GitHub token, sent only to `api.github.com` when a release page has no
+  /// saved file. Blank means not set.
+  final String? modFilesGithubToken;
+
   // --- Publishing outputs to GitHub ---
   /// The repo a publish job pushes the output files to. Defaults to the SSH URL
   /// of the public repo TriOS reads. Auth is the host user's own git/SSH — there
@@ -605,6 +645,12 @@ class BotConfig with BotConfigMappable {
     this.llmFallbackDisableThinking = false,
     this.llmFallbackStructuredOutput = false,
     this.llmFallbackFreeToPaid = false,
+    this.modFilesEnabled = false,
+    this.modFilesMaxFileMb = 1024,
+    this.modFilesMaxDownloadMb = 3000,
+    this.modFilesDelayMs = 500,
+    this.modFilesSevenZipPath = '7z',
+    this.modFilesGithubToken,
     this.publishRepoUrl = 'git@github.com:wispborne/StarsectorModRepo.git',
     this.publishCloneDir,
     this.publishSitePath = 'site',

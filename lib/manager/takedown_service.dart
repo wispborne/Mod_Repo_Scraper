@@ -161,7 +161,7 @@ class TakedownEdits {
   /// current catalog.
   void takeDownMod(String modId, {void Function(String line)? log}) {
     final id = modId.trim();
-    if (id.isEmpty) throw const TakedownRefused('A takedown needs a mod id or at least one author name.');
+    if (id.isEmpty) throw const TakedownRefused('A takedown needs a catalog id or at least one author name.');
     if (list.modEntry(id) != null) throw TakedownRefused('"$id" is already taken down.');
     final catalog = _readCatalog;
     if (catalog == null) {
@@ -182,7 +182,7 @@ class TakedownEdits {
   /// are dropped.
   void takeDownAuthor(List<String> names, {void Function(String line)? log}) {
     final kept = [for (final name in names) if (name.trim().isNotEmpty) name.trim()];
-    if (kept.isEmpty) throw const TakedownRefused('A takedown needs a mod id or at least one author name.');
+    if (kept.isEmpty) throw const TakedownRefused('A takedown needs a catalog id or at least one author name.');
     for (final name in kept) {
       final existing = list.authorEntryFor(name);
       if (existing != null) {
@@ -194,7 +194,7 @@ class TakedownEdits {
     log?.call('Taking down every mod credited to ${kept.join(', ')}.');
   }
 
-  /// Removes the entry [key] (a mod id, or `author:` and a first name) and
+  /// Removes the entry [key] (a catalog id, or `author:` and a first name) and
   /// records it as restored.
   void restore(String key, {void Function(String line)? log}) {
     final trimmed = key.trim();

@@ -1050,6 +1050,7 @@
  },
  {
   "id": "graphicslib",
+  "gameModId": "shaderLib",
   "name": "GraphicsLib",
   "authors": [
    "Dark.Revenant"
@@ -1159,6 +1160,7 @@
  },
  {
   "id": "industrial-evolution",
+  "gameModId": "IndEvo",
   "name": "Industrial.Evolution",
   "authors": [
    "SirHartley"
@@ -1460,6 +1462,7 @@
  },
  {
   "id": "lazylib",
+  "gameModId": "lw_lazylib",
   "name": "LazyLib",
   "authors": [
    "LazyWizard"
@@ -1517,6 +1520,7 @@
  },
  {
   "id": "magiclib",
+  "gameModId": "MagicLib",
   "name": "MagicLib",
   "authors": [
    "Tartiflette",
@@ -1658,6 +1662,7 @@
  },
  {
   "id": "nexerelin",
+  "gameModId": "nexerelin",
   "name": "Nexerelin",
   "authors": [
    "Histidine",

@@ -11,6 +11,7 @@ import '../catalog/mod_catalog.dart';
 import '../catalog/takedowns.dart';
 import '../bot/scraper/qb/llm/picture_caption_store.dart';
 import '../bot/scraper/qb/llm/post_guide_report.dart';
+import 'catalog_extras.dart';
 import 'extracted_info_sources_file.dart';
 import 'mod_id_store.dart';
 import 'public_data_builder.dart';
@@ -157,7 +158,8 @@ class PublicSiteStep {
         idStore: idStore,
         sitePath: sitePath,
         pictureCaptions: pictureCaptions,
-        requirementNames: requirementNames);
+        requirementNames: requirementNames,
+        modFiles: readModFilesForExtras(dataPath));
 
     final discordPosts = _readDiscordPosts();
     final goneIds = _takenDownIds();
@@ -242,7 +244,7 @@ class PublicSiteStep {
   ModCatalog? _readCatalog() =>
       ModCatalog.read(File(p.join(outputPath, ModCatalog.fileName)));
 
-  /// Collects mod ids from `takedowns.json`.
+  /// Collects catalog ids from `takedowns.json`.
   /// Also collects mod and Collection ids from `takedown-matches.json`.
   /// That file includes mods removed by an author entry.
   /// Read failures may leave out not-found files but do not stop the build.

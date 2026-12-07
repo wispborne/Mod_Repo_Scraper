@@ -7,6 +7,7 @@ import 'package:mod_repo_scraper/bot/scraper/qb/llm/extraction_store.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/llm_client.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/llm/post_extractor.dart';
 import 'package:mod_repo_scraper/bot/scraper/qb/models/mod_detail.dart';
+import 'package:mod_repo_scraper/catalog/source_post.dart';
 import 'package:test/test.dart';
 
 /// The whole prompt a forum topic is sent, and the fingerprint its answer is
@@ -77,12 +78,18 @@ void main() {
       dataPath: dir.path,
     );
 
-    await extractor.extractForTopic(_detail(), [
+    final candidates = [
       DownloadCandidate(
         sourceUrl: 'https://github.com/x/kwin/releases/download/1.2/kwin.zip',
         resolvedUrl: 'https://github.com/x/kwin/releases/download/1.2/kwin.zip',
       ),
-    ]);
+    ];
+    await extractor.extractForTopic(_detail(), candidates);
+
+    // The mod file reader works the fingerprint out with no model call; it
+    // must be the one the store saved.
+    expect(PostExtractor.fingerprintFor(SourcePost.fromForumDetail(_detail()), candidates),
+        store.get(35651)!.postFingerprint);
 
     final actual = '${client.prompts.single}\n--- fingerprint ---\n${store.get(35651)!.postFingerprint}\n';
     final file = File(_golden);

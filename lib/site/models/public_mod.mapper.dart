@@ -173,6 +173,12 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
 
   static String _$id(PublicMod v) => v.id;
   static const Field<PublicMod, String> _f$id = Field('id', _$id);
+  static String? _$gameModId(PublicMod v) => v.gameModId;
+  static const Field<PublicMod, String> _f$gameModId = Field(
+    'gameModId',
+    _$gameModId,
+    opt: true,
+  );
   static String _$name(PublicMod v) => v.name;
   static const Field<PublicMod, String> _f$name = Field('name', _$name);
   static String? _$displayName(PublicMod v) => v.displayName;
@@ -383,6 +389,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
   @override
   final MappableFields<PublicMod> fields = const {
     #id: _f$id,
+    #gameModId: _f$gameModId,
     #name: _f$name,
     #displayName: _f$displayName,
     #authors: _f$authors,
@@ -424,6 +431,7 @@ class PublicModMapper extends ClassMapperBase<PublicMod> {
   static PublicMod _instantiate(DecodingData data) {
     return PublicMod(
       id: data.dec(_f$id),
+      gameModId: data.dec(_f$gameModId),
       name: data.dec(_f$name),
       displayName: data.dec(_f$displayName),
       authors: data.dec(_f$authors),
@@ -548,6 +556,7 @@ abstract class PublicModCopyWith<$R, $In extends PublicMod, $Out>
   get requirements;
   $R call({
     String? id,
+    String? gameModId,
     String? name,
     String? displayName,
     List<String>? authors,
@@ -677,6 +686,7 @@ class _PublicModCopyWithImpl<$R, $Out>
   @override
   $R call({
     String? id,
+    Object? gameModId = $none,
     String? name,
     Object? displayName = $none,
     List<String>? authors,
@@ -714,6 +724,7 @@ class _PublicModCopyWithImpl<$R, $Out>
   }) => $apply(
     FieldCopyWithData({
       if (id != null) #id: id,
+      if (gameModId != $none) #gameModId: gameModId,
       if (name != null) #name: name,
       if (displayName != $none) #displayName: displayName,
       if (authors != null) #authors: authors,
@@ -754,6 +765,7 @@ class _PublicModCopyWithImpl<$R, $Out>
   @override
   PublicMod $make(CopyWithData data) => PublicMod(
     id: data.get(#id, or: $value.id),
+    gameModId: data.get(#gameModId, or: $value.gameModId),
     name: data.get(#name, or: $value.name),
     displayName: data.get(#displayName, or: $value.displayName),
     authors: data.get(#authors, or: $value.authors),

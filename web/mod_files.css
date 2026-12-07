@@ -1,0 +1,88 @@
+/* The Mod files page and the mod page's Mod file section. Built on the
+   Dependency matching page's classes (dn-*); uses only the colour names on
+   :root in style.css. */
+
+.mf-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mf-table td { vertical-align: top; }
+/* The table is as wide as its columns, not the page, so on a wide screen
+   the spare room goes to the right. The eye reads the mod, then the file's
+   id beside it, then the buttons, so the buttons come straight after the
+   ids and the download file, which is only background, comes last;
+   stretching every column put the buttons a long way from what they act on. A cell's contents have
+   a greatest width, because a table column grows to its longest line
+   whatever width it is given; on a narrow screen the columns all shrink. */
+.table.mf-table { width: auto; }
+/* No percentage widths here: in a table sized to its contents, a column at
+   1% makes Chrome stretch the whole table to the page. */
+.mf-table .dn-actions { width: auto; }
+.mf-table td.mf-col-mod > * { max-width: 260px; }
+.mf-table td.mf-col-status > * { max-width: 150px; }
+.mf-table td.mf-col-ids > * { max-width: 320px; }
+.mf-table td.mf-col-file > * { max-width: 240px; }
+.mf-table td.dn-actions > * { max-width: 280px; }
+.mf-table .dn-actions .mf-fix { min-width: 200px; }
+.mf-name { display: block; color: var(--text); overflow-wrap: anywhere; }
+.mf-name:hover { color: var(--action); }
+.mf-status { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.mf-reason { color: var(--dim); font-size: var(--small); line-height: var(--small-line-height); }
+.mf-id { display: grid; }
+.mf-id code { overflow-wrap: anywhere; }
+.mf-infos { display: grid; gap: 4px; }
+.mf-ids { display: grid; gap: 6px; }
+.mf-found-list { display: grid; gap: 2px; }
+.mf-found-label { color: var(--dim); font-size: var(--small); line-height: var(--small-line-height); }
+/* The Mod column and the ids from the file use the same three lines (name,
+   author, id) at the same sizes, so each sits level with its match. */
+.mf-found { display: grid; }
+.mf-found + .mf-found { margin-top: 6px; }
+.mf-file-name { color: var(--text); overflow-wrap: anywhere; }
+.mf-found-id { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.mf-found-id + .mf-file-name { margin-top: 4px; }
+.mf-the-id { font: var(--small)/var(--small-line-height) var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.mf-detail { display: block; color: var(--dim); font-size: var(--small); line-height: var(--small-line-height); overflow-wrap: anywhere; }
+.mf-faint { color: var(--faint); }
+.mf-catalog-id { display: block; color: var(--faint); }
+/* A quiet tag after a name or author that matches the mod's. Sized to fit
+   the line, so the rows keep their height; centred on the capitals, measured. */
+.mf-match { margin-left: 6px; padding: 0 5px; line-height: 14px; color: var(--dim); border-color: var(--line); white-space: nowrap; vertical-align: 1px; }
+/* "4 of 93 reviewed", at the end of the toolbar. */
+.mf-progress { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--dim); font-size: var(--small); line-height: var(--small-line-height); white-space: nowrap; }
+.mf-progress .progress-fill { background: var(--done); }
+.mf-shared-list { display: grid; gap: 16px; }
+.mf-shared .mf-subhead, .mf-shared > .mf-reason { padding: 0 20px; }
+.mf-shared > .mf-reason { margin: 0 0 8px; }
+.mf-shared-mods { display: grid; gap: 6px; }
+/* Fixes on rows that need no decision only show while the pointer or the
+   keyboard is on the row. Hidden, not removed, so the column keeps its width.
+   Screens with no hover always show them. */
+@media (hover: hover) {
+  .mf-table tr:not(:hover):not(:focus-within) .mf-on-hover .mf-fix { opacity: 0; }
+}
+.mf-file { display: grid; }
+.mf-file a { overflow-wrap: anywhere; }
+.mf-failed-mark { margin-left: 6px; color: var(--warning); cursor: help; }
+.mf-fix { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* An unsaved change in a row: a pencil and what will be saved. */
+.mf-pending { display: inline-flex; align-items: center; gap: 6px; color: var(--warning); overflow-wrap: anywhere; }
+.mf-pending .icon { flex: none; }
+.mf-enter { display: grid; gap: 6px; min-width: 220px; }
+.mf-id-input { font-family: var(--mono); }
+.mf-problem { color: var(--failed); font-size: var(--small); line-height: var(--small-line-height); }
+.mf-problem:empty { display: none; }
+
+.mf-failures { display: grid; gap: 8px; padding: 0 20px 12px; }
+.mf-split { display: grid; gap: 4px; }
+.mf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mf-chips .chip { cursor: pointer; font: inherit; font-size: var(--small); }
+.mf-chips .chip.on { border-color: var(--action); color: var(--text); }
+
+/* The mod page's Mod file section. */
+.mf-section dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+.mf-section dt { color: var(--dim); }
+.mf-section dd { margin: 0; overflow-wrap: anywhere; }
+.mf-skipped { color: var(--faint); }
+.mf-changed { color: var(--warning); }
+.mf-reads { margin: 0; padding-left: 18px; }
+.mf-subhead { margin: 12px 0 4px; font-size: var(--label); color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+.mf-links { margin: 4px 0 0; padding-left: 20px; }
+.mf-links .picked { color: var(--text); font-weight: 600; }

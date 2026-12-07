@@ -192,6 +192,7 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
       LlmAiUseMapper.ensureInitialized();
       PublicSameNameModMapper.ensureInitialized();
       PublicImageMapper.ensureInitialized();
+      CatalogModFileMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -290,6 +291,12 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
     _$gallery,
     opt: true,
   );
+  static CatalogModFile? _$modFile(CatalogExtrasMod v) => v.modFile;
+  static const Field<CatalogExtrasMod, CatalogModFile> _f$modFile = Field(
+    'modFile',
+    _$modFile,
+    opt: true,
+  );
 
   @override
   final MappableFields<CatalogExtrasMod> fields = const {
@@ -309,6 +316,7 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
     #aiUse: _f$aiUse,
     #sameNameMods: _f$sameNameMods,
     #gallery: _f$gallery,
+    #modFile: _f$modFile,
   };
   @override
   final bool ignoreNull = true;
@@ -331,6 +339,7 @@ class CatalogExtrasModMapper extends ClassMapperBase<CatalogExtrasMod> {
       aiUse: data.dec(_f$aiUse),
       sameNameMods: data.dec(_f$sameNameMods),
       gallery: data.dec(_f$gallery),
+      modFile: data.dec(_f$modFile),
     );
   }
 
@@ -432,6 +441,7 @@ abstract class CatalogExtrasModCopyWith<$R, $In extends CatalogExtrasMod, $Out>
     PublicImageCopyWith<$R, PublicImage, PublicImage>
   >?
   get gallery;
+  CatalogModFileCopyWith<$R, CatalogModFile, CatalogModFile>? get modFile;
   $R call({
     String? displayName,
     String? summary,
@@ -449,6 +459,7 @@ abstract class CatalogExtrasModCopyWith<$R, $In extends CatalogExtrasMod, $Out>
     LlmAiUse? aiUse,
     List<PublicSameNameMod>? sameNameMods,
     List<PublicImage>? gallery,
+    CatalogModFile? modFile,
   });
   CatalogExtrasModCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
@@ -564,6 +575,9 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
         )
       : null;
   @override
+  CatalogModFileCopyWith<$R, CatalogModFile, CatalogModFile>? get modFile =>
+      $value.modFile?.copyWith.$chain((v) => call(modFile: v));
+  @override
   $R call({
     Object? displayName = $none,
     Object? summary = $none,
@@ -581,6 +595,7 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
     Object? aiUse = $none,
     Object? sameNameMods = $none,
     Object? gallery = $none,
+    Object? modFile = $none,
   }) => $apply(
     FieldCopyWithData({
       if (displayName != $none) #displayName: displayName,
@@ -599,6 +614,7 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
       if (aiUse != $none) #aiUse: aiUse,
       if (sameNameMods != $none) #sameNameMods: sameNameMods,
       if (gallery != $none) #gallery: gallery,
+      if (modFile != $none) #modFile: modFile,
     }),
   );
   @override
@@ -619,11 +635,389 @@ class _CatalogExtrasModCopyWithImpl<$R, $Out>
     aiUse: data.get(#aiUse, or: $value.aiUse),
     sameNameMods: data.get(#sameNameMods, or: $value.sameNameMods),
     gallery: data.get(#gallery, or: $value.gallery),
+    modFile: data.get(#modFile, or: $value.modFile),
   );
 
   @override
   CatalogExtrasModCopyWith<$R2, CatalogExtrasMod, $Out2> $chain<$R2, $Out2>(
     Then<$Out2, $R2> t,
   ) => _CatalogExtrasModCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class CatalogModFileMapper extends ClassMapperBase<CatalogModFile> {
+  CatalogModFileMapper._();
+
+  static CatalogModFileMapper? _instance;
+  static CatalogModFileMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = CatalogModFileMapper._());
+      CatalogModFileDependencyMapper.ensureInitialized();
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'CatalogModFile';
+
+  static String _$gameModId(CatalogModFile v) => v.gameModId;
+  static const Field<CatalogModFile, String> _f$gameModId = Field(
+    'gameModId',
+    _$gameModId,
+  );
+  static String? _$version(CatalogModFile v) => v.version;
+  static const Field<CatalogModFile, String> _f$version = Field(
+    'version',
+    _$version,
+    opt: true,
+  );
+  static String? _$gameVersion(CatalogModFile v) => v.gameVersion;
+  static const Field<CatalogModFile, String> _f$gameVersion = Field(
+    'gameVersion',
+    _$gameVersion,
+    opt: true,
+  );
+  static List<CatalogModFileDependency>? _$dependencies(CatalogModFile v) =>
+      v.dependencies;
+  static const Field<CatalogModFile, List<CatalogModFileDependency>>
+  _f$dependencies = Field('dependencies', _$dependencies, opt: true);
+  static String? _$versionFileUrl(CatalogModFile v) => v.versionFileUrl;
+  static const Field<CatalogModFile, String> _f$versionFileUrl = Field(
+    'versionFileUrl',
+    _$versionFileUrl,
+    opt: true,
+  );
+
+  @override
+  final MappableFields<CatalogModFile> fields = const {
+    #gameModId: _f$gameModId,
+    #version: _f$version,
+    #gameVersion: _f$gameVersion,
+    #dependencies: _f$dependencies,
+    #versionFileUrl: _f$versionFileUrl,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static CatalogModFile _instantiate(DecodingData data) {
+    return CatalogModFile(
+      gameModId: data.dec(_f$gameModId),
+      version: data.dec(_f$version),
+      gameVersion: data.dec(_f$gameVersion),
+      dependencies: data.dec(_f$dependencies),
+      versionFileUrl: data.dec(_f$versionFileUrl),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static CatalogModFile fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<CatalogModFile>(map);
+  }
+
+  static CatalogModFile fromJson(String json) {
+    return ensureInitialized().decodeJson<CatalogModFile>(json);
+  }
+}
+
+mixin CatalogModFileMappable {
+  String toJson() {
+    return CatalogModFileMapper.ensureInitialized().encodeJson<CatalogModFile>(
+      this as CatalogModFile,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return CatalogModFileMapper.ensureInitialized().encodeMap<CatalogModFile>(
+      this as CatalogModFile,
+    );
+  }
+
+  CatalogModFileCopyWith<CatalogModFile, CatalogModFile, CatalogModFile>
+  get copyWith => _CatalogModFileCopyWithImpl<CatalogModFile, CatalogModFile>(
+    this as CatalogModFile,
+    $identity,
+    $identity,
+  );
+  @override
+  String toString() {
+    return CatalogModFileMapper.ensureInitialized().stringifyValue(
+      this as CatalogModFile,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return CatalogModFileMapper.ensureInitialized().equalsValue(
+      this as CatalogModFile,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return CatalogModFileMapper.ensureInitialized().hashValue(
+      this as CatalogModFile,
+    );
+  }
+}
+
+extension CatalogModFileValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, CatalogModFile, $Out> {
+  CatalogModFileCopyWith<$R, CatalogModFile, $Out> get $asCatalogModFile =>
+      $base.as((v, t, t2) => _CatalogModFileCopyWithImpl<$R, $Out>(v, t, t2));
+}
+
+abstract class CatalogModFileCopyWith<$R, $In extends CatalogModFile, $Out>
+    implements ClassCopyWith<$R, $In, $Out> {
+  ListCopyWith<
+    $R,
+    CatalogModFileDependency,
+    CatalogModFileDependencyCopyWith<
+      $R,
+      CatalogModFileDependency,
+      CatalogModFileDependency
+    >
+  >?
+  get dependencies;
+  $R call({
+    String? gameModId,
+    String? version,
+    String? gameVersion,
+    List<CatalogModFileDependency>? dependencies,
+    String? versionFileUrl,
+  });
+  CatalogModFileCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  );
+}
+
+class _CatalogModFileCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, CatalogModFile, $Out>
+    implements CatalogModFileCopyWith<$R, CatalogModFile, $Out> {
+  _CatalogModFileCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<CatalogModFile> $mapper =
+      CatalogModFileMapper.ensureInitialized();
+  @override
+  ListCopyWith<
+    $R,
+    CatalogModFileDependency,
+    CatalogModFileDependencyCopyWith<
+      $R,
+      CatalogModFileDependency,
+      CatalogModFileDependency
+    >
+  >?
+  get dependencies => $value.dependencies != null
+      ? ListCopyWith(
+          $value.dependencies!,
+          (v, t) => v.copyWith.$chain(t),
+          (v) => call(dependencies: v),
+        )
+      : null;
+  @override
+  $R call({
+    String? gameModId,
+    Object? version = $none,
+    Object? gameVersion = $none,
+    Object? dependencies = $none,
+    Object? versionFileUrl = $none,
+  }) => $apply(
+    FieldCopyWithData({
+      if (gameModId != null) #gameModId: gameModId,
+      if (version != $none) #version: version,
+      if (gameVersion != $none) #gameVersion: gameVersion,
+      if (dependencies != $none) #dependencies: dependencies,
+      if (versionFileUrl != $none) #versionFileUrl: versionFileUrl,
+    }),
+  );
+  @override
+  CatalogModFile $make(CopyWithData data) => CatalogModFile(
+    gameModId: data.get(#gameModId, or: $value.gameModId),
+    version: data.get(#version, or: $value.version),
+    gameVersion: data.get(#gameVersion, or: $value.gameVersion),
+    dependencies: data.get(#dependencies, or: $value.dependencies),
+    versionFileUrl: data.get(#versionFileUrl, or: $value.versionFileUrl),
+  );
+
+  @override
+  CatalogModFileCopyWith<$R2, CatalogModFile, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  ) => _CatalogModFileCopyWithImpl<$R2, $Out2>($value, $cast, t);
+}
+
+class CatalogModFileDependencyMapper
+    extends ClassMapperBase<CatalogModFileDependency> {
+  CatalogModFileDependencyMapper._();
+
+  static CatalogModFileDependencyMapper? _instance;
+  static CatalogModFileDependencyMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(
+        _instance = CatalogModFileDependencyMapper._(),
+      );
+    }
+    return _instance!;
+  }
+
+  @override
+  final String id = 'CatalogModFileDependency';
+
+  static String _$id(CatalogModFileDependency v) => v.id;
+  static const Field<CatalogModFileDependency, String> _f$id = Field(
+    'id',
+    _$id,
+  );
+  static String? _$name(CatalogModFileDependency v) => v.name;
+  static const Field<CatalogModFileDependency, String> _f$name = Field(
+    'name',
+    _$name,
+    opt: true,
+  );
+  static String? _$version(CatalogModFileDependency v) => v.version;
+  static const Field<CatalogModFileDependency, String> _f$version = Field(
+    'version',
+    _$version,
+    opt: true,
+  );
+  static String? _$catalogId(CatalogModFileDependency v) => v.catalogId;
+  static const Field<CatalogModFileDependency, String> _f$catalogId = Field(
+    'catalogId',
+    _$catalogId,
+    opt: true,
+  );
+
+  @override
+  final MappableFields<CatalogModFileDependency> fields = const {
+    #id: _f$id,
+    #name: _f$name,
+    #version: _f$version,
+    #catalogId: _f$catalogId,
+  };
+  @override
+  final bool ignoreNull = true;
+
+  static CatalogModFileDependency _instantiate(DecodingData data) {
+    return CatalogModFileDependency(
+      id: data.dec(_f$id),
+      name: data.dec(_f$name),
+      version: data.dec(_f$version),
+      catalogId: data.dec(_f$catalogId),
+    );
+  }
+
+  @override
+  final Function instantiate = _instantiate;
+
+  static CatalogModFileDependency fromMap(Map<String, dynamic> map) {
+    return ensureInitialized().decodeMap<CatalogModFileDependency>(map);
+  }
+
+  static CatalogModFileDependency fromJson(String json) {
+    return ensureInitialized().decodeJson<CatalogModFileDependency>(json);
+  }
+}
+
+mixin CatalogModFileDependencyMappable {
+  String toJson() {
+    return CatalogModFileDependencyMapper.ensureInitialized()
+        .encodeJson<CatalogModFileDependency>(this as CatalogModFileDependency);
+  }
+
+  Map<String, dynamic> toMap() {
+    return CatalogModFileDependencyMapper.ensureInitialized()
+        .encodeMap<CatalogModFileDependency>(this as CatalogModFileDependency);
+  }
+
+  CatalogModFileDependencyCopyWith<
+    CatalogModFileDependency,
+    CatalogModFileDependency,
+    CatalogModFileDependency
+  >
+  get copyWith =>
+      _CatalogModFileDependencyCopyWithImpl<
+        CatalogModFileDependency,
+        CatalogModFileDependency
+      >(this as CatalogModFileDependency, $identity, $identity);
+  @override
+  String toString() {
+    return CatalogModFileDependencyMapper.ensureInitialized().stringifyValue(
+      this as CatalogModFileDependency,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return CatalogModFileDependencyMapper.ensureInitialized().equalsValue(
+      this as CatalogModFileDependency,
+      other,
+    );
+  }
+
+  @override
+  int get hashCode {
+    return CatalogModFileDependencyMapper.ensureInitialized().hashValue(
+      this as CatalogModFileDependency,
+    );
+  }
+}
+
+extension CatalogModFileDependencyValueCopy<$R, $Out>
+    on ObjectCopyWith<$R, CatalogModFileDependency, $Out> {
+  CatalogModFileDependencyCopyWith<$R, CatalogModFileDependency, $Out>
+  get $asCatalogModFileDependency => $base.as(
+    (v, t, t2) => _CatalogModFileDependencyCopyWithImpl<$R, $Out>(v, t, t2),
+  );
+}
+
+abstract class CatalogModFileDependencyCopyWith<
+  $R,
+  $In extends CatalogModFileDependency,
+  $Out
+>
+    implements ClassCopyWith<$R, $In, $Out> {
+  $R call({String? id, String? name, String? version, String? catalogId});
+  CatalogModFileDependencyCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(
+    Then<$Out2, $R2> t,
+  );
+}
+
+class _CatalogModFileDependencyCopyWithImpl<$R, $Out>
+    extends ClassCopyWithBase<$R, CatalogModFileDependency, $Out>
+    implements
+        CatalogModFileDependencyCopyWith<$R, CatalogModFileDependency, $Out> {
+  _CatalogModFileDependencyCopyWithImpl(super.value, super.then, super.then2);
+
+  @override
+  late final ClassMapperBase<CatalogModFileDependency> $mapper =
+      CatalogModFileDependencyMapper.ensureInitialized();
+  @override
+  $R call({
+    String? id,
+    Object? name = $none,
+    Object? version = $none,
+    Object? catalogId = $none,
+  }) => $apply(
+    FieldCopyWithData({
+      if (id != null) #id: id,
+      if (name != $none) #name: name,
+      if (version != $none) #version: version,
+      if (catalogId != $none) #catalogId: catalogId,
+    }),
+  );
+  @override
+  CatalogModFileDependency $make(CopyWithData data) => CatalogModFileDependency(
+    id: data.get(#id, or: $value.id),
+    name: data.get(#name, or: $value.name),
+    version: data.get(#version, or: $value.version),
+    catalogId: data.get(#catalogId, or: $value.catalogId),
+  );
+
+  @override
+  CatalogModFileDependencyCopyWith<$R2, CatalogModFileDependency, $Out2>
+  $chain<$R2, $Out2>(Then<$Out2, $R2> t) =>
+      _CatalogModFileDependencyCopyWithImpl<$R2, $Out2>($value, $cast, t);
 }
 

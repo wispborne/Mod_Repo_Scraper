@@ -364,6 +364,47 @@ class BotConfigMapper extends ClassMapperBase<BotConfig> {
     opt: true,
     def: false,
   );
+  static bool _$modFilesEnabled(BotConfig v) => v.modFilesEnabled;
+  static const Field<BotConfig, bool> _f$modFilesEnabled = Field(
+    'modFilesEnabled',
+    _$modFilesEnabled,
+    opt: true,
+    def: false,
+  );
+  static int _$modFilesMaxFileMb(BotConfig v) => v.modFilesMaxFileMb;
+  static const Field<BotConfig, int> _f$modFilesMaxFileMb = Field(
+    'modFilesMaxFileMb',
+    _$modFilesMaxFileMb,
+    opt: true,
+    def: 1024,
+  );
+  static int _$modFilesMaxDownloadMb(BotConfig v) => v.modFilesMaxDownloadMb;
+  static const Field<BotConfig, int> _f$modFilesMaxDownloadMb = Field(
+    'modFilesMaxDownloadMb',
+    _$modFilesMaxDownloadMb,
+    opt: true,
+    def: 3000,
+  );
+  static int _$modFilesDelayMs(BotConfig v) => v.modFilesDelayMs;
+  static const Field<BotConfig, int> _f$modFilesDelayMs = Field(
+    'modFilesDelayMs',
+    _$modFilesDelayMs,
+    opt: true,
+    def: 500,
+  );
+  static String _$modFilesSevenZipPath(BotConfig v) => v.modFilesSevenZipPath;
+  static const Field<BotConfig, String> _f$modFilesSevenZipPath = Field(
+    'modFilesSevenZipPath',
+    _$modFilesSevenZipPath,
+    opt: true,
+    def: '7z',
+  );
+  static String? _$modFilesGithubToken(BotConfig v) => v.modFilesGithubToken;
+  static const Field<BotConfig, String> _f$modFilesGithubToken = Field(
+    'modFilesGithubToken',
+    _$modFilesGithubToken,
+    opt: true,
+  );
   static String _$publishRepoUrl(BotConfig v) => v.publishRepoUrl;
   static const Field<BotConfig, String> _f$publishRepoUrl = Field(
     'publishRepoUrl',
@@ -446,6 +487,12 @@ class BotConfigMapper extends ClassMapperBase<BotConfig> {
     #llmFallbackDisableThinking: _f$llmFallbackDisableThinking,
     #llmFallbackStructuredOutput: _f$llmFallbackStructuredOutput,
     #llmFallbackFreeToPaid: _f$llmFallbackFreeToPaid,
+    #modFilesEnabled: _f$modFilesEnabled,
+    #modFilesMaxFileMb: _f$modFilesMaxFileMb,
+    #modFilesMaxDownloadMb: _f$modFilesMaxDownloadMb,
+    #modFilesDelayMs: _f$modFilesDelayMs,
+    #modFilesSevenZipPath: _f$modFilesSevenZipPath,
+    #modFilesGithubToken: _f$modFilesGithubToken,
     #publishRepoUrl: _f$publishRepoUrl,
     #publishCloneDir: _f$publishCloneDir,
     #publishSitePath: _f$publishSitePath,
@@ -509,6 +556,12 @@ class BotConfigMapper extends ClassMapperBase<BotConfig> {
       llmFallbackDisableThinking: data.dec(_f$llmFallbackDisableThinking),
       llmFallbackStructuredOutput: data.dec(_f$llmFallbackStructuredOutput),
       llmFallbackFreeToPaid: data.dec(_f$llmFallbackFreeToPaid),
+      modFilesEnabled: data.dec(_f$modFilesEnabled),
+      modFilesMaxFileMb: data.dec(_f$modFilesMaxFileMb),
+      modFilesMaxDownloadMb: data.dec(_f$modFilesMaxDownloadMb),
+      modFilesDelayMs: data.dec(_f$modFilesDelayMs),
+      modFilesSevenZipPath: data.dec(_f$modFilesSevenZipPath),
+      modFilesGithubToken: data.dec(_f$modFilesGithubToken),
       publishRepoUrl: data.dec(_f$publishRepoUrl),
       publishCloneDir: data.dec(_f$publishCloneDir),
       publishSitePath: data.dec(_f$publishSitePath),
@@ -629,6 +682,12 @@ abstract class BotConfigCopyWith<$R, $In extends BotConfig, $Out>
     bool? llmFallbackDisableThinking,
     bool? llmFallbackStructuredOutput,
     bool? llmFallbackFreeToPaid,
+    bool? modFilesEnabled,
+    int? modFilesMaxFileMb,
+    int? modFilesMaxDownloadMb,
+    int? modFilesDelayMs,
+    String? modFilesSevenZipPath,
+    String? modFilesGithubToken,
     String? publishRepoUrl,
     String? publishCloneDir,
     String? publishSitePath,
@@ -708,6 +767,12 @@ class _BotConfigCopyWithImpl<$R, $Out>
     bool? llmFallbackDisableThinking,
     bool? llmFallbackStructuredOutput,
     bool? llmFallbackFreeToPaid,
+    bool? modFilesEnabled,
+    int? modFilesMaxFileMb,
+    int? modFilesMaxDownloadMb,
+    int? modFilesDelayMs,
+    String? modFilesSevenZipPath,
+    Object? modFilesGithubToken = $none,
     String? publishRepoUrl,
     Object? publishCloneDir = $none,
     String? publishSitePath,
@@ -780,6 +845,15 @@ class _BotConfigCopyWithImpl<$R, $Out>
         #llmFallbackStructuredOutput: llmFallbackStructuredOutput,
       if (llmFallbackFreeToPaid != null)
         #llmFallbackFreeToPaid: llmFallbackFreeToPaid,
+      if (modFilesEnabled != null) #modFilesEnabled: modFilesEnabled,
+      if (modFilesMaxFileMb != null) #modFilesMaxFileMb: modFilesMaxFileMb,
+      if (modFilesMaxDownloadMb != null)
+        #modFilesMaxDownloadMb: modFilesMaxDownloadMb,
+      if (modFilesDelayMs != null) #modFilesDelayMs: modFilesDelayMs,
+      if (modFilesSevenZipPath != null)
+        #modFilesSevenZipPath: modFilesSevenZipPath,
+      if (modFilesGithubToken != $none)
+        #modFilesGithubToken: modFilesGithubToken,
       if (publishRepoUrl != null) #publishRepoUrl: publishRepoUrl,
       if (publishCloneDir != $none) #publishCloneDir: publishCloneDir,
       if (publishSitePath != null) #publishSitePath: publishSitePath,
@@ -898,6 +972,24 @@ class _BotConfigCopyWithImpl<$R, $Out>
     llmFallbackFreeToPaid: data.get(
       #llmFallbackFreeToPaid,
       or: $value.llmFallbackFreeToPaid,
+    ),
+    modFilesEnabled: data.get(#modFilesEnabled, or: $value.modFilesEnabled),
+    modFilesMaxFileMb: data.get(
+      #modFilesMaxFileMb,
+      or: $value.modFilesMaxFileMb,
+    ),
+    modFilesMaxDownloadMb: data.get(
+      #modFilesMaxDownloadMb,
+      or: $value.modFilesMaxDownloadMb,
+    ),
+    modFilesDelayMs: data.get(#modFilesDelayMs, or: $value.modFilesDelayMs),
+    modFilesSevenZipPath: data.get(
+      #modFilesSevenZipPath,
+      or: $value.modFilesSevenZipPath,
+    ),
+    modFilesGithubToken: data.get(
+      #modFilesGithubToken,
+      or: $value.modFilesGithubToken,
     ),
     publishRepoUrl: data.get(#publishRepoUrl, or: $value.publishRepoUrl),
     publishCloneDir: data.get(#publishCloneDir, or: $value.publishCloneDir),

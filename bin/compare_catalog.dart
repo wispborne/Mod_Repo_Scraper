@@ -1,5 +1,5 @@
 // Builds the catalog from a copy of the data and compares it with the
-// published site, by permanent id. Run before switching production over.
+// published site, by catalog id. Run before switching production over.
 //
 //   dart run bin/compare_catalog.dart --data <copy of qb_data> \
 //     [--sources .] [--published outputs/site] [--out <scratch outputs>] [--link]

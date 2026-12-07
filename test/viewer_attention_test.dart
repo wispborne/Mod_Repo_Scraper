@@ -104,6 +104,14 @@ void main() {
       ],
       'removedPosts': ['forum:7'],
     });
+    writeJson(p.join(dataDir, 'game-mod-ids-report.json'), {
+      'builtAt': '2026-10-22T00:00:00Z',
+      'mods': [
+        {'mod': 'topic-1', 'name': 'Topic 1', 'status': 'matched', 'gameModId': 'topic1', 'checkedBy': 'name'},
+      ],
+      'sharedIds': {},
+      'goneEntries': [],
+    });
     writeJson(p.join(outputsDir, 'site', 'mods.json'), {
       'generatedAt': '2026-10-22T00:00:00Z',
       'mods': [
@@ -147,6 +155,7 @@ void main() {
       'takedownsReturned': 0,
       'postsWithoutLlmAnswer': 0,
       'modsWithoutDownload': 0,
+      'modFilesToReview': 0,
     });
     expect(filesIn(tmp.path), before);
   });
@@ -294,5 +303,20 @@ void main() {
       ],
     });
     expect((await attention())['modsWithoutDownload'], 2);
+  });
+
+  test('mods whose mod id needs checking', () async {
+    writeAllFine();
+    writeJson(p.join(dataDir, 'game-mod-ids-report.json'), {
+      'builtAt': '2026-10-22T00:00:00Z',
+      'mods': [
+        {'mod': 'a', 'name': 'A', 'status': 'review', 'reason': 'Nothing confirms this id'},
+        {'mod': 'b', 'name': 'B', 'status': 'matched', 'gameModId': 'b'},
+        {'mod': 'c', 'name': 'C', 'status': 'review', 'reason': 'Several mods in the file match this mod'},
+      ],
+      'sharedIds': {},
+      'goneEntries': [],
+    });
+    expect((await attention())['modFilesToReview'], 2);
   });
 }

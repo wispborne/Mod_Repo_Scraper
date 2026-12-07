@@ -22,7 +22,7 @@ Every mod SHALL have a published page at `mods/<id>/`, and that page SHALL be th
 - **THEN** that mod's page is drawn and the address stays `mods/<id>/`, without bouncing through another address
 
 ### Requirement: A shared mod address describes that mod
-The shared address SHALL serve the mod-specific page already published for that permanent id. Its link-preview metadata SHALL identify the mod by its displayed name and published summary, or by the existing truthful author-and-game-version fallback when no summary exists, and SHALL include the mod's chosen web picture when one exists.
+The shared address SHALL serve the mod-specific page already published for that catalog id. Its link-preview metadata SHALL identify the mod by its displayed name and published summary, or by the existing truthful author-and-game-version fallback when no summary exists, and SHALL include the mod's chosen web picture when one exists.
 
 #### Scenario: Discord fetches the shared address
 - **WHEN** Discord fetches a copied mod address

@@ -21,7 +21,7 @@ class CatalogExtras with CatalogExtrasMappable {
   /// When the site's files were built.
   final DateTime generatedAt;
 
-  /// Every published mod, keyed by its permanent id from `mod-catalog.json`.
+  /// Every published mod, keyed by its catalog id from `mod-catalog.json`.
   /// The site uses the same id. Collections, moved ids and taken-down mods
   /// have no entry.
   final Map<String, CatalogExtrasMod> mods;
@@ -87,6 +87,11 @@ class CatalogExtrasMod with CatalogExtrasModMappable {
   final List<PublicSameNameMod>? sameNameMods;
   final List<PublicImage>? gallery;
 
+  /// What the mod's own `mod_info.json` says, when the mod is published with
+  /// a mod id. A mod whose id comes from a hand entry, or from a TriOS
+  /// link with no file read, carries only [CatalogModFile.gameModId].
+  final CatalogModFile? modFile;
+
   CatalogExtrasMod({
     this.displayName,
     this.summary,
@@ -104,5 +109,42 @@ class CatalogExtrasMod with CatalogExtrasModMappable {
     this.aiUse,
     this.sameNameMods,
     this.gallery,
+    this.modFile,
   });
+}
+
+/// The `mod_info.json` a catalog mod's mod id was taken from.
+@MappableClass(ignoreNull: true)
+class CatalogModFile with CatalogModFileMappable {
+  /// The `id` in `mod_info.json`: the id the game knows the mod by.
+  final String gameModId;
+  final String? version;
+  final String? gameVersion;
+  final List<CatalogModFileDependency>? dependencies;
+
+  /// The Version Checker file's `masterVersionFile`: where the newest version
+  /// number is kept.
+  final String? versionFileUrl;
+
+  CatalogModFile({
+    required this.gameModId,
+    this.version,
+    this.gameVersion,
+    this.dependencies,
+    this.versionFileUrl,
+  });
+}
+
+/// A mod named in `mod_info.json`'s `dependencies`.
+@MappableClass(ignoreNull: true)
+class CatalogModFileDependency with CatalogModFileDependencyMappable {
+  final String id;
+  final String? name;
+  final String? version;
+
+  /// The catalog id of the one catalog mod published with this mod id.
+  /// Left out when no mod or several mods are.
+  final String? catalogId;
+
+  CatalogModFileDependency({required this.id, this.name, this.version, this.catalogId});
 }

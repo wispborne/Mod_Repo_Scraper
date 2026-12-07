@@ -14,7 +14,7 @@ import 'source_post.dart';
 /// that line's name, author, game version and heading. The names on its other
 /// lines are kept as other names for the same listing — "Exalted" and "The
 /// Exalted" are usually one mod, and rules cannot tell when they are not, so
-/// splitting them would give two spellings of one mod two permanent ids. It is
+/// splitting them would give two spellings of one mod two catalog ids. It is
 /// the LLM's job to say when a topic really holds several mods.
 ///
 /// A topic the index does not list is named from its title the way the site

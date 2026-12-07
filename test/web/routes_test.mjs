@@ -12,7 +12,7 @@ import {
 test('the nav rail has the three groups in order', () => {
   assert.deepEqual(NAV.map((g) => g.group), ['Operate', 'Correct', 'Investigate']);
   assert.deepEqual(NAV[0].items.map((i) => i.label), ['Control', 'Run history', 'Settings']);
-  assert.deepEqual(NAV[1].items.map((i) => i.label), ['Takedowns', 'Author aliases', 'Dependency matching']);
+  assert.deepEqual(NAV[1].items.map((i) => i.label), ['Takedowns', 'Author aliases', 'Dependency matching', 'Mod ids']);
   assert.deepEqual(NAV[2].items.map((i) => i.label),
     ['Mods', 'Source posts', 'Post guide checks', 'What changed', 'Catalog explorer', 'LLM test report', 'Files']);
   const ids = NAV.flatMap((g) => g.items.map((i) => i.id));
@@ -60,6 +60,7 @@ test('addresses from the old viewer open their new pages', () => {
   assert.equal(movedAddress('#/requirement-names'), '#/dependency-matching');
   assert.equal(movedAddress('#/requirement-names/anything?x=1'), '#/dependency-matching');
   assert.equal(movedAddress('#/dependency-names?match=unmatched&q=nex'), '#/dependency-matching?match=unmatched&q=nex');
+  assert.equal(movedAddress('#/mod-files?status=review&q=lazy'), '#/mod-ids?status=review&q=lazy');
 });
 
 test('addresses this viewer uses are left alone', () => {

@@ -33,6 +33,7 @@ import 'guide_page_html.dart';
 import 'not_found_page_html.dart';
 import 'mod_id_store.dart';
 import 'mod_name_match.dart';
+import 'models/catalog_extras.dart';
 import 'models/mod_release.dart';
 import 'models/public_mod.dart';
 import 'mod_page_html.dart';
@@ -50,6 +51,9 @@ import 'summary_text.dart';
 class _JoinedMod {
   final ScrapedMod mod;
   final String id;
+
+  /// The `id` in the mod's `mod_info.json`, from the catalog.
+  final String? gameModId;
 
   /// The forum topic this mod was read from, from its saved source posts. Null
   /// when it has no forum post.
@@ -79,6 +83,7 @@ class _JoinedMod {
   const _JoinedMod({
     required this.mod,
     required this.id,
+    this.gameModId,
     required this.shownName,
     this.topicId,
     this.partOfThreadTitle,
@@ -201,12 +206,12 @@ class PublicSiteData {
   /// which mod it was matched to and how. Written to the viewer's report.
   final Map<String, RequirementNameSeen> requirementNames;
 
-  /// Where each published piece of extracted info of each mod came from, by mod id and then by
+  /// Where each published piece of extracted info of each mod came from, by catalog id and then by
   /// published field name. Saved for the viewer as `extracted-info-sources.json`; never
   /// published.
   final Map<String, Map<String, ExtractedInfoOrigin>> extractedInfoSources;
 
-  /// What each mod is, by mod id, as the LLM read it: `mod`, `tool` or both.
+  /// What each mod is, by catalog id, as the LLM read it: `mod`, `tool` or both.
   /// A mod the LLM has not read has no entry. `mods.json` leaves out a plain
   /// mod's `["mod"]`; `mod-catalog-extras.json` publishes it.
   final Map<String, List<String>> types;
@@ -297,6 +302,10 @@ class PublicDataBuilder {
   /// If omitted, only the rules are used.
   final RequirementNameStore? requirementNames;
 
+  /// What each mod's `mod_info.json` says, by catalog id, for the TriOS
+  /// extras file. See [readModFilesForExtras].
+  final Map<String, CatalogModFile> modFiles;
+
   /// The minimum number of mods that must require a non-library mod
   /// for it to be included in the list of required mods.
   static const requiredByAtLeast = 3;
@@ -309,6 +318,7 @@ class PublicDataBuilder {
     this.sitePath = 'site',
     this.pictureCaptions,
     this.requirementNames,
+    this.modFiles = const {},
     Logger? logger,
   }) : _log = logger ?? Logger('PublicDataBuilder');
 
@@ -401,6 +411,7 @@ class PublicDataBuilder {
       joined.add(_JoinedMod(
         mod: mod,
         id: id,
+        gameModId: catalogMod.gameModId,
         shownName: _shownNameFor(mod, info),
         topicId: topicId,
         // A mod the LLM read off a thread that holds others: the thread is not
@@ -476,6 +487,7 @@ class PublicDataBuilder {
 
       final record = _listRecord(
         id: id,
+        gameModId: entry.gameModId,
         mod: mod,
         topicId: topicId,
         thread: thread,
@@ -1051,7 +1063,7 @@ class PublicDataBuilder {
 
     await File(modsFilePath).writeAsString(encoder.convert(data.list.toMap()));
     await File(catalogExtrasFilePath)
-        .writeAsString(encoder.convert(buildCatalogExtras(data).toMap()));
+        .writeAsString(encoder.convert(buildCatalogExtras(data, modFiles: modFiles).toMap()));
     await File(updatesFilePath)
         .writeAsString(encoder.convert(data.feed.toMap()));
     await File(updatesXmlFilePath)
@@ -1156,6 +1168,7 @@ class PublicDataBuilder {
 
   PublicMod _listRecord({
     required String id,
+    required String? gameModId,
     required ScrapedMod mod,
     required String? topicId,
     required QbModSummary? thread,
@@ -1195,6 +1208,7 @@ class PublicDataBuilder {
 
     return PublicMod(
       id: id,
+      gameModId: gameModId,
       name: mod.name,
       displayName: shownName == mod.name ? null : shownName,
       authors: mod.getAuthors(),

@@ -58,6 +58,7 @@ const PATHS = {
   'arrow-right': ['M5 12l14 0', 'M13 18l6 -6', 'M13 6l6 6'],
   'arrow-back-up': ['M9 14l-4 -4l4 -4', 'M5 10h11a4 4 0 1 1 0 8h-1'],
   'arrows-exchange': ['M7 10h14l-4 -4', 'M17 14h-14l4 4'],
+  'file-zip': ['M6 20.735a2 2 0 0 1 -1 -1.735v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-1', 'M11 17a2 2 0 0 1 2 2v2a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-2a2 2 0 0 1 2 -2z', 'M11 5l-1 0', 'M13 7l-1 0', 'M11 9l-1 0', 'M13 11l-1 0', 'M11 13l-1 0', 'M13 15l-1 0'],
   'arrows-left-right': ['M21 17l-18 0', 'M6 10l-3 -3l3 -3', 'M3 7l18 0', 'M18 20l3 -3l-3 -3'],
   'info-circle': ['M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0', 'M12 9h.01', 'M11 12h1v4h1'],
   paperclip: ['M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5 -6.5a3 3 0 0 0 -6 -6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5 -6.5'],
@@ -77,6 +78,8 @@ const ACTIONS = {
   publish: 'upload',
   'run-again': 'repeat',
   update: 'circle-arrow-up',
+  'read-mod-files': 'file-zip',
+  'ask-again': 'sparkles',
   // Corrections.
   'take-down': 'eye-off',
   restore: 'restore',
@@ -85,6 +88,11 @@ const ACTIONS = {
   'same-person': 'users',
   'different-people': 'user-x',
   'not-in-catalog': 'ban',
+  'use-id': 'check',
+  'no-id': 'ban',
+  'enter-id': 'pencil',
+  'keep-mine': 'check',
+  unsaved: 'pencil',
   // On a page.
   save: 'device-floppy',
   discard: 'trash',

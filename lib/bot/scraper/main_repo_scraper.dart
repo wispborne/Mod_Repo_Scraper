@@ -23,7 +23,9 @@ import 'package:mod_repo_scraper/manager/modrepo_service.dart';
 import 'package:mod_repo_scraper/manager/run_history_store.dart';
 import 'package:mod_repo_scraper/manager/run_reporter.dart';
 import 'package:mod_repo_scraper/manager/scraper_service.dart';
+import 'package:mod_repo_scraper/manager/publish_service.dart';
 import 'package:mod_repo_scraper/manager/scraper_settings.dart';
+import 'package:mod_repo_scraper/modfiles/mod_file_service.dart';
 
 import 'qb/models/scrape_job.dart';
 
@@ -70,6 +72,11 @@ class MainRepoScraper {
     // --- QB Pipeline ---
     if (config.enableQb) {
       await _runQbThroughManager(config);
+    }
+
+    // --- Mod files: the mod ids of the mods that changed ---
+    if (config.modFilesEnabled) {
+      await _runModFilesThroughManager(config);
     }
 
     final elapsedSeconds = DateTime.now().difference(startTime).inSeconds;
@@ -259,6 +266,74 @@ class MainRepoScraper {
               "(run ${record.id}).");
     } finally {
       service.close();
+    }
+  }
+
+  /// Reads the mod files of the mods that changed, then rebuilds the catalog
+  /// and website, on the manager when one is set up and here otherwise.
+  static Future<void> _runModFilesThroughManager(BotConfig config) async {
+    const request = JobRequest(kind: JobKind.readModFiles);
+    final startTime = DateTime.now();
+
+    final managerUrl = config.qbManagerUrl;
+    if (managerUrl != null && managerUrl.trim().isNotEmpty) {
+      final reporter = ConsoleRunReporter();
+      final delegate = ManagerDelegate(
+        managerUrl: managerUrl.trim(),
+        dataPath: config.qbDataPath,
+        reporter: reporter,
+      );
+      try {
+        timber.i(message: () => "Reading mod files on the manager at $managerUrl...");
+        final record = await delegate.run(request, interrupts: ProcessSignal.sigint.watch());
+        if (record != null) {
+          timber.i(
+              message: () => "Mod files read in ${DateTime.now().difference(startTime).inSeconds}s "
+                  "(run ${record.id}, on the manager).");
+          if (record.state == RunState.failed) exitCode = 1;
+          return;
+        }
+      } finally {
+        reporter.finish();
+        delegate.close();
+      }
+    }
+
+    final qb = ScraperService(
+      environment: ScraperEnvironment.fromConfig(config),
+      guardrails: ScraperGuardrails.fromConfig(config),
+    );
+    final manager = JobManager(
+      service: JobRouter(
+        qb: qb,
+        modRepo: ModRepoService(
+          environment: ModRepoEnvironment.fromConfig(config),
+          guardrails: ModRepoGuardrails.fromConfig(config),
+        ),
+        publish: PublishService(environment: PublishEnvironment.fromConfig(config)),
+        modFiles: ModFileService(
+          environment: ModFilesEnvironment.fromConfig(config),
+          guardrails: ModFilesGuardrails.fromConfig(config),
+          enabledInSettings: true,
+        ),
+      ),
+      history: RunHistoryStore(config.qbDataPath, runsToKeep: config.qbRunsToKeep),
+      lock: DataLock(dataPath: config.qbDataPath, label: 'cli'),
+      makeReporter: (_) => ConsoleRunReporter(),
+    );
+    await manager.load();
+    timber.i(message: () => "Reading new and changed mod files...");
+    try {
+      final record = await manager.submit(request);
+      if (record.errorMessage != null) {
+        timber.e(message: () => "Reading mod files failed: ${record.errorMessage}");
+        exitCode = 1;
+      }
+      timber.i(
+          message: () => "Mod files read in ${DateTime.now().difference(startTime).inSeconds}s "
+              "(run ${record.id}).");
+    } finally {
+      qb.close();
     }
   }
 

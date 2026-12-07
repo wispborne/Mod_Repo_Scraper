@@ -65,6 +65,8 @@ class JobKindMapper extends EnumMapper<JobKind> {
         return JobKind.restoreTakedown;
       case r'saveCorrections':
         return JobKind.saveCorrections;
+      case r'readModFiles':
+        return JobKind.readModFiles;
       default:
         throw MapperException.unknownEnumValue(value);
     }
@@ -111,6 +113,8 @@ class JobKindMapper extends EnumMapper<JobKind> {
         return r'restoreTakedown';
       case JobKind.saveCorrections:
         return r'saveCorrections';
+      case JobKind.readModFiles:
+        return r'readModFiles';
     }
   }
 }
@@ -119,6 +123,56 @@ extension JobKindMapperExtension on JobKind {
   String toValue() {
     JobKindMapper.ensureInitialized();
     return MapperContainer.globals.toValue<JobKind>(this) as String;
+  }
+}
+
+class ModFileScopeMapper extends EnumMapper<ModFileScope> {
+  ModFileScopeMapper._();
+
+  static ModFileScopeMapper? _instance;
+  static ModFileScopeMapper ensureInitialized() {
+    if (_instance == null) {
+      MapperContainer.globals.use(_instance = ModFileScopeMapper._());
+    }
+    return _instance!;
+  }
+
+  static ModFileScope fromValue(dynamic value) {
+    ensureInitialized();
+    return MapperContainer.globals.fromValue(value);
+  }
+
+  @override
+  ModFileScope decode(dynamic value) {
+    switch (value) {
+      case r'changed':
+        return ModFileScope.changed;
+      case r'all':
+        return ModFileScope.all;
+      case r'chosen':
+        return ModFileScope.chosen;
+      default:
+        throw MapperException.unknownEnumValue(value);
+    }
+  }
+
+  @override
+  dynamic encode(ModFileScope self) {
+    switch (self) {
+      case ModFileScope.changed:
+        return r'changed';
+      case ModFileScope.all:
+        return r'all';
+      case ModFileScope.chosen:
+        return r'chosen';
+    }
+  }
+}
+
+extension ModFileScopeMapperExtension on ModFileScope {
+  String toValue() {
+    ModFileScopeMapper.ensureInitialized();
+    return MapperContainer.globals.toValue<ModFileScope>(this) as String;
   }
 }
 
@@ -157,6 +211,10 @@ class CorrectionKindMapper extends EnumMapper<CorrectionKind> {
         return CorrectionKind.publishAuthorAs;
       case r'matchRequirement':
         return CorrectionKind.matchRequirement;
+      case r'setGameModId':
+        return CorrectionKind.setGameModId;
+      case r'resetGameModId':
+        return CorrectionKind.resetGameModId;
       default:
         throw MapperException.unknownEnumValue(value);
     }
@@ -181,6 +239,10 @@ class CorrectionKindMapper extends EnumMapper<CorrectionKind> {
         return r'publishAuthorAs';
       case CorrectionKind.matchRequirement:
         return r'matchRequirement';
+      case CorrectionKind.setGameModId:
+        return r'setGameModId';
+      case CorrectionKind.resetGameModId:
+        return r'resetGameModId';
     }
   }
 }
@@ -370,6 +432,18 @@ class CorrectionMapper extends ClassMapperBase<Correction> {
     opt: true,
     def: false,
   );
+  static String? _$gameModId(Correction v) => v.gameModId;
+  static const Field<Correction, String> _f$gameModId = Field(
+    'gameModId',
+    _$gameModId,
+    opt: true,
+  );
+  static String? _$checkedId(Correction v) => v.checkedId;
+  static const Field<Correction, String> _f$checkedId = Field(
+    'checkedId',
+    _$checkedId,
+    opt: true,
+  );
 
   @override
   final MappableFields<Correction> fields = const {
@@ -381,6 +455,8 @@ class CorrectionMapper extends ClassMapperBase<Correction> {
     #forget: _f$forget,
     #modIds: _f$modIds,
     #anyOne: _f$anyOne,
+    #gameModId: _f$gameModId,
+    #checkedId: _f$checkedId,
   };
 
   static Correction _instantiate(DecodingData data) {
@@ -393,6 +469,8 @@ class CorrectionMapper extends ClassMapperBase<Correction> {
       forget: data.dec(_f$forget),
       modIds: data.dec(_f$modIds),
       anyOne: data.dec(_f$anyOne),
+      gameModId: data.dec(_f$gameModId),
+      checkedId: data.dec(_f$checkedId),
     );
   }
 
@@ -467,6 +545,8 @@ abstract class CorrectionCopyWith<$R, $In extends Correction, $Out>
     bool? forget,
     List<String>? modIds,
     bool? anyOne,
+    String? gameModId,
+    String? checkedId,
   });
   CorrectionCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -503,6 +583,8 @@ class _CorrectionCopyWithImpl<$R, $Out>
     bool? forget,
     List<String>? modIds,
     bool? anyOne,
+    Object? gameModId = $none,
+    Object? checkedId = $none,
   }) => $apply(
     FieldCopyWithData({
       if (kind != null) #kind: kind,
@@ -513,6 +595,8 @@ class _CorrectionCopyWithImpl<$R, $Out>
       if (forget != null) #forget: forget,
       if (modIds != null) #modIds: modIds,
       if (anyOne != null) #anyOne: anyOne,
+      if (gameModId != $none) #gameModId: gameModId,
+      if (checkedId != $none) #checkedId: checkedId,
     }),
   );
   @override
@@ -525,6 +609,8 @@ class _CorrectionCopyWithImpl<$R, $Out>
     forget: data.get(#forget, or: $value.forget),
     modIds: data.get(#modIds, or: $value.modIds),
     anyOne: data.get(#anyOne, or: $value.anyOne),
+    gameModId: data.get(#gameModId, or: $value.gameModId),
+    checkedId: data.get(#checkedId, or: $value.checkedId),
   );
 
   @override
@@ -742,6 +828,7 @@ class JobRequestMapper extends ClassMapperBase<JobRequest> {
       ModSourceKindMapper.ensureInitialized();
       RequirementChangeMapper.ensureInitialized();
       CorrectionMapper.ensureInitialized();
+      ModFileScopeMapper.ensureInitialized();
     }
     return _instance!;
   }
@@ -930,6 +1017,34 @@ class JobRequestMapper extends ClassMapperBase<JobRequest> {
     opt: true,
     def: const [],
   );
+  static ModFileScope _$modFileScope(JobRequest v) => v.modFileScope;
+  static const Field<JobRequest, ModFileScope> _f$modFileScope = Field(
+    'modFileScope',
+    _$modFileScope,
+    opt: true,
+    def: ModFileScope.changed,
+  );
+  static List<String> _$modIds(JobRequest v) => v.modIds;
+  static const Field<JobRequest, List<String>> _f$modIds = Field(
+    'modIds',
+    _$modIds,
+    opt: true,
+    def: const [],
+  );
+  static bool _$askAgain(JobRequest v) => v.askAgain;
+  static const Field<JobRequest, bool> _f$askAgain = Field(
+    'askAgain',
+    _$askAgain,
+    opt: true,
+    def: false,
+  );
+  static bool _$readModFiles(JobRequest v) => v.readModFiles;
+  static const Field<JobRequest, bool> _f$readModFiles = Field(
+    'readModFiles',
+    _$readModFiles,
+    opt: true,
+    def: false,
+  );
 
   @override
   final MappableFields<JobRequest> fields = const {
@@ -960,6 +1075,10 @@ class JobRequestMapper extends ClassMapperBase<JobRequest> {
     #authorAliasNotSame: _f$authorAliasNotSame,
     #llmRereadAll: _f$llmRereadAll,
     #corrections: _f$corrections,
+    #modFileScope: _f$modFileScope,
+    #modIds: _f$modIds,
+    #askAgain: _f$askAgain,
+    #readModFiles: _f$readModFiles,
   };
 
   static JobRequest _instantiate(DecodingData data) {
@@ -991,6 +1110,10 @@ class JobRequestMapper extends ClassMapperBase<JobRequest> {
       authorAliasNotSame: data.dec(_f$authorAliasNotSame),
       llmRereadAll: data.dec(_f$llmRereadAll),
       corrections: data.dec(_f$corrections),
+      modFileScope: data.dec(_f$modFileScope),
+      modIds: data.dec(_f$modIds),
+      askAgain: data.dec(_f$askAgain),
+      readModFiles: data.dec(_f$readModFiles),
     );
   }
 
@@ -1073,6 +1196,7 @@ abstract class JobRequestCopyWith<$R, $In extends JobRequest, $Out>
   get authorAliasNotSame;
   ListCopyWith<$R, Correction, CorrectionCopyWith<$R, Correction, Correction>>
   get corrections;
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>> get modIds;
   $R call({
     JobKind? kind,
     List<int>? topicIds,
@@ -1101,6 +1225,10 @@ abstract class JobRequestCopyWith<$R, $In extends JobRequest, $Out>
     List<List<String>>? authorAliasNotSame,
     bool? llmRereadAll,
     List<Correction>? corrections,
+    ModFileScope? modFileScope,
+    List<String>? modIds,
+    bool? askAgain,
+    bool? readModFiles,
   });
   JobRequestCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -1176,6 +1304,13 @@ class _JobRequestCopyWithImpl<$R, $Out>
     (v) => call(corrections: v),
   );
   @override
+  ListCopyWith<$R, String, ObjectCopyWith<$R, String, String>> get modIds =>
+      ListCopyWith(
+        $value.modIds,
+        (v, t) => ObjectCopyWith(v, $identity, t),
+        (v) => call(modIds: v),
+      );
+  @override
   $R call({
     JobKind? kind,
     List<int>? topicIds,
@@ -1204,6 +1339,10 @@ class _JobRequestCopyWithImpl<$R, $Out>
     List<List<String>>? authorAliasNotSame,
     bool? llmRereadAll,
     List<Correction>? corrections,
+    ModFileScope? modFileScope,
+    List<String>? modIds,
+    bool? askAgain,
+    bool? readModFiles,
   }) => $apply(
     FieldCopyWithData({
       if (kind != null) #kind: kind,
@@ -1234,6 +1373,10 @@ class _JobRequestCopyWithImpl<$R, $Out>
       if (authorAliasNotSame != null) #authorAliasNotSame: authorAliasNotSame,
       if (llmRereadAll != null) #llmRereadAll: llmRereadAll,
       if (corrections != null) #corrections: corrections,
+      if (modFileScope != null) #modFileScope: modFileScope,
+      if (modIds != null) #modIds: modIds,
+      if (askAgain != null) #askAgain: askAgain,
+      if (readModFiles != null) #readModFiles: readModFiles,
     }),
   );
   @override
@@ -1286,6 +1429,10 @@ class _JobRequestCopyWithImpl<$R, $Out>
     ),
     llmRereadAll: data.get(#llmRereadAll, or: $value.llmRereadAll),
     corrections: data.get(#corrections, or: $value.corrections),
+    modFileScope: data.get(#modFileScope, or: $value.modFileScope),
+    modIds: data.get(#modIds, or: $value.modIds),
+    askAgain: data.get(#askAgain, or: $value.askAgain),
+    readModFiles: data.get(#readModFiles, or: $value.readModFiles),
   );
 
   @override
@@ -1336,6 +1483,41 @@ class RunCountersMapper extends ClassMapperBase<RunCounters> {
     opt: true,
     def: 0,
   );
+  static int _$filesChecked(RunCounters v) => v.filesChecked;
+  static const Field<RunCounters, int> _f$filesChecked = Field(
+    'filesChecked',
+    _$filesChecked,
+    opt: true,
+    def: 0,
+  );
+  static int _$partialReads(RunCounters v) => v.partialReads;
+  static const Field<RunCounters, int> _f$partialReads = Field(
+    'partialReads',
+    _$partialReads,
+    opt: true,
+    def: 0,
+  );
+  static int _$wholeDownloads(RunCounters v) => v.wholeDownloads;
+  static const Field<RunCounters, int> _f$wholeDownloads = Field(
+    'wholeDownloads',
+    _$wholeDownloads,
+    opt: true,
+    def: 0,
+  );
+  static int _$bytesDownloaded(RunCounters v) => v.bytesDownloaded;
+  static const Field<RunCounters, int> _f$bytesDownloaded = Field(
+    'bytesDownloaded',
+    _$bytesDownloaded,
+    opt: true,
+    def: 0,
+  );
+  static int _$filesFailed(RunCounters v) => v.filesFailed;
+  static const Field<RunCounters, int> _f$filesFailed = Field(
+    'filesFailed',
+    _$filesFailed,
+    opt: true,
+    def: 0,
+  );
 
   @override
   final MappableFields<RunCounters> fields = const {
@@ -1343,6 +1525,11 @@ class RunCountersMapper extends ClassMapperBase<RunCounters> {
     #itemsTotal: _f$itemsTotal,
     #errors: _f$errors,
     #llmCalls: _f$llmCalls,
+    #filesChecked: _f$filesChecked,
+    #partialReads: _f$partialReads,
+    #wholeDownloads: _f$wholeDownloads,
+    #bytesDownloaded: _f$bytesDownloaded,
+    #filesFailed: _f$filesFailed,
   };
 
   static RunCounters _instantiate(DecodingData data) {
@@ -1351,6 +1538,11 @@ class RunCountersMapper extends ClassMapperBase<RunCounters> {
       itemsTotal: data.dec(_f$itemsTotal),
       errors: data.dec(_f$errors),
       llmCalls: data.dec(_f$llmCalls),
+      filesChecked: data.dec(_f$filesChecked),
+      partialReads: data.dec(_f$partialReads),
+      wholeDownloads: data.dec(_f$wholeDownloads),
+      bytesDownloaded: data.dec(_f$bytesDownloaded),
+      filesFailed: data.dec(_f$filesFailed),
     );
   }
 
@@ -1414,7 +1606,17 @@ extension RunCountersValueCopy<$R, $Out>
 
 abstract class RunCountersCopyWith<$R, $In extends RunCounters, $Out>
     implements ClassCopyWith<$R, $In, $Out> {
-  $R call({int? itemsDone, int? itemsTotal, int? errors, int? llmCalls});
+  $R call({
+    int? itemsDone,
+    int? itemsTotal,
+    int? errors,
+    int? llmCalls,
+    int? filesChecked,
+    int? partialReads,
+    int? wholeDownloads,
+    int? bytesDownloaded,
+    int? filesFailed,
+  });
   RunCountersCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
 
@@ -1427,21 +1629,40 @@ class _RunCountersCopyWithImpl<$R, $Out>
   late final ClassMapperBase<RunCounters> $mapper =
       RunCountersMapper.ensureInitialized();
   @override
-  $R call({int? itemsDone, int? itemsTotal, int? errors, int? llmCalls}) =>
-      $apply(
-        FieldCopyWithData({
-          if (itemsDone != null) #itemsDone: itemsDone,
-          if (itemsTotal != null) #itemsTotal: itemsTotal,
-          if (errors != null) #errors: errors,
-          if (llmCalls != null) #llmCalls: llmCalls,
-        }),
-      );
+  $R call({
+    int? itemsDone,
+    int? itemsTotal,
+    int? errors,
+    int? llmCalls,
+    int? filesChecked,
+    int? partialReads,
+    int? wholeDownloads,
+    int? bytesDownloaded,
+    int? filesFailed,
+  }) => $apply(
+    FieldCopyWithData({
+      if (itemsDone != null) #itemsDone: itemsDone,
+      if (itemsTotal != null) #itemsTotal: itemsTotal,
+      if (errors != null) #errors: errors,
+      if (llmCalls != null) #llmCalls: llmCalls,
+      if (filesChecked != null) #filesChecked: filesChecked,
+      if (partialReads != null) #partialReads: partialReads,
+      if (wholeDownloads != null) #wholeDownloads: wholeDownloads,
+      if (bytesDownloaded != null) #bytesDownloaded: bytesDownloaded,
+      if (filesFailed != null) #filesFailed: filesFailed,
+    }),
+  );
   @override
   RunCounters $make(CopyWithData data) => RunCounters(
     itemsDone: data.get(#itemsDone, or: $value.itemsDone),
     itemsTotal: data.get(#itemsTotal, or: $value.itemsTotal),
     errors: data.get(#errors, or: $value.errors),
     llmCalls: data.get(#llmCalls, or: $value.llmCalls),
+    filesChecked: data.get(#filesChecked, or: $value.filesChecked),
+    partialReads: data.get(#partialReads, or: $value.partialReads),
+    wholeDownloads: data.get(#wholeDownloads, or: $value.wholeDownloads),
+    bytesDownloaded: data.get(#bytesDownloaded, or: $value.bytesDownloaded),
+    filesFailed: data.get(#filesFailed, or: $value.filesFailed),
   );
 
   @override

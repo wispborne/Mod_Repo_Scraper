@@ -24,6 +24,7 @@ import 'author_alias_views.dart';
 import 'bundle_views.dart';
 import 'data_access.dart';
 import 'merge_views.dart';
+import 'mod_files_views.dart';
 import 'mod_views.dart';
 import 'post_guide_views.dart';
 import 'post_views.dart';
@@ -69,6 +70,7 @@ class ViewerApi {
     });
 
     r.get('/mods', _mods);
+    r.get('/mod-files', _modFilesList);
     r.get('/mods/<id>/history', _modHistory);
     r.get('/mods/<id>', _modDetail);
 
@@ -346,14 +348,14 @@ class ViewerApi {
     ));
   }
 
-  // --- Mods: one per permanent id in the last catalog ---
+  // --- Mods: one per catalog id in the last catalog ---
 
   static const String _noCatalogHint = 'Run Rebuild from saved, or a merge, to build the catalog.';
 
   /// The Mods list. Takes `q`, `filters` (comma-separated: `noDownload`,
   /// `takenDown`, `conflicts`, `aiStated`), `sort` (`name`, `id`, `authors`,
-  /// `gameVersion`, `conflicts`), `dir` (`asc` or `desc`) and the usual
-  /// paging. `counts` cover every row, regardless of the query.
+  /// `gameVersion`, `conflicts`), `dir` (`asc` or `desc`), `modFile` (a mod
+  /// file status, such as `review`) and the usual paging. `counts` cover every row, regardless of the query.
   Response _mods(Request req) {
     final query = req.url.queryParameters;
     final listed = _modViews.list(
@@ -364,12 +366,30 @@ class ViewerApi {
       },
       sort: query['sort'] ?? 'name',
       descending: query['dir'] == 'desc',
+      modFileStatus: query['modFile'],
     );
     if (listed == null) return _missing('modrepo', _noCatalogHint);
     return _json({
       ..._paged(listed.rows, _page(req), _pageSize(req)),
       'counts': listed.counts,
     });
+  }
+
+  /// How each mod's mod id was decided. Takes `status`, `reason`,
+  /// `host`, `q` and the usual paging. `counts`, `sharedIds` and `failures`
+  /// cover every mod, regardless of the filters.
+  Response _modFilesList(Request req) {
+    final query = req.url.queryParameters;
+    final listed = ModFilesViews(data).list(
+      status: query['status'],
+      reason: query['reason'],
+      host: query['host'],
+      q: query['q'] ?? '',
+    );
+    if (listed == null) {
+      return _missing('game-mod-ids-report', 'Run Rebuild from saved, or a merge, to build the catalog.');
+    }
+    return _json({..._paged(listed.rows, _page(req), _pageSize(req)), ...listed.meta});
   }
 
   /// One mod, Collection, old id, taken-down mod or unknown id. Each response

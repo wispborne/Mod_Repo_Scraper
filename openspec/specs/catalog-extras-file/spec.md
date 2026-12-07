@@ -3,8 +3,8 @@
 ## Purpose
 TBD - created by archiving change mod-catalog-extras-file. Update Purpose after archive.
 ## Requirements
-### Requirement: One record per mod, keyed by permanent id
-The site build SHALL write `mod-catalog-extras.json` in the outputs folder, beside `mod-catalog.json`. The top level SHALL hold `schemaVersion` (a whole number, starting at 1), `generatedAt`, and `mods`: a map from a mod's permanent id to its record. The id SHALL be the same id the mod has in `mod-catalog.json` and on the site.
+### Requirement: One record per mod, keyed by catalog id
+The site build SHALL write `mod-catalog-extras.json` in the outputs folder, beside `mod-catalog.json`. The top level SHALL hold `schemaVersion` (a whole number, starting at 1), `generatedAt`, and `mods`: a map from a mod's catalog id to its record. The id SHALL be the same id the mod has in `mod-catalog.json` and on the site.
 
 #### Scenario: A published mod
 - **WHEN** the site build publishes a mod with id `lazylib`

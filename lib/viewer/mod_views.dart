@@ -9,6 +9,7 @@ import '../site/sitemap.dart';
 import 'bundle_views.dart';
 import 'compare_rows.dart';
 import 'data_access.dart';
+import 'mod_files_views.dart';
 import 'search_match.dart';
 
 /// The viewer's Mods list, one mod's page and one mod's history, for
@@ -25,6 +26,8 @@ class ModViews {
   final DataAccess data;
 
   ModViews(this.data);
+
+  late final ModFilesViews _modFiles = ModFilesViews(data);
 
   // The catalog is parsed once per file version. DataAccess returns the same
   // map until the file changes on disk.
@@ -49,6 +52,7 @@ class ModViews {
     Set<String> filters = const {},
     String sort = 'name',
     bool descending = false,
+    String? modFileStatus,
   }) {
     final all = _allRows();
     if (all == null) return null;
@@ -59,11 +63,15 @@ class ModViews {
       'takenDown': all.where((r) => r.takenDown).length,
       'conflicts': all.where((r) => r.conflicts > 0).length,
       'aiStated': all.where((r) => r.usesAi != null).length,
+      // Only once a catalog build has written its mod id report.
+      if (all.any((r) => r.modFileStatus != null))
+        'modFileReview': all.where((r) => r.modFileStatus == 'review').length,
     };
 
     final query = searchQuery(q);
     final rows = all.where((row) {
       if (!matchesSearch(query, row.searchFields)) return false;
+      if (modFileStatus != null && modFileStatus.isNotEmpty && row.modFileStatus != modFileStatus) return false;
       return filters.every(row.passes);
     }).toList();
 
@@ -111,6 +119,7 @@ class ModViews {
     if (catalog == null) return null;
     final site = data.siteMods ?? const {};
     final conflicts = data.siteConflictCounts ?? const {};
+    final modFiles = _modFiles.statusById();
 
     final all = <_ListRow>[];
     for (final mod in catalog.catalog.mods) {
@@ -135,6 +144,8 @@ class ModViews {
         conflicts: conflicts[mod.id] ?? 0,
         usesAi: record?['usesAi'] as bool?,
         otherNames: names,
+        gameModId: mod.gameModId ?? modFiles[mod.id]?.gameModId,
+        modFileStatus: modFiles[mod.id]?.status,
       ));
     }
     final listed = {for (final row in all) row.id};
@@ -153,6 +164,8 @@ class ModViews {
         conflicts: 0,
         usesAi: null,
         otherNames: const [],
+        gameModId: null,
+        modFileStatus: null,
       ));
     }
 
@@ -299,6 +312,7 @@ class ModViews {
           'entries': takedowns,
         },
       'unmatchedNeeds': _unmatchedNeeds(site),
+      'modFile': ?_modFiles.forMod(mod.id),
     };
   }
 
@@ -810,7 +824,7 @@ class _Record {
 /// In each group of listings the merge formed, the first member is the one
 /// the mod started from (`first`). Every other member joined through the
 /// first match recorded for it: `sameId` when the two posts already shared a
-/// permanent id, else `forumLink` (a link to the same forum topic), else
+/// catalog id, else `forumLink` (a link to the same forum topic), else
 /// `download` (a shared download), else `name` (name and author). A mod's
 /// answer is used only when that merge's output has a mod with exactly the
 /// mod's posts, so data from another build is never read as this one's.
@@ -907,6 +921,12 @@ class _ListRow {
   final bool? usesAi;
   final List<String> otherNames;
 
+  /// The mod id the catalog published, and how the last build decided
+  /// it (`matched`, `review`, `noModInfo` and so on). Null when the build
+  /// wrote no report.
+  final String? gameModId;
+  final String? modFileStatus;
+
   _ListRow({
     required this.id,
     required this.name,
@@ -920,6 +940,8 @@ class _ListRow {
     required this.conflicts,
     required this.usesAi,
     required this.otherNames,
+    required this.gameModId,
+    required this.modFileStatus,
   });
 
   String get shownName => displayName ?? name;
@@ -932,6 +954,7 @@ class _ListRow {
       SearchField(SearchFieldKind.name, name, detail: 'also called $name'),
     for (final author in authors) SearchField(SearchFieldKind.other, author, detail: 'author: $author'),
     for (final other in otherNames) SearchField(SearchFieldKind.alias, other, detail: 'also called $other'),
+    if (gameModId case final gameId?) SearchField(SearchFieldKind.id, gameId, detail: 'mod id: $gameId'),
     SearchField.id(id),
   ];
 
@@ -956,5 +979,7 @@ class _ListRow {
         'takenDown': takenDown,
         'conflicts': conflicts,
         'usesAi': usesAi,
+        'gameModId': ?gameModId,
+        'modFileStatus': ?modFileStatus,
       };
 }

@@ -25,6 +25,7 @@ export function defaultFetchOptions() {
     sources: ['discord'],
     discordChannels: null,
     runLlm: true,
+    readModFiles: false,
     publishAfter: false,
   };
 }
@@ -43,6 +44,8 @@ export function applyFetchChoices(options, choices) {
     setSource(options, 'discord', false);
   }
   if (choices && choices.nexus && !choices.nexus.available) setSource(options, 'nexus', false);
+  // Ticked when the server reads mod files on its scheduled runs too.
+  if (choices && 'modFiles' in choices) options.readModFiles = !!(choices.modFiles && choices.modFilesEnabled);
 }
 
 /// Ticks or unticks one Discord channel, by game version. Discord is fetched
@@ -77,6 +80,7 @@ export function fetchRequest(options) {
   if (options.discordChannels && options.sources.includes('discord')) {
     request.discordChannels = [...options.discordChannels];
   }
+  if (options.readModFiles) request.readModFiles = true;
   if (options.publishAfter) request.publishAfter = true;
   return request;
 }
@@ -100,6 +104,17 @@ export function scanImagesRequest() {
 
 export function matchNamesRequest() {
   return { kind: 'matchRequirements', runLlm: true };
+}
+
+/// "Read mod files": `scope` is `changed`, `all` or `chosen`. A chosen read
+/// names its mods by catalog id; `askAgain` also forgets the LLM's saved
+/// picks on their download pages.
+export function readModFilesRequest(scope = 'changed', modIds = [], askAgain = false, publishAfter = false) {
+  const request = { kind: 'readModFiles', modFileScope: scope };
+  if (scope === 'chosen') request.modIds = [...modIds];
+  if (askAgain) request.askAgain = true;
+  if (publishAfter) request.publishAfter = true;
+  return request;
 }
 
 // --- Jobs on ticked source posts ---
@@ -191,9 +206,9 @@ export function describeJob(request) {
         fetched.push(scope);
       }
       fetched.push(...others);
-      const rebuild = request.publishAfter
-        ? 'then rebuild every output and publish it'
-        : 'then rebuild every output';
+      const read = request.readModFiles ? ', read new and changed mod files' : '';
+      let rebuild = `then rebuild every output${read}`;
+      if (request.publishAfter) rebuild += read ? ', and publish it' : ' and publish it';
       if (!fetched.length) {
         return request.runLlm
           ? `Fetch nothing, update missing or outdated LLM results (LLM calls may cost money), ${rebuild}.`
@@ -235,6 +250,21 @@ export function describeJob(request) {
       return 'Describe saved pictures that have no description yet, up to the per-run call limit (LLM calls may cost money), then rebuild every output without reading any post again.';
     case 'matchRequirements':
       return 'Ask the LLM to match unmatched dependencies (LLM calls may cost money), then rebuild every output without reading any post again.';
+    case 'readModFiles': {
+      const after = request.publishAfter
+        ? 'then rebuild the catalog and website, and publish them'
+        : 'then rebuild the catalog and website';
+      if (request.modFileScope === 'all') {
+        return `Read every mod's file again, about 1.5 GB of downloads, ${after}. Unknown download pages may be sent to the LLM (LLM calls may cost money).`;
+      }
+      if (request.modFileScope === 'chosen') {
+        const mods = countWords((request.modIds || []).length, 'mod', 'mods');
+        return request.askAgain
+          ? `Ask the LLM again which link on the download page is the file, for ${mods}, read the files, ${after} (LLM calls may cost money).`
+          : `Read the files of ${mods} again, even if nothing changed, ${after}.`;
+      }
+      return `Read the files of new and changed mods, retry reads that failed for a temporary reason, ${after}. Unknown download pages may be sent to the LLM (LLM calls may cost money).`;
+    }
     case 'llmTest':
       return 'Test the LLM prompt on a few topics and save a report, leaving other data unchanged (LLM calls may cost money).';
     case 'saveCorrections': {
@@ -257,6 +287,7 @@ export function confirmLabel(request) {
     case 'rebuildFromSaved': return 'Rebuild';
     case 'extractLlm': return 'Re-run LLM';
     case 'llmTest': return 'Run LLM test';
+    case 'readModFiles': return request.askAgain ? 'Ask again' : 'Read mod files';
     default: return `Start ${kindLabel(request.kind).toLowerCase()}`;
   }
 }
@@ -272,4 +303,18 @@ export function duration(startedAt, finishedAt, now = Date.now()) {
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+}
+
+/// A size in bytes as "312 KB" or "1.4 GB".
+export function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = n;
+  let unit = -1;
+  do {
+    value /= 1024;
+    unit++;
+  } while (value >= 1024 && unit < units.length - 1);
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
 }

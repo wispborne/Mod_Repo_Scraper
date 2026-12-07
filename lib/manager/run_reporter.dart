@@ -1,6 +1,8 @@
 import 'package:mod_repo_scraper/timber/ktx/timber_kt.dart' as timber;
 import 'package:mod_repo_scraper/utilities/console_progress_bar.dart';
 
+import 'job.dart';
+
 /// Where a job says how it is getting on.
 ///
 /// The service only ever talks to this, so it doesn't know or care whether a
@@ -17,9 +19,9 @@ abstract class RunReporter {
   /// caller that can't count something never wipes out what is already known.
   /// They ride along with progress on purpose: the count of what a run has
   /// spent is saved as the run goes, so a run that dies still says what it
-  /// cost.
+  /// cost. [files] carries a mod file read's counts the same way.
   void progress(int done, int total,
-      {String? item, int? errors, int? llmCalls});
+      {String? item, int? errors, int? llmCalls, FileCounts? files});
 
   /// A line worth showing to whoever is watching.
   void log(String line);
@@ -47,7 +49,7 @@ class ConsoleRunReporter implements RunReporter {
 
   @override
   void progress(int done, int total,
-      {String? item, int? errors, int? llmCalls}) {
+      {String? item, int? errors, int? llmCalls, FileCounts? files}) {
     _bar ??= ConsoleProgressBar.start(_phaseName, total);
     _bar!.update(done, total: total, item: item);
   }
@@ -81,7 +83,7 @@ class LogRunReporter implements RunReporter {
 
   @override
   void progress(int done, int total,
-      {String? item, int? errors, int? llmCalls}) {}
+      {String? item, int? errors, int? llmCalls, FileCounts? files}) {}
 
   @override
   void log(String line) => timber.i(message: () => line);
@@ -102,7 +104,7 @@ class RecordingRunReporter implements RunReporter {
 
   @override
   void progress(int done, int total,
-          {String? item, int? errors, int? llmCalls}) =>
+          {String? item, int? errors, int? llmCalls, FileCounts? files}) =>
       updates.add((
         done: done,
         total: total,
@@ -127,7 +129,7 @@ class SilentRunReporter implements RunReporter {
 
   @override
   void progress(int done, int total,
-      {String? item, int? errors, int? llmCalls}) {}
+      {String? item, int? errors, int? llmCalls, FileCounts? files}) {}
 
   @override
   void log(String line) {}

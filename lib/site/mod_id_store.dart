@@ -6,7 +6,7 @@ import 'package:path/path.dart' as p;
 import '../catalog/source_post.dart';
 import 'mod_name_match.dart';
 
-/// Hands out each mod's permanent id, and remembers every one it has given.
+/// Hands out each mod's catalog id, and remembers every one it has given.
 ///
 /// A mod's web address is built from its id, so the id can never be worked out
 /// fresh on every run: a thread's title carries the version and changes on every
@@ -82,7 +82,7 @@ class ModIdStore {
       decoded = jsonDecode(file.readAsStringSync());
     } catch (e) {
       throw StateError(
-        'Cannot read the mod id file at $filePath: $e\n'
+        'Cannot read the catalog id file at $filePath: $e\n'
         'Every mod page is at an address built from these ids, so the run has '
         'stopped rather than hand out new ones. Put the file back, or delete it '
         'if you mean every mod to get a new address.',
@@ -91,7 +91,7 @@ class ModIdStore {
 
     if (decoded is! Map || decoded['ids'] is! Map) {
       throw StateError(
-        'The mod id file at $filePath is not the shape we wrote it in — it '
+        'The catalog id file at $filePath is not the shape we wrote it in — it '
         'should hold an "ids" object of mod name to id. The run has stopped '
         'rather than hand out new ids for mods that already had them.',
       );

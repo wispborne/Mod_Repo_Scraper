@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
   defaultFetchOptions, fetchHasWork, fetchRequest, llmRequest, rebuildRequest, publishRequest,
   scanImagesRequest, matchNamesRequest, describeJob, listWords, duration,
+  readModFilesRequest, formatBytes,
   POST_JOBS, tickedIds, postJobCount, postJobRequest,
   applyFetchChoices, setDiscordChannel,
 } from '../../web/jobs.js';
@@ -234,4 +235,43 @@ test('the per-post sentences', () => {
   );
   // With no topics, Scan images is still the Control page's job.
   assert.match(describeJob(scanImagesRequest()), /^Describe saved pictures/);
+});
+
+// --- Reading mod files ---
+
+test('Read mod files sends its scope, and the chosen mods only when chosen', () => {
+  assert.deepEqual(readModFilesRequest(), { kind: 'readModFiles', modFileScope: 'changed' });
+  assert.deepEqual(readModFilesRequest('all'), { kind: 'readModFiles', modFileScope: 'all' });
+  assert.deepEqual(readModFilesRequest('chosen', ['nexerelin']), { kind: 'readModFiles', modFileScope: 'chosen', modIds: ['nexerelin'] });
+  assert.deepEqual(readModFilesRequest('chosen', ['a'], true), { kind: 'readModFiles', modFileScope: 'chosen', modIds: ['a'], askAgain: true });
+  assert.deepEqual(readModFilesRequest('all', [], false, true), { kind: 'readModFiles', modFileScope: 'all', publishAfter: true });
+});
+
+test('the read sentences say what is downloaded and when the LLM may be asked', () => {
+  assert.match(describeJob(readModFilesRequest('all')), /about 1\.5 GB/);
+  assert.match(describeJob(readModFilesRequest()), /new and changed mods/);
+  assert.equal(describeJob(readModFilesRequest('chosen', ['a'])),
+    'Read the files of 1 mod again, even if nothing changed, then rebuild the catalog and website.');
+  assert.match(describeJob(readModFilesRequest('chosen', ['a', 'b'], true)), /^Ask the LLM again .* for 2 mods,.*may cost money/);
+  assert.match(describeJob(readModFilesRequest('changed', [], false, true)), /rebuild the catalog and website, and publish them\./);
+});
+
+test('Fetch and update reads mod files when the server does, and says so', () => {
+  const options = defaultFetchOptions();
+  applyFetchChoices(options, { modFiles: true, modFilesEnabled: true });
+  const request = fetchRequest(options);
+  assert.equal(request.readModFiles, true);
+  assert.match(describeJob(request), /, then rebuild every output, read new and changed mod files\.$/);
+  assert.match(describeJob({ ...request, publishAfter: true }), /, read new and changed mod files, and publish it\.$/);
+
+  const off = defaultFetchOptions();
+  applyFetchChoices(off, { modFiles: true, modFilesEnabled: false });
+  assert.equal(fetchRequest(off).readModFiles, undefined);
+});
+
+test('sizes', () => {
+  assert.equal(formatBytes(512), '512 B');
+  assert.equal(formatBytes(2048), '2.0 KB');
+  assert.equal(formatBytes(1.5 * 1024 ** 3), '1.5 GB');
+  assert.equal(formatBytes(300 * 1024 ** 2), '300 MB');
 });

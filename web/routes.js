@@ -17,6 +17,7 @@ export const NAV = [
       { id: 'takedowns', label: 'Takedowns', icon: 'eye-off' },
       { id: 'author-aliases', label: 'Author aliases', icon: 'users' },
       { id: 'dependency-matching', label: 'Dependency matching', icon: 'link' },
+      { id: 'mod-ids', label: 'Mod ids', icon: 'file-zip' },
     ],
   },
   {
@@ -111,6 +112,8 @@ export function movedAddress(hash) {
       return buildHash(['files']);
     case 'requirement-names':
       return buildHash(['dependency-matching']);
+    case 'mod-files':
+      return buildHash(['mod-ids'], keep('status', 'view', 'reason', 'host', 'q', 'page'));
     case 'dependency-names':
       return buildHash(['dependency-matching'], keep('match', 'q', 'page'));
     default:
@@ -162,6 +165,7 @@ export const KIND_LABELS = {
   setAuthorAliases: 'Change author aliases',
   setRequirementNames: 'Change dependency matches',
   saveCorrections: 'Save corrections',
+  readModFiles: 'Read mod files',
   llmTest: 'LLM test',
 };
 
