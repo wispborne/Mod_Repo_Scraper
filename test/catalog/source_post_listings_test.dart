@@ -370,6 +370,21 @@ void main() {
       expect(oneMod.listings.single.ref.llmModName, 'Industrial.Evolution');
     });
 
+    test('links count both ways, and a topic linking itself does not', () {
+      expect(
+        SourcePostListings.linkedEitherWay({
+          '36175': {'35130', '36175'},
+          '36288': {'36175', '34161'},
+          '35130': {},
+        }),
+        {
+          '36175': {'35130', '36288'},
+          '36288': {'36175', '34161'},
+          '35130': {'36175'},
+        },
+      );
+    });
+
     test('a topic holding several mods of its own is no one mod\'s thread', () {
       expect(
         SourcePostListings.ownModNames(

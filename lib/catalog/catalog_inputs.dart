@@ -155,7 +155,13 @@ class CatalogInputs {
               case final names?)
             '${summary.topicId}': names,
       };
-      for (final (summary, answer, words, postAuthor, linked) in kept) {
+      // A list may not link a mod's own thread that was posted after it,
+      // but that thread usually links back, so links count both ways.
+      final linkedTopics = SourcePostListings.linkedEitherWay({
+        for (final (summary, _, _, _, linked) in kept) '${summary.topicId}': linked,
+      });
+      for (final (summary, answer, words, postAuthor, _) in kept) {
+        final linked = linkedTopics['${summary.topicId}'] ?? const <String>{};
         final result = SourcePostListings.combine(
           rules: forumRulesListing(summary, postAuthor: postAuthor),
           llmMods: answer?.mods ?? const <LlmMod>[],
@@ -172,7 +178,7 @@ class CatalogInputs {
         forumTopics++;
       }
       if (pointers.isNotEmpty) {
-        _log.info('${pointers.length} mod(s) on a list of mods only link to a forum topic '
+        _log.info('${pointers.length} mod(s) on a list of mods have a forum topic '
             'of their own, so they are that topic\'s mod: ${pointers.keys.join(', ')}');
       }
     }

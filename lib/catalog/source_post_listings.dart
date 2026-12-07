@@ -64,6 +64,8 @@ class PostListings {
 /// It also links to each mod's own thread where one exists.
 /// Install links do not point to topics, so the rule above missed these mods.
 /// Ten mods got a second page, including Industrial.Evolution (topic 18011).
+/// A link from that mod's topic back to the list counts too
+/// ([linkedEitherWay]).
 ///
 /// With the LLM off, every post gives exactly its rules listing. The
 /// Collection case is the only way the LLM can take the rules listing away; it
@@ -186,6 +188,26 @@ class SourcePostListings {
       ...rules.otherNames,
       for (final llmMod in grounded) ...[llmMod.name, ...?llmMod.nicknames],
     ];
+  }
+
+  /// Returns, for each topic in [linksOut], the topics it links to and the
+  /// topics that link to it. [linksOut] is each topic's
+  /// [linkedForumTopics].
+  ///
+  /// A mod's own thread is often posted after the list that names it. Topic
+  /// 36175 ("Oddish's Mods") links Achievements - Renewed to GitHub, with
+  /// "no thread yet". Its thread, topic 36288, came later and links back to
+  /// the list. The list was never edited, so it gave the mod a second page.
+  static Map<String, Set<String>> linkedEitherWay(Map<String, Set<String>> linksOut) {
+    final result = <String, Set<String>>{
+      for (final MapEntry(:key, :value) in linksOut.entries) key: {...value}..remove(key),
+    };
+    for (final MapEntry(key: from, value: targets) in linksOut.entries) {
+      for (final target in targets) {
+        if (target != from) result[target]?.add(from);
+      }
+    }
+    return result;
   }
 
   /// Returns forum topics linked from the author's opening run.

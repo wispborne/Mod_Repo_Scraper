@@ -82,10 +82,96 @@ List<ScrapedMod> _hartleyOnDiscord() => [
         ),
     ];
 
+/// Topic 36175, oddisz's list of mods, and topic 36288, Achievements -
+/// Renewed's own thread, posted later. The list links the mod to GitHub
+/// ("no thread yet"), not to 36288. [backLink] is whether 36288 links back to
+/// the list, as the real thread does.
+Future<void> _writeOddiszStore(String dir, {required bool backLink}) async {
+  final store = JsonDataStore(dir);
+  String topicUrl(int id) => 'https://fractalsoftworks.com/forum/index.php?topic=$id.0';
+  String github(String repo) => 'https://github.com/andrzejsokolowski/$repo/releases/latest';
+  await store.saveIndex([
+    QbModSummary(topicId: 36175, title: "Oddish's Mods", author: 'oddisz', topicUrl: topicUrl(36175)),
+    QbModSummary(topicId: 36288, title: '[0.98] Achievements - Renewed', author: 'oddisz', topicUrl: topicUrl(36288)),
+  ]);
+  await store.saveDetail(QbModDetail(
+    topicId: 36175,
+    title: "Oddish's Mods",
+    author: 'oddisz',
+    contentHtml: '<p>Rule Book - Renewed (no thread yet, links to GitHub). Per-campaign rules.</p>'
+        '<p>Achievements - Renewed (no thread yet, links to GitHub). Achievements with hints.</p>',
+    links: [
+      LinkRef(url: github('starsector-rulebook-renewed'), text: 'Rule Book - Renewed', isExternal: true),
+      LinkRef(url: github('starsector-achievements-renewed'), text: 'Achievements - Renewed', isExternal: true),
+    ],
+  ));
+  await store.saveDetail(QbModDetail(
+    topicId: 36288,
+    title: '[0.98] Achievements - Renewed',
+    author: 'oddisz',
+    contentHtml: '<p>Achievements for the campaign, kept across all your saves.</p>',
+    links: [
+      LinkRef(url: github('starsector-achievements-renewed'), text: 'Download', isExternal: true),
+      if (backLink) LinkRef(url: topicUrl(36175), text: "Oddish's Mods"),
+    ],
+  ));
+
+  LlmMod main(String name, String repo) =>
+      LlmMod(name: name, downloads: [LlmDownload(url: github(repo))]);
+  final llm = LlmExtractionStore(dir, flushEveryN: 1000);
+  final clusters = {for (final c in LlmCluster.values) c: LlmClusterRecord(version: c.version)};
+  await llm.put(
+    36175,
+    LlmStoreEntry(
+      postFingerprint: 'x',
+      sharedVersion: 1,
+      savedMods: [
+        main('Rule Book - Renewed', 'starsector-rulebook-renewed'),
+        main('Achievements - Renewed', 'starsector-achievements-renewed'),
+      ],
+      clusters: clusters,
+    ),
+  );
+  await llm.put(
+    36288,
+    LlmStoreEntry(
+      postFingerprint: 'x',
+      sharedVersion: 1,
+      savedMods: [main('Achievements - Renewed', 'starsector-achievements-renewed')],
+      clusters: clusters,
+    ),
+  );
+  await llm.flush();
+}
+
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('catalog_merge'));
   tearDown(() => dir.deleteSync(recursive: true));
+
+  group("a mod's own thread posted after the list that names it (topics 36175 and 36288)", () {
+    test('a link back to the list makes the list\'s mod that thread\'s mod', () async {
+      await _writeOddiszStore(dir.path, backLink: true);
+      final inputs = await CatalogInputs.read(qbDataPath: dir.path, discordMods: const []);
+
+      expect(inputs.pointers, {'forum:36175#Achievements - Renewed': 'forum:36288'});
+      final achievements = inputs.listings.where((l) => l.mod.name.contains('Achievements')).toList();
+      expect(achievements.map((l) => l.ref.key), ['forum:36288#Achievements - Renewed']);
+      expect(inputs.listings.map((l) => l.ref.key), contains('forum:36175#Rule Book - Renewed'),
+          reason: 'a mod with no thread of its own stays on the list');
+    });
+
+    test('with no link either way, each topic keeps its own listing', () async {
+      await _writeOddiszStore(dir.path, backLink: false);
+      final inputs = await CatalogInputs.read(qbDataPath: dir.path, discordMods: const []);
+
+      expect(inputs.pointers, isEmpty);
+      expect(
+        inputs.listings.where((l) => l.mod.name.contains('Achievements')).map((l) => l.ref.id).toSet(),
+        {'36175', '36288'},
+      );
+    });
+  });
 
   test('with the LLM off, every kept forum topic and Discord thread gives one rules listing', () async {
     await _writeQbStore(dir.path, llmOn: false);
