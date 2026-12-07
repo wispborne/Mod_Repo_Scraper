@@ -25,7 +25,7 @@ export function searchBox() {
     type: 'search',
     class: 'search-input',
     placeholder: 'Search…',
-    title: 'A name, an author, an id, or a forum or Discord address',
+    title: 'Search by name, author, id, or forum or Discord address',
     'aria-label': 'Search',
     autocomplete: 'off',
     spellcheck: 'false',

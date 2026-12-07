@@ -120,8 +120,8 @@ async function viewer({ content }, id) {
     if (gone()) return;
     if (data.missing) {
       main.replaceChildren(crumbs, el('div', { class: 'pp-missing' }, [
-        el('p', { text: `${data.file} is unavailable` }),
-        el('p', { class: 'dim', text: data.hint || 'Run the scraper to produce it.' }),
+        el('p', { text: `${data.file} not found.` }),
+        el('p', { class: 'dim', text: data.hint || 'Run the scraper to create it.' }),
       ]));
       return;
     }

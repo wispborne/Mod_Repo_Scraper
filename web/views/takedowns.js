@@ -149,11 +149,11 @@ function mainPanel(state) {
 
   if (!mods.length && !authors.length && !state.error) {
     parts.push(el('div', { class: 'note' }, [
-      el('h2', { class: 'panel-heading', text: 'Nothing is taken down' }),
+      el('h2', { class: 'panel-heading', text: 'No takedowns' }),
       el('p', {
         text: on
           ? 'Use the Take down panel to add a mod or an author.'
-          : 'Takedowns are added from the viewer when the manager is on.',
+          : 'Job management must be enabled to add takedowns.',
       }),
     ]));
   }
@@ -349,7 +349,7 @@ function outcome({ entry, match, warn, backOn, isAuthor }, state) {
 /// A small "Take down" button for one catalog mod, beside a warning.
 function takeDownLink(modId) {
   if (isPending({ kind: 'takeDownMod', modId })) {
-    return el('span', { class: 'tag td-tag-pending', text: 'Take-down pending' });
+    return el('span', { class: 'tag td-tag-pending', text: 'Takedown pending' });
   }
   return el('button', {
     type: 'button',
@@ -776,7 +776,7 @@ export async function previewAndAdd({ modId = null, authors = [] }) {
     return false;
   }
   if (!isMod && (preview.alreadyTakenDown || []).length) {
-    await noticeDialog('Already taken down', `${preview.alreadyTakenDown.join(', ')} is already on the takedown list.`);
+    await noticeDialog('Already taken down', `${preview.alreadyTakenDown.join(', ')} ${preview.alreadyTakenDown.length === 1 ? 'is' : 'are'} already on the takedown list.`);
     return false;
   }
 

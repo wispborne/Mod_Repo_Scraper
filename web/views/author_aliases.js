@@ -133,8 +133,8 @@ function modsLine(n) {
 
 const sameLabel = (a, b) => `"${a}" and "${b}" are the same person`;
 const differentLabel = (a, b) => `"${a}" and "${b}" are different people`;
-const takeOffLabel = (a) => `Take "${a}" off its person`;
-const publishLabel = (a) => `Publish the person as "${a}"`;
+const takeOffLabel = (a) => `Remove "${a}" from the author aliases`;
+const publishLabel = (a) => `Show the person as "${a}"`;
 
 /// The pending item for `correction`, or null.
 function pendingFor(correction) {
@@ -195,7 +195,7 @@ function mainPanel(ctx) {
             text: body.saved ? 'Saved list' : 'Built-in list',
             title: body.saved
               ? 'The list saved in author-aliases.json, plus any built-in row added to the code since.'
-              : 'Nothing is saved yet, so the rows built into the code are in use.',
+              : 'No list is saved yet. The built-in list is used.',
           })
           : null,
       ]),
@@ -203,7 +203,7 @@ function mainPanel(ctx) {
   ];
   if (body.error) {
     parts.push(el('div', { class: 'aa-banner bad' }, [
-      el('strong', { text: 'The alias file cannot be read' }),
+      el('strong', { text: 'Unable to read the alias file' }),
       el('p', { text: body.error }),
     ]));
     return parts;
@@ -439,7 +439,7 @@ function nameChip(name, row, ctx, pending, held) {
   const shown = row[0] === name;
   const last = row.filter((x) => lower(x) !== lower(name));
   const takeOffTitle = last.length < 2
-    ? `${takeOffLabel(name)}. "${last.join('')}" has no other name left, so this person is no longer an alias.`
+    ? `${takeOffLabel(name)}. This also removes the person, because "${last.join('')}" will be their only name.`
     : `${takeOffLabel(name)}.`;
   return el('span', {
     class: `aa-name${shown ? ' shown' : ''}${n ? '' : ' unused'}${pending ? ' is-pending' : ''}`,
@@ -450,7 +450,7 @@ function nameChip(name, row, ctx, pending, held) {
         type: 'button',
         class: 'aa-name-text',
         text: name,
-        title: `${modsLine(n)}. Click to publish the person as "${name}".`,
+        title: `${modsLine(n)}. Click to show the person as "${name}".`,
         onclick: () => addPending({
           kind: 'publishAuthorAs',
           label: publishLabel(name),
@@ -619,7 +619,7 @@ function joinForm(ctx) {
     if (!a || !b) { say('Enter two names.'); return; }
     if (lower(a) === lower(b)) { say('Enter two different names.'); return; }
     const rowA = rowHolding(state.body.rows || [], a);
-    if (rowA && rowA.some((n) => lower(n) === lower(b))) { say(`"${a}" and "${b}" are already one person.`); return; }
+    if (rowA && rowA.some((n) => lower(n) === lower(b))) { say(`"${a}" and "${b}" are already the same person.`); return; }
     if (pendingFor({ kind: 'sameAuthor', names: [a, b] })) { say('This change is already pending.'); return; }
     say('');
     if (await addSame(state.body, a, b)) {

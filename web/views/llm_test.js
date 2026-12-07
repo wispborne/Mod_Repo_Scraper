@@ -54,8 +54,8 @@ export async function render({ content, toolbar, onLeave }) {
   if (!main.isConnected) return;
   if (data.missing) {
     reportSlot.replaceChildren(el('div', { class: 'pp-missing' }, [
-      el('p', { text: `${data.file} is unavailable` }),
-      el('p', { class: 'dim', text: data.hint || 'Run the scraper to produce it.' }),
+      el('p', { text: `${data.file} not found.` }),
+      el('p', { class: 'dim', text: data.hint || 'Run the scraper to create it.' }),
     ]));
     return;
   }

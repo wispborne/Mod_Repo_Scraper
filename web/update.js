@@ -101,7 +101,7 @@ async function offer() {
     const answer = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(answer.error || `Server returned ${res.status} ${res.statusText}.`);
   } catch (err) {
-    await noticeDialog('Update failed to start', err.message);
+    await noticeDialog('Unable to start update', err.message);
     return;
   }
   watch(s.installed, s.latest);

@@ -519,7 +519,7 @@ function actionsView(row, pending, state, redraw) {
       class: 'button dn-small',
       icon: 'not-in-catalog',
       text: 'Not in catalog',
-      title: 'Mark this name as not referring to a catalog mod.',
+      title: 'Mark this name as not in the catalog.',
       onclick: () => addNone(row),
     }),
     row.saved ? el('button', {

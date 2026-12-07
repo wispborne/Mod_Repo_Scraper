@@ -525,7 +525,7 @@ const cut = (text, max = 200) => {
 };
 
 /// One mod from the Mods tab. Opening it finds the mod's page through the
-/// post it came from, since a saved catalog does not keep permanent ids.
+/// post it came from, since a saved catalog does not keep catalog ids.
 export function modCard(row) {
   const mod = row.mod || {};
   const urls = mod.urls || {};
@@ -576,7 +576,7 @@ async function fillModLinks(slot, post, name) {
     slot.replaceChildren(findInMods());
     return;
   }
-  slot.replaceChildren(el('span', { class: 'dim', text: 'Finding the mod page…' }));
+  slot.replaceChildren(el('span', { class: 'dim', text: 'Loading…' }));
   let outcome;
   try {
     outcome = await api('posts/outcome', { kind: post.kind, id: post.id });
@@ -652,7 +652,7 @@ function workingLabel(working) {
 function nothingYet(tab, saved) {
   if (tab === 'mods') {
     return el('div', { class: 'note ch-nothing' }, [
-      el('h2', { class: 'panel-heading', text: 'Two saved merges needed' }),
+      el('h2', { class: 'panel-heading', text: 'Nothing to compare yet' }),
       el('p', {
         text: saved === 1
           ? 'Only one merge is saved. Run another to compare changes.'

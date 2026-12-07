@@ -642,7 +642,7 @@ export function stalenessBanner(staleness, managerOn) {
       ])];
       break;
     case 'absent':
-      heading = 'Not included in built details.';
+      heading = 'Not in the last build.';
       details = [el('p', { text: 'This page shows saved data. “Rebuild from saved” updates the output files.' })];
       break;
     default: // noBundle

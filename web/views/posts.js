@@ -440,7 +440,7 @@ function postTable(items, { view, canTick, ticked, toggle, onSort }) {
   const boxes = [];
   let all = null;
   if (canTick) {
-    all = el('input', { type: 'checkbox', 'aria-label': 'Select every post on this page' });
+    all = el('input', { type: 'checkbox', 'aria-label': 'Select all posts on this page' });
     all.addEventListener('change', () => {
       for (const box of boxes) {
         box.checked = all.checked;
@@ -457,7 +457,7 @@ function postTable(items, { view, canTick, ticked, toggle, onSort }) {
 
   const head = el('tr', {}, [
     canTick ? el('th', { class: 'pl-pick' }, [all]) : null,
-    el('th', { text: 'Kind' }),
+    el('th', { text: 'Type' }),
     sortHead('title', 'Title'),
     el('th', { text: 'Author' }),
     sortHead('lastPost', 'Last post'),

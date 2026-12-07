@@ -110,8 +110,8 @@ function notKeptNote() {
 /// The server's "file is missing" answer, in plain words.
 function missingNote(data) {
   return el('div', { class: 'ex-message' }, [
-    el('p', { text: `${data.file} is unavailable` }),
-    el('p', { class: 'dim', text: data.hint || 'Run the scraper to produce it.' }),
+    el('p', { text: `${data.file} not found.` }),
+    el('p', { class: 'dim', text: data.hint || 'Run the scraper to create it.' }),
   ]);
 }
 
@@ -359,7 +359,7 @@ function matchReason(mm) {
     if (words.length) parts.push(el('span', { class: 'dim', text: ` ${words.join(' ')} ` }));
   };
   if (reasons.includes('sameId')) {
-    parts.push(badge('Same permanent id', 'strong'));
+    parts.push(badge('Same catalog id', 'strong'));
     parts.push(el('span', { class: 'dim', text: ' their posts already shared an id, so this join was made first ' }));
   }
   if (reasons.includes('nameAndAuthor')) {
@@ -780,7 +780,7 @@ async function modsOfPosts(memberPosts) {
 }
 
 function modLinks(mods) {
-  const label = mods.length === 1 ? 'Mod page: ' : 'These posts are in: ';
+  const label = mods.length === 1 ? 'Mod page: ' : 'Mod pages: ';
   const nodes = [el('span', { class: 'dim', text: label })];
   mods.forEach((m, i) => {
     if (i) nodes.push(', ');

@@ -79,7 +79,7 @@ async function askOnce() {
   } catch {
     announce({
       on: false,
-      reason: 'Cannot reach the server.',
+      reason: 'Unable to reach the server.',
       current: null,
       queued: [],
       offline: true,

@@ -14,7 +14,7 @@ export async function render({ content, parts, toolbar, onLeave }) {
   const id = parts[1] || '';
   const postHref = `#/posts/topic/${encodeURIComponent(id)}`;
   const crumbs = el('div');
-  const main = el('div', { class: 'pp-page' }, [crumbs, emptyLine('Loading… Reading every saved snapshot can take a minute.')]);
+  const main = el('div', { class: 'pp-page' }, [crumbs, emptyLine('Loading… This can take a minute.')]);
   // One column: the rail needs the width, and the toolbar still shows the
   // pending count.
   content.append(pageLayout(main));

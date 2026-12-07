@@ -45,7 +45,7 @@ test('only a record saved as ended has an ended state', () => {
 
 const running = (id) => ({ on: true, current: { record: { id } }, queued: [] });
 const idle = { on: true, current: null, queued: [] };
-const offline = { on: false, reason: 'Cannot reach the server.', current: null, queued: [], offline: true };
+const offline = { on: false, reason: 'Unable to reach the server.', current: null, queued: [], offline: true };
 
 test('a run that is no longer current has ended', () => {
   assert.deepEqual(nextWatch('a', idle), { watchedId: null, endedId: 'a' });
